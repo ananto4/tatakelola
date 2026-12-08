@@ -1,7 +1,17 @@
 {
-    "build": 1,
-    "name": "1.0.0",
+    "build": 2,
+    "name": "1.0.1",
     "releases": [
+        {
+            "build": 2,
+            "name": "1.0.1",
+            "version": "2026-12-08",
+            "notes": "catatan rilis",
+            "files": [
+                "app/Config/Release.php",
+                "deploy/cek-tanda-tangan.php"
+            ]
+        },
         {
             "build": 1,
             "name": "1.0.0",

@@ -1,6 +1,6 @@
 {
-    "build": 1,
-    "name": "1.0.0",
+    "build": 2,
+    "name": "1.0.1",
     "files": {
         ".gitignore": "b77dc3886dbd7f55f633ee767f609c6139d1f5576cb43a7fdf8e19f2667c2721",
         "LICENSE": "2e56fe45695ea24d5e3dda4c9d358d3fe01bdef037923d69555b9bbbadee3995",
@@ -41,7 +41,7 @@
         "app/Config/Pager.php": "f662dac48b25a451f2799eb4c174f0a8444e909e7e19e6260cd827ad62c488ff",
         "app/Config/Paths.php": "8e2b730360385cf83ae563566aabf2de6520ef13a55ecdc172502ec4f7e2b0bf",
         "app/Config/Publisher.php": "7dcde81c00ce4aab878d24593a9ce06114cc789590dd6f871325612e37589a69",
-        "app/Config/Release.php": "a06d0f27ae0734f89b6b636b87a9b97ba72e31e2a6bde7e0b733dec1c7848e9d",
+        "app/Config/Release.php": "9c9ad1f638e98870d3cd57908d6d0a77b6a55e3484bab20391e24827c3cd5df8",
         "app/Config/Routes.php": "63952550d2a5aeea693fd5b1834c1f9a1bc88a7734107af31779925a9e214a76",
         "app/Config/Routing.php": "9fe49163dd93349ac15795d94553f9074e98bcae23e885dfd78f7f09771e6cb6",
         "app/Config/Security.php": "a8c22d7e0a269fce6cb47d41dec3b4c1331d125a163ffe3694bf927cf2911b9f",
@@ -84,7 +84,7 @@
         "composer.json": "dc733581257871ca1289db87c4fc9cb282225ef88fab26254aa5cb1f55e8c329",
         "composer.lock": "7ce75f62fbcd90eaa86dd9a85d5b487dad00f2cb2f98ac56ae00d411088f6408",
         "deploy/buat-kunci.php": "23240ace2a970e43782b8687961cb8004abb12f310acef388d219b3a16c38c77",
-        "deploy/cek-tanda-tangan.php": "6328425a1b43a624ebd2e70fb1e18ca67a11033d0388c78b0b6a00890db89f40",
+        "deploy/cek-tanda-tangan.php": "be50a86dc2ecde40b31b23be2a63e7c62579f06a54b72f2b9e67c8af34b65113",
         "deploy/rilis.php": "e98be1b4d1bc246122f6dc0b6bc786c1364139ad6893536140f23ef144d5927f",
         "deploy/tanda-tangan.php": "418a906e9a0b9b970fb6d1ada7a867f7502951b6b2f09dc9cd8159988e63413a",
         "env": "9d29edfbf996099ed0f73454f16b1ac5e1ba85470bd5a0c5be71712ae087f753",
