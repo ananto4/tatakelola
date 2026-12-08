@@ -20,17 +20,47 @@ if (is_file($priv)) {
     exit(0);
 }
 
-$key = openssl_pkey_new([
+$opts = [
     'private_key_bits' => 3072,
     'private_key_type' => OPENSSL_KEYTYPE_RSA,
-]);
+];
+
+$key = @openssl_pkey_new($opts);
+if (! $key) {
+    $phpDir = dirname(PHP_BINARY);
+    $candidates = [
+        getenv('OPENSSL_CONF') ?: '',
+        $phpDir . '/extras/ssl/openssl.cnf',
+        $phpDir . '/extras/openssl/openssl.cnf',
+        $phpDir . '/ssl/openssl.cnf',
+        dirname($phpDir) . '/apache/conf/openssl.cnf',
+        dirname($phpDir) . '/apache/bin/openssl.cnf',
+        dirname($phpDir) . '/usr/ssl/openssl.cnf',
+    ];
+
+    foreach ($candidates as $cnf) {
+        if ($cnf !== '' && is_file($cnf)) {
+            $tryKey = @openssl_pkey_new($opts + ['config' => $cnf]);
+            if ($tryKey) {
+                $key = $tryKey;
+                $opts['config'] = $cnf;
+                break;
+            }
+        }
+    }
+}
 
 if (! $key) {
-    fwrite(STDERR, "Gagal membuat kunci RSA: " . openssl_error_string() . "\n");
+    fwrite(STDERR, "Gagal membuat kunci RSA: " . (openssl_error_string() ?: 'openssl.cnf tidak ditemukan') . "\n");
     exit(1);
 }
 
-openssl_pkey_export($key, $privPem);
+$exportOpts = isset($opts['config']) ? ['config' => $opts['config']] : [];
+if (! openssl_pkey_export($key, $privPem, null, $exportOpts)) {
+    fwrite(STDERR, "Gagal mengekspor kunci privat: " . openssl_error_string() . "\n");
+    exit(1);
+}
+
 $pubPem = openssl_pkey_get_details($key)['key'];
 
 if (! is_dir($dir)) {

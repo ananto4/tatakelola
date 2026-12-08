@@ -1,0 +1,16 @@
+{
+    "build": 1,
+    "name": "1.0.0",
+    "releases": [
+        {
+            "build": 1,
+            "name": "1.0.0",
+            "version": "2026-12-08",
+            "notes": "Rilis awal Tata Kelola CI4",
+            "files": [
+                "deploy/buat-kunci.php"
+            ]
+        }
+    ],
+    "version": "2026-12-08"
+}
