@@ -1,6 +1,6 @@
 {
-    "build": 3,
-    "name": "1.0.2",
+    "build": 4,
+    "name": "1.0.3",
     "files": {
         ".gitignore": "b77dc3886dbd7f55f633ee767f609c6139d1f5576cb43a7fdf8e19f2667c2721",
         "LICENSE": "2e56fe45695ea24d5e3dda4c9d358d3fe01bdef037923d69555b9bbbadee3995",
@@ -77,7 +77,7 @@
         "app/Views/errors/html/error_404.php": "e81be912470f37059fa69996397a281d5fb4d2a775d53bb2592e8c865b0189d1",
         "app/Views/errors/html/error_exception.php": "7a892b71ecf5438c25358e18a0114987a82adb626ff5b25422a9b650c1d21a72",
         "app/Views/errors/html/production.php": "bd52647edfd8ca515a7e4e391b1abb41d99081ce14863b5ca1a55b2a5fe68197",
-        "app/Views/home.php": "3d7abafe1aacfb271508bf8d394f861f256b16c9feff4a971b3005d8754a6abf",
+        "app/Views/home.php": "3cfcb78ef415bf5b47a0d2d224fb3d5ef4d418ec9bfb9121defe98b9099b03db",
         "app/Views/updater.php": "6df37dd424f51f9c73b56ca9eb3c97356401ea7fb28104ef714c488bf7429f09",
         "app/Views/welcome_message.php": "f59f3aba960dbaf76be4f15fee64d089fcf0ad1cdd4217ad7cc4f4658bbbbcc1",
         "app/index.html": "01644da213f8458177f02e6d5fec529e3c8fd1bac86b0c1771d43b961079ea32",

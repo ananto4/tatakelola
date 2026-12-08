@@ -146,7 +146,7 @@
         <section class="hero">
             <div>
                 <span class="badge">CodeIgniter 4 &bull; Signed Release Ready</span>
-                <h1>Aplikasi Tata Kelola</h1>
+                <h1>Aplikasi Tata Kelola fix</h1>
                 <p class="subtitle">
                     Pondasi aplikasi CodeIgniter 4 dengan verifikasi tanda tangan digital RSA SHA-256,
                     checksum SHA-256, dan pembaruan otomatis dari GitHub.
