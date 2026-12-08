@@ -85,8 +85,10 @@ class VersionCheck
 
     public function fetchRaw(string $relativePath): string
     {
-        $url = $this->rawBaseUrl() . '/' . ltrim($relativePath, '/');
-        $ch  = curl_init($url);
+        $url   = $this->rawBaseUrl() . '/' . ltrim($relativePath, '/');
+        $isDev = defined('ENVIRONMENT') && ENVIRONMENT === 'development';
+
+        $ch = curl_init($url);
 
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
@@ -94,7 +96,27 @@ class VersionCheck
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT        => 25,
             CURLOPT_USERAGENT      => 'Tatakelola-CI4-Updater/1.0',
+            CURLOPT_SSL_VERIFYPEER => ! $isDev,
+            CURLOPT_SSL_VERIFYHOST => $isDev ? 0 : 2,
         ]);
+
+        if (! $isDev) {
+            $caCandidates = [
+                ini_get('curl.cainfo') ?: '',
+                ini_get('openssl.cafile') ?: '',
+                dirname(PHP_BINARY) . '/extras/ssl/cacert.pem',
+                dirname(PHP_BINARY) . '/cacert.pem',
+                'C:/laragon/etc/ssl/cacert.pem',
+                'C:/xampp/apache/bin/curl-ca-bundle.crt',
+            ];
+
+            foreach ($caCandidates as $ca) {
+                if ($ca !== '' && is_file($ca)) {
+                    curl_setopt($ch, CURLOPT_CAINFO, $ca);
+                    break;
+                }
+            }
+        }
 
         $body = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);

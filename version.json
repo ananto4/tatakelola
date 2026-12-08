@@ -1,7 +1,18 @@
 {
-    "build": 2,
-    "name": "1.0.1",
+    "build": 3,
+    "name": "1.0.2",
     "releases": [
+        {
+            "build": 3,
+            "name": "1.0.2",
+            "version": "2026-12-08",
+            "notes": "Ubah teks beranda untuk uji update",
+            "files": [
+                "app/Libraries/VersionCheck.php",
+                "app/Libraries/VersionCheck.php2",
+                "app/Views/home.php"
+            ]
+        },
         {
             "build": 2,
             "name": "1.0.1",
