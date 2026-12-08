@@ -1,0 +1,137 @@
+<?= $this->extend('layouts/panel') ?>
+
+<?= $this->section('content') ?>
+
+<?php $errors = session()->getFlashdata('errors') ?? []; ?>
+
+<?php if (session()->getFlashdata('success')): ?>
+    <div class="alert alert-success" role="alert"><?= esc((string) session()->getFlashdata('success')) ?></div>
+<?php endif; ?>
+
+<?php if (session()->getFlashdata('error')): ?>
+    <div class="alert alert-danger" role="alert"><?= esc((string) session()->getFlashdata('error')) ?></div>
+<?php endif; ?>
+
+<?php if ($errors !== []): ?>
+    <div class="alert alert-danger" role="alert">
+        <ul style="margin: 0; padding-left: 1.2rem;">
+            <?php foreach ($errors as $err): ?>
+                <li><?= esc((string) $err) ?></li>
+            <?php endforeach; ?>
+        </ul>
+    </div>
+<?php endif; ?>
+
+<section class="card" style="margin-bottom: 1.25rem;">
+    <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
+        <div>
+            <h2 style="margin: 0; font-size: 1.2rem;">
+                Pengajuan <code><?= esc((string) $request['request_number']) ?></code>
+            </h2>
+            <p style="margin: 0.25rem 0 0; font-size: 0.88rem; color: var(--text-muted);">
+                Pemohon: <strong><?= esc((string) $request['employee_display_name']) ?></strong> (NIP: <?= esc((string) ($request['nip'] ?? '-')) ?>)
+                &bull; Status: <span class="badge badge-primary"><?= esc((string) $request['status']) ?></span>
+            </p>
+        </div>
+        <a class="btn btn-outline btn-sm" href="<?= site_url('panel/persetujuan') ?>">&larr; Kembali ke Antrean</a>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem;">
+        <div>
+            <div class="stat-label">Jenis Cuti</div>
+            <p style="margin: 0.25rem 0 0; font-weight: 600;"><?= esc((string) ($request['leave_type_name'] ?? '-')) ?></p>
+        </div>
+        <div>
+            <div class="stat-label">Periode &amp; Durasi</div>
+            <p style="margin: 0.25rem 0 0; font-weight: 600;">
+                <?= esc((string) $request['start_date']) ?> s/d <?= esc((string) $request['end_date']) ?> (<?= esc((string) $request['working_days_count']) ?> hari kerja)
+            </p>
+        </div>
+        <div>
+            <div class="stat-label">Saldo Tahunan (<?= esc((string) $request['leave_year']) ?>)</div>
+            <p style="margin: 0.25rem 0 0;">
+                Sisa saat ini: <strong><?= esc((string) ($balanceSummary['total_rem'] ?? 0)) ?> hari</strong>
+            </p>
+        </div>
+        <div>
+            <div class="stat-label">Pejabat Snapshot</div>
+            <p style="margin: 0.25rem 0 0; font-size: 0.88rem;">
+                Atasan: <strong><?= esc((string) ($request['snapshot_supervisor_name'] ?? '-')) ?></strong><br>
+                PyB: <strong><?= esc((string) ($request['snapshot_approver_name'] ?? '-')) ?></strong>
+            </p>
+        </div>
+    </div>
+
+    <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border);">
+        <div class="stat-label">Alasan &amp; Alamat Selama Cuti</div>
+        <p style="margin: 0.35rem 0 0.4rem;"><?= esc((string) $request['reason']) ?></p>
+        <p style="margin: 0; font-size: 0.88rem; color: var(--text-secondary);">
+            Alamat: <?= esc((string) $request['leave_address']) ?> &bull; Telp: <?= esc((string) ($request['phone_number'] ?: '-')) ?>
+        </p>
+    </div>
+</section>
+
+<?php if (! empty($canAct)): ?>
+    <section class="card" style="margin-bottom: 1.25rem;">
+        <h3 style="margin: 0 0 0.85rem; font-size: 1.05rem;">Form Keputusan Persetujuan</h3>
+        <form method="post" action="<?= site_url('panel/persetujuan/' . (int) $request['id'] . '/keputusan') ?>">
+            <?= csrf_field() ?>
+
+            <div class="form-group">
+                <label class="form-label" for="decision">Keputusan *</label>
+                <select class="form-control" id="decision" name="decision" required>
+                    <option value="">-- Pilih Keputusan --</option>
+                    <option value="approved">Setujui / Lanjutkan Tahap</option>
+                    <option value="revision_needed">Minta Revisi</option>
+                    <option value="postponed">Tangguhkan</option>
+                    <option value="rejected">Tolak Pengajuan</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="notes">Catatan / Pertimbangan (Wajib jika Tolak / Revisi / Tangguhkan)</label>
+                <textarea class="form-control" id="notes" name="notes" rows="3"><?= esc((string) old('notes')) ?></textarea>
+            </div>
+
+            <button class="btn btn-primary" type="submit">Simpan Keputusan</button>
+        </form>
+    </section>
+<?php endif; ?>
+
+<section class="card">
+    <h3 style="margin: 0 0 0.85rem; font-size: 1.05rem;">Riwayat Proses Persetujuan</h3>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Waktu</th>
+                    <th>Tahap</th>
+                    <th>Pejabat / Petugas</th>
+                    <th>Keputusan</th>
+                    <th>Catatan</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if ($approvals === []): ?>
+                    <tr>
+                        <td colspan="5" style="text-align: center; padding: 1.25rem; color: var(--text-muted);">
+                            Belum ada riwayat keputusan pada pengajuan ini.
+                        </td>
+                    </tr>
+                <?php else: ?>
+                    <?php foreach ($approvals as $ap): ?>
+                        <tr>
+                            <td><?= esc((string) ($ap['acted_at'] ?? '-')) ?></td>
+                            <td><code><?= esc((string) $ap['stage']) ?></code></td>
+                            <td><?= esc((string) ($ap['actor_name'] ?? 'Sistem/Admin')) ?></td>
+                            <td><span class="badge badge-primary"><?= esc((string) $ap['decision']) ?></span></td>
+                            <td><?= esc((string) ($ap['notes'] ?: '-')) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<?= $this->endSection() ?>

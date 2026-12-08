@@ -1,182 +1,158 @@
+<?php
+$local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
+?>
 <!doctype html>
 <html lang="id">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Tata Kelola — CodeIgniter 4</title>
-    <style>
-        :root {
-            --bg: #f4f6f9;
-            --surface: #ffffff;
-            --text: #182230;
-            --muted: #5b687a;
-            --border: #e2e8f0;
-            --primary: #0f4c81;
-            --primary-hover: #0b3961;
-            --accent-bg: #eef5fc;
-            --accent-text: #0f4c81;
-            --shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: linear-gradient(180deg, #eef3f8 0%, var(--bg) 100%);
-            color: var(--text);
-            min-height: 100vh;
-            line-height: 1.6;
-        }
-
-        .container {
-            max-width: 900px;
-            margin: 0 auto;
-            padding: 3rem 1.25rem;
-        }
-
-        .hero {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 2rem;
-            box-shadow: var(--shadow);
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 1.5rem;
-            margin-bottom: 1.5rem;
-        }
-
-        .badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            background: var(--accent-bg);
-            color: var(--accent-text);
-            font-size: 0.82rem;
-            font-weight: 600;
-            padding: 0.3rem 0.75rem;
-            border-radius: 999px;
-            margin-bottom: 0.75rem;
-        }
-
-        h1 {
-            margin: 0 0 0.4rem;
-            font-size: 1.85rem;
-            letter-spacing: -0.02em;
-        }
-
-        .subtitle {
-            margin: 0;
-            color: var(--muted);
-            max-width: 540px;
-        }
-
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.5rem;
-            padding: 0.7rem 1.25rem;
-            background: var(--primary);
-            color: #fff;
-            text-decoration: none;
-            font-weight: 600;
-            font-size: 0.95rem;
-            border-radius: 10px;
-            transition: background-color 0.15s ease, transform 0.15s ease;
-            white-space: nowrap;
-        }
-
-        .btn:hover {
-            background: var(--primary-hover);
-            transform: translateY(-1px);
-        }
-
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 1rem;
-        }
-
-        .card {
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            padding: 1.35rem;
-            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
-        }
-
-        .card-label {
-            font-size: 0.8rem;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--muted);
-            font-weight: 700;
-            margin-bottom: 0.35rem;
-        }
-
-        .card-value {
-            font-size: 1.2rem;
-            font-weight: 700;
-            color: var(--text);
-            margin: 0;
-        }
-
-        .card-desc {
-            margin: 0.35rem 0 0;
-            font-size: 0.9rem;
-            color: var(--muted);
-        }
-
-        code {
-            background: #f1f5f9;
-            padding: 0.15rem 0.4rem;
-            border-radius: 6px;
-            font-size: 0.88em;
-        }
-    </style>
+    <title>Tata Kelola — Sistem Kepegawaian, Struktur Organisasi &amp; Cuti ASN</title>
+    <link rel="stylesheet" href="<?= base_url('assets/css/tatakelola.css') ?>">
 </head>
 <body>
-    <main class="container">
-        <section class="hero">
+
+<header class="navbar">
+    <div class="container navbar-inner">
+        <a class="brand" href="<?= site_url('/') ?>">
+            <span class="brand-mark">TK</span>
+            <span>Tata Kelola</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Navigasi Utama">
+            <a href="#fitur">Modul Utama</a>
+            <a href="#alur">Alur Cuti &amp; Delegasi</a>
+            <a href="#verifikasi">Verifikasi Dokumen</a>
+            <a href="<?= site_url('updater') ?>">Pembaruan Sistem</a>
+        </nav>
+
+        <div class="flex gap-1">
+            <?php if (session()->get('is_logged_in')): ?>
+                <a class="btn btn-primary btn-sm" href="<?= site_url('panel') ?>">Buka Panel</a>
+            <?php else: ?>
+                <a class="btn btn-primary btn-sm" href="<?= site_url('login') ?>">Masuk Pegawai</a>
+            <?php endif; ?>
+        </div>
+    </div>
+</header>
+
+<main>
+    <section class="hero">
+        <div class="container hero-grid">
             <div>
-                <span class="badge">CodeIgniter 4 &bull; Signed Release Ready</span>
-                <h1>Aplikasi Tata Kelola fix</h1>
-                <p class="subtitle">
-                    Pondasi aplikasi CodeIgniter 4 dengan verifikasi tanda tangan digital RSA SHA-256,
-                    checksum SHA-256, dan pembaruan otomatis dari GitHub.
+                <span class="badge badge-primary">Sistem Tata Kelola Kepegawaian ASN</span>
+                <h1 class="hero-title">Administrasi Cuti, Struktur Jabatan &amp; Surat Izin Terverifikasi</h1>
+                <p class="hero-desc">
+                    Platform internal untuk pengelolaan struktur organisasi, pelimpahan wewenang Plt/Plh,
+                    perhitungan saldo cuti bertingkat (N, N-1, N-2), hingga penerbitan Surat Izin Cuti bertanda tangan QR Code.
                 </p>
+                <div class="flex gap-2 wrap">
+                    <a class="btn btn-primary" href="<?= site_url('login') ?>">Masuk ke Portal Pegawai &rarr;</a>
+                    <a class="btn btn-outline" href="#verifikasi">Cek Keaslian Surat Cuti</a>
+                </div>
             </div>
-            <a class="btn" href="<?= site_url('updater') ?>">
-                <span>Cek Pembaruan</span>
-                <span aria-hidden="true">&rarr;</span>
-            </a>
-        </section>
 
-        <section class="grid" aria-label="Informasi Versi dan Sistem">
-            <article class="card">
-                <div class="card-label">Versi Terpasang</div>
-                <p class="card-value">v<?= esc($local['name'] ?? '1.0.0') ?></p>
-                <p class="card-desc">Build aktif: <code>#<?= esc((string) ($local['build'] ?? 1)) ?></code></p>
-            </article>
+            <aside class="hero-panel" aria-label="Status Sistem dan Rilis">
+                <div class="flex-between">
+                    <strong>Status Sistem &amp; Rilis</strong>
+                    <span class="badge badge-success">Aktif</span>
+                </div>
+                <div class="stat-grid">
+                    <div class="stat-box">
+                        <div class="stat-label">Versi Aplikasi</div>
+                        <p class="stat-value">v<?= esc($local['name'] ?? '1.0.0') ?></p>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Build Aktif</div>
+                        <p class="stat-value">#<?= esc((string) ($local['build'] ?? 1)) ?></p>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Verifikasi Paket</div>
+                        <p class="stat-value">RSA + SHA-256</p>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Audit Dokumen</div>
+                        <p class="stat-value">QR Token UUID</p>
+                    </div>
+                </div>
+                <div style="margin-top: 1rem;">
+                    <a class="btn btn-outline btn-sm btn-block" href="<?= site_url('updater') ?>">Periksa Pembaruan dari GitHub</a>
+                </div>
+            </aside>
+        </div>
+    </section>
 
-            <article class="card">
-                <div class="card-label">Tanggal Rilis Lokal</div>
-                <p class="card-value"><?= esc($local['version'] !== '' ? $local['version'] : '-') ?></p>
-                <p class="card-desc">Tercatat pada manifes <code>version.json</code></p>
-            </article>
+    <section id="fitur" class="section">
+        <div class="container">
+            <div class="section-head">
+                <span class="badge badge-primary">Arsitektur Terintegrasi</span>
+                <h2>Enam Modul Tata Kelola Kepegawaian</h2>
+                <p>Dirancang mengikuti ketentuan regulasi kepegawaian ASN dengan jejak persetujuan dan snapshot pejabat yang konsisten.</p>
+            </div>
 
-            <article class="card">
-                <div class="card-label">Integritas Paket</div>
-                <p class="card-value">RSA + SHA-256</p>
-                <p class="card-desc">Diverifikasi lewat <code>integrity.json</code> &amp; <code>version.sig</code></p>
-            </article>
-        </section>
-    </main>
+            <div class="features-grid">
+                <article class="card feature-card">
+                    <div class="feature-icon">01</div>
+                    <h3>Struktur &amp; Peta Jabatan</h3>
+                    <p>Hierarki unit kerja dan jabatan siap integrasi bagan organisasi serta pemetaan atasan struktural langsung.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">02</div>
+                    <h3>Pelimpahan Plt / Plh</h3>
+                    <p>Penetapan Pejabat Pembina Kepegawaian (PPK) serta delegasi sementara Plt/Plh berbasis SK dan rentang tanggal.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">03</div>
+                    <h3>Saldo Cuti N, N-1 &amp; N-2</h3>
+                    <p>Perhitungan kuota tahunan otomatis dengan urutan pemotongan FIFO, penangguhan dinas, dan plafon maksimal tahunan.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">04</div>
+                    <h3>Persetujuan Berjenjang</h3>
+                    <p>Alur verifikasi atasan langsung, verifikator SDM, hingga Pejabat Berwenang (PyB) dengan snapshot histori jabatan.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">05</div>
+                    <h3>Surat Izin Cuti QR Code</h3>
+                    <p>Penerbitan PDF resmi dengan token verifikasi publik UUID v4 dan sidik jari integritas dokumen SHA-256.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">06</div>
+                    <h3>Self-Update Terverifikasi</h3>
+                    <p>Pembaruan aplikasi dan migrasi database otomatis berbasis manifes bertanda tangan kriptografis RSA.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section id="verifikasi" class="section" style="padding-top: 0;">
+        <div class="container">
+            <div class="verify-banner">
+                <div style="max-width: 520px;">
+                    <h2 style="margin: 0 0 0.35rem; font-size: 1.35rem;">Verifikasi Publik Surat Izin Cuti</h2>
+                    <p style="margin: 0; opacity: 0.88; font-size: 0.94rem;">
+                        Masukkan kode token yang tertera di bawah QR Code Surat Izin Cuti untuk memeriksa status keabsahan dokumen.
+                    </p>
+                </div>
+                <form class="verify-form" action="<?= site_url('verify-leave') ?>" method="get">
+                    <input type="text" name="token" placeholder="Contoh: 550e8400-e29b-41d4-a716..." required aria-label="Token Verifikasi Surat Cuti">
+                    <button type="submit" class="btn" style="background: #fff; color: var(--primary);">Verifikasi</button>
+                </form>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="footer">
+    <div class="container flex-between wrap gap-2">
+        <span>&copy; <?= date('Y') ?> Aplikasi Tata Kelola Kepegawaian.</span>
+        <span>CodeIgniter 4 &bull; Build #<?= esc((string) ($local['build'] ?? 1)) ?></span>
+    </div>
+</footer>
+
 </body>
 </html>

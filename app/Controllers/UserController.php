@@ -1,0 +1,350 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Models\EmployeeModel;
+use App\Models\UserModel;
+use CodeIgniter\Controller;
+use CodeIgniter\Exceptions\PageNotFoundException;
+use Config\Database;
+use Throwable;
+
+class UserController extends Controller
+{
+    public function index()
+    {
+        helper(['url', 'form']);
+
+        $db      = Database::connect();
+        $keyword = trim((string) ($this->request->getGet('q') ?? ''));
+        $role    = strtolower(trim((string) ($this->request->getGet('role') ?? '')));
+        $status  = trim((string) ($this->request->getGet('status') ?? ''));
+
+        $builder = $db->table('users u')
+            ->select('u.id, u.employee_id, u.username, u.email, u.role, u.is_active, u.must_change_password, u.failed_login_attempts, u.locked_until, u.last_login_at, u.last_login_ip, e.nip, e.full_name, e.front_title, e.back_title')
+            ->join('employees e', 'e.id = u.employee_id', 'left')
+            ->orderBy('u.is_active', 'DESC')
+            ->orderBy('u.username', 'ASC');
+
+        if ($keyword !== '') {
+            $builder->groupStart()
+                ->like('u.username', $keyword)
+                ->orLike('u.email', $keyword)
+                ->orLike('e.nip', $keyword)
+                ->orLike('e.full_name', $keyword)
+            ->groupEnd();
+        }
+
+        if (in_array($role, ['employee', 'hr_verifier', 'approver', 'admin'], true)) {
+            $builder->where('u.role', $role);
+        }
+
+        if ($status === '1' || $status === '0') {
+            $builder->where('u.is_active', (int) $status);
+        }
+
+        $users    = $builder->get()->getResultArray();
+        $empModel = new EmployeeModel();
+
+        foreach ($users as &$u) {
+            $u['employee_display_name'] = ! empty($u['full_name'])
+                ? $empModel->formatDisplayName($u)
+                : '-';
+        }
+        unset($u);
+
+        return view('panel/users/index', [
+            'title'       => 'Manajemen Akun User — Tata Kelola',
+            'pageHeading' => 'Manajemen Akun Pengguna',
+            'activeMenu'  => 'users',
+            'users'       => $users,
+            'filters'     => [
+                'q'      => $keyword,
+                'role'   => $role,
+                'status' => $status,
+            ],
+        ]);
+    }
+
+    public function create()
+    {
+        helper(['url', 'form']);
+
+        return view('panel/users/form', [
+            'title'       => 'Tambah Akun User — Tata Kelola',
+            'pageHeading' => 'Tambah Akun Pengguna',
+            'activeMenu'  => 'users',
+            'mode'        => 'create',
+            'user'        => null,
+            'employees'   => $this->getAvailableEmployees(),
+        ]);
+    }
+
+    public function store()
+    {
+        helper(['url', 'form']);
+
+        $rules = [
+            'username'             => 'required|alpha_dash|min_length[4]|max_length[100]|is_unique[users.username]',
+            'email'                => 'permit_empty|valid_email|max_length[150]',
+            'password'             => 'required|min_length[8]',
+            'password_confirm'     => 'required|matches[password]',
+            'employee_id'          => 'permit_empty|is_natural_no_zero',
+            'role'                 => 'required|in_list[employee,hr_verifier,approver,admin]',
+            'must_change_password' => 'permit_empty|in_list[0,1]',
+        ];
+
+        if (! $this->validate($rules)) {
+            return redirect()->back()->withInput()
+                ->with('errors', $this->validator->getErrors());
+        }
+
+        $empIdRaw   = trim((string) $this->request->getPost('employee_id'));
+        $employeeId = $empIdRaw !== '' ? (int) $empIdRaw : null;
+
+        $userModel = new UserModel();
+
+        if ($employeeId !== null) {
+            $empModelCheck = new EmployeeModel();
+            if (! $empModelCheck->find($employeeId)) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'Data pegawai yang dipilih tidak ditemukan.');
+            }
+
+            if ($userModel->where('employee_id', $employeeId)->first()) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'Pegawai tersebut sudah memiliki akun login.');
+            }
+        }
+
+        $role     = (string) $this->request->getPost('role');
+        $isActive = $this->request->getPost('is_active') ? 1 : 0;
+
+        $db = Database::connect();
+        $db->transStart();
+
+        try {
+            $userModel->insert([
+                'employee_id'           => $employeeId,
+                'username'              => trim((string) $this->request->getPost('username')),
+                'email'                 => $this->nullIfEmpty($this->request->getPost('email')),
+                'password_hash'         => $userModel->setPassword((string) $this->request->getPost('password')),
+                'role'                  => $role,
+                'is_active'             => $isActive,
+                'must_change_password'  => $this->request->getPost('must_change_password') ? 1 : 0,
+                'failed_login_attempts' => 0,
+                'locked_until'          => null,
+            ]);
+
+            if ($employeeId !== null) {
+                (new EmployeeModel())->update($employeeId, ['system_role' => $role]);
+            }
+
+            $db->transComplete();
+
+            if (! $db->transStatus()) {
+                throw new \RuntimeException('Transaksi pembuatan user gagal.');
+            }
+        } catch (Throwable $e) {
+            log_message('error', 'User store error: ' . $e->getMessage());
+
+            return redirect()->back()->withInput()
+                ->with('error', 'Gagal menyimpan akun pengguna.');
+        }
+
+        return redirect()->to(site_url('panel/users'))
+            ->with('success', 'Akun pengguna berhasil dibuat.');
+    }
+
+    public function edit(int $id)
+    {
+        helper(['url', 'form']);
+
+        $userModel = new UserModel();
+        $user      = $userModel->find($id);
+
+        if (! $user) {
+            throw PageNotFoundException::forPageNotFound('Akun pengguna tidak ditemukan.');
+        }
+
+        return view('panel/users/form', [
+            'title'       => 'Edit Akun User — Tata Kelola',
+            'pageHeading' => 'Edit Akun Pengguna',
+            'activeMenu'  => 'users',
+            'mode'        => 'edit',
+            'user'        => $user,
+            'employees'   => $this->getAvailableEmployees($user['employee_id'] ? (int) $user['employee_id'] : null),
+        ]);
+    }
+
+    public function update(int $id)
+    {
+        helper(['url', 'form']);
+
+        $userModel = new UserModel();
+        $existing  = $userModel->find($id);
+
+        if (! $existing) {
+            throw PageNotFoundException::forPageNotFound('Akun pengguna tidak ditemukan.');
+        }
+
+        $rules = [
+            'username'         => "required|alpha_dash|min_length[4]|max_length[100]|is_unique[users.username,id,{$id}]",
+            'email'            => 'permit_empty|valid_email|max_length[150]',
+            'password'         => 'permit_empty|min_length[8]',
+            'password_confirm' => 'permit_empty|matches[password]',
+            'employee_id'      => 'permit_empty|is_natural_no_zero',
+            'role'             => 'required|in_list[employee,hr_verifier,approver,admin]',
+        ];
+
+        $newPass = (string) $this->request->getPost('password');
+        if ($newPass !== '') {
+            $rules['password_confirm'] = 'required|matches[password]';
+        }
+
+        if (! $this->validate($rules)) {
+            return redirect()->back()->withInput()
+                ->with('errors', $this->validator->getErrors());
+        }
+
+        $empIdRaw   = trim((string) $this->request->getPost('employee_id'));
+        $employeeId = $empIdRaw !== '' ? (int) $empIdRaw : null;
+
+        if ($employeeId !== null) {
+            $empModelCheck = new EmployeeModel();
+            if (! $empModelCheck->find($employeeId)) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'Data pegawai yang dipilih tidak ditemukan.');
+            }
+
+            $duplicateEmp = $userModel
+                ->where('employee_id', $employeeId)
+                ->where('id !=', $id)
+                ->first();
+
+            if ($duplicateEmp) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'Pegawai tersebut sudah terhubung ke akun lain.');
+            }
+        }
+
+        $role     = (string) $this->request->getPost('role');
+        $isActive = $this->request->getPost('is_active') ? 1 : 0;
+
+        if ((int) session()->get('user_id') === $id && $isActive === 0) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Anda tidak dapat menonaktifkan akun yang sedang digunakan.');
+        }
+
+        $updateData = [
+            'employee_id'          => $employeeId,
+            'username'             => trim((string) $this->request->getPost('username')),
+            'email'                => $this->nullIfEmpty($this->request->getPost('email')),
+            'role'                 => $role,
+            'is_active'            => $isActive,
+            'must_change_password' => $this->request->getPost('must_change_password') ? 1 : 0,
+        ];
+
+        if ($this->request->getPost('unlock_account')) {
+            $updateData['failed_login_attempts'] = 0;
+            $updateData['locked_until']          = null;
+        }
+
+        if ($newPass !== '') {
+            $updateData['password_hash'] = $userModel->setPassword($newPass);
+        }
+
+        $db = Database::connect();
+        $db->transStart();
+
+        try {
+            $userModel->update($id, $updateData);
+
+            if ($employeeId !== null) {
+                (new EmployeeModel())->update($employeeId, ['system_role' => $role]);
+            }
+
+            $db->transComplete();
+
+            if (! $db->transStatus()) {
+                throw new \RuntimeException('Transaksi pembaruan user gagal.');
+            }
+        } catch (Throwable $e) {
+            log_message('error', 'User update error: ' . $e->getMessage());
+
+            return redirect()->back()->withInput()
+                ->with('error', 'Gagal memperbarui akun pengguna.');
+        }
+
+        return redirect()->to(site_url('panel/users'))
+            ->with('success', 'Akun pengguna berhasil diperbarui.');
+    }
+
+    public function delete(int $id)
+    {
+        if ((int) session()->get('user_id') === $id) {
+            return redirect()->to(site_url('panel/users'))
+                ->with('error', 'Anda tidak dapat menghapus akun yang sedang login.');
+        }
+
+        $userModel = new UserModel();
+        $existing  = $userModel->find($id);
+
+        if (! $existing) {
+            return redirect()->to(site_url('panel/users'))
+                ->with('error', 'Akun pengguna tidak ditemukan.');
+        }
+
+        try {
+            $userModel->delete($id);
+        } catch (Throwable $e) {
+            $userModel->update($id, ['is_active' => 0]);
+
+            return redirect()->to(site_url('panel/users'))
+                ->with('success', 'Akun berelasi dengan data lain sehingga statusnya diubah menjadi Nonaktif.');
+        }
+
+        return redirect()->to(site_url('panel/users'))
+            ->with('success', 'Akun pengguna berhasil dihapus.');
+    }
+
+    private function getAvailableEmployees(?int $includeEmployeeId = null): array
+    {
+        $db = Database::connect();
+
+        $subQuery = $db->table('users')
+            ->select('employee_id')
+            ->where('employee_id IS NOT NULL');
+
+        if ($includeEmployeeId !== null) {
+            $subQuery->where('employee_id !=', $includeEmployeeId);
+        }
+
+        $takenIds = array_column($subQuery->get()->getResultArray(), 'employee_id');
+
+        $builder = $db->table('employees')
+            ->select('id, nip, full_name, front_title, back_title')
+            ->orderBy('full_name', 'ASC');
+
+        if ($takenIds !== []) {
+            $builder->whereNotIn('id', $takenIds);
+        }
+
+        $rows     = $builder->get()->getResultArray();
+        $empModel = new EmployeeModel();
+
+        foreach ($rows as &$row) {
+            $row['display_name'] = $empModel->formatDisplayName($row);
+        }
+        unset($row);
+
+        return $rows;
+    }
+
+    private function nullIfEmpty(mixed $value): ?string
+    {
+        $trimmed = trim((string) ($value ?? ''));
+
+        return $trimmed === '' ? null : $trimmed;
+    }
+}
