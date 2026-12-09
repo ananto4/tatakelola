@@ -27,6 +27,7 @@
 
         <div class="flex gap-1">
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/cuti') ?>">&larr; Kembali</a>
+            <a class="btn btn-primary btn-sm" href="<?= site_url('panel/cuti/' . (int) $request['id'] . '/word') ?>">Unduh Formulir (Word)</a>
             <?php if (! empty($canCancel)): ?>
                 <form method="post" action="<?= site_url('panel/cuti/' . (int) $request['id'] . '/batal') ?>" onsubmit="return confirm('Batalkan pengajuan cuti ini?');">
                     <?= csrf_field() ?>
@@ -73,11 +74,64 @@
             <div class="stat-label">Lampiran</div>
             <ul style="margin: 0.4rem 0 0; padding-left: 1.2rem;">
                 <?php foreach ($attachments as $att): ?>
-                    <li><?= esc((string) $att['original_name']) ?> (<?= number_format(((int) $att['file_size']) / 1024, 1) ?> KB)</li>
+                    <li><?= esc((string) $att['document_label']) ?> (<?= number_format(((int) $att['file_size_bytes']) / 1024, 1) ?> KB)</li>
                 <?php endforeach; ?>
             </ul>
         </div>
     <?php endif; ?>
 </section>
+
+<?php if (! empty($canAdjust)): ?>
+    <section class="card" style="margin-bottom: 1.25rem;">
+        <h3 style="margin: 0 0 0.4rem; font-size: 1.05rem;">Batalkan / Persingkat Cuti</h3>
+        <p style="margin: 0 0 0.85rem; font-size: 0.88rem; color: var(--text-secondary);">
+            Gunakan bila cuti tidak jadi dijalankan atau hanya dijalankan sebagian. Permohonan diputuskan oleh verifikator SDM;
+            saldo cuti tahunan dikembalikan sesuai hari yang tidak diambil. Pelaporan paling lambat 3 hari kerja setelah cuti berakhir.
+        </p>
+        <form method="post" action="<?= site_url('panel/cuti/' . (int) $request['id'] . '/penyesuaian') ?>">
+            <?= csrf_field() ?>
+            <div class="form-group">
+                <label class="form-label" for="adj_type">Jenis Permohonan *</label>
+                <select class="form-control" id="adj_type" name="type" required onchange="document.getElementById('adj_date_wrap').style.display = this.value === 'shorten' ? 'block' : 'none';">
+                    <option value="cancel">Batalkan seluruhnya (cuti tidak dijalankan)</option>
+                    <option value="shorten">Persingkat (sebagian hari saja yang dijalankan)</option>
+                </select>
+            </div>
+            <div class="form-group" id="adj_date_wrap" style="display: none;">
+                <label class="form-label" for="actual_end_date">Hari terakhir cuti yang benar-benar dijalankan *</label>
+                <input class="form-control" id="actual_end_date" name="actual_end_date" type="date" min="<?= esc((string) $request['start_date'], 'attr') ?>" max="<?= esc(min(date('Y-m-d'), date('Y-m-d', strtotime((string) $request['end_date'] . ' -1 day'))), 'attr') ?>">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="adj_reason">Alasan * (10–500 karakter)</label>
+                <textarea class="form-control" id="adj_reason" name="reason" rows="3" required minlength="10" maxlength="500"></textarea>
+            </div>
+            <button class="btn btn-primary" type="submit">Kirim Permohonan</button>
+        </form>
+    </section>
+<?php endif; ?>
+
+<?php if (! empty($adjustments)): ?>
+    <section class="card">
+        <h3 style="margin: 0 0 0.85rem; font-size: 1.05rem;">Riwayat Pembatalan / Pemendekan</h3>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr><th>Diajukan</th><th>Jenis</th><th>Hari Dikembalikan</th><th>Status</th><th>Catatan SDM</th></tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($adjustments as $adj): ?>
+                        <tr>
+                            <td><?= esc((string) $adj['created_at']) ?></td>
+                            <td><?= $adj['type'] === 'cancel' ? 'Batal seluruhnya' : 'Dipersingkat s/d ' . esc((string) $adj['actual_end_date']) ?></td>
+                            <td><?= esc((string) $adj['refund_days']) ?> hari</td>
+                            <td><span class="badge badge-primary"><?= esc((string) $adj['status']) ?></span></td>
+                            <td><?= esc((string) ($adj['decision_notes'] ?: '-')) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+<?php endif; ?>
 
 <?= $this->endSection() ?>

@@ -1,7 +1,48 @@
 {
-    "build": 5,
-    "name": "1.0.4",
+    "build": 6,
+    "name": "1.0.5",
     "releases": [
+        {
+            "build": 6,
+            "name": "1.0.5",
+            "version": "2026-12-09",
+            "notes": "Update role user pegawai dan cuti",
+            "files": [
+                "app/Config/Autoload.php",
+                "app/Config/Routes.php",
+                "app/Controllers/AdjustmentController.php",
+                "app/Controllers/AnnualLeaveBalanceController.php",
+                "app/Controllers/ApprovalController.php",
+                "app/Controllers/Auth.php",
+                "app/Controllers/Dashboard.php",
+                "app/Controllers/EmployeeController.php",
+                "app/Controllers/LeaveController.php",
+                "app/Controllers/LeaveTypeController.php",
+                "app/Controllers/UpdaterController.php",
+                "app/Controllers/UserController.php",
+                "app/Database/Migrations/2026-12-08-000016_AlignLeaveSchema.php",
+                "app/Database/Migrations/2026-12-08-000017_CreateLeaveAdjustmentsTable.php",
+                "app/Database/Migrations/2026-12-08-000018_CreateUserRolesTable.php",
+                "app/Database/Seeds/UserSeeder.php",
+                "app/Helpers/role_helper.php",
+                "app/Libraries/LeaveCalculator.php",
+                "app/Libraries/LeaveFormDocx.php",
+                "app/Models/LeaveAdjustmentModel.php",
+                "app/Models/LeaveRequestModel.php",
+                "app/Models/LeaveTypeModel.php",
+                "app/Models/UserModel.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/adjustments/detail.php",
+                "app/Views/panel/adjustments/index.php",
+                "app/Views/panel/approvals/detail.php",
+                "app/Views/panel/leave_balances/form.php",
+                "app/Views/panel/leave_balances/index.php",
+                "app/Views/panel/leaves/detail.php",
+                "app/Views/panel/leaves/show.php",
+                "app/Views/panel/users/form.php",
+                "app/Views/panel/users/index.php"
+            ]
+        },
         {
             "build": 5,
             "name": "1.0.4",
@@ -112,5 +153,5 @@
             ]
         }
     ],
-    "version": "2026-12-08"
+    "version": "2026-12-09"
 }

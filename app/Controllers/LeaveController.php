@@ -3,7 +3,9 @@
 namespace App\Controllers;
 
 use App\Libraries\LeaveCalculator;
+use App\Libraries\LeaveFormDocx;
 use App\Models\EmployeeModel;
+use App\Models\LeaveAdjustmentModel;
 use App\Models\LeaveAttachmentModel;
 use App\Models\LeaveRequestModel;
 use App\Models\LeaveTypeModel;
@@ -14,6 +16,9 @@ use Throwable;
 
 class LeaveController extends Controller
 {
+    /** Batas hari kerja setelah cuti berakhir untuk melaporkan pembatalan/pemendekan. */
+    private const ADJUSTMENT_DEADLINE_WORKDAYS = 3;
+
     public function index()
     {
         helper(['url']);
@@ -21,7 +26,6 @@ class LeaveController extends Controller
         $db         = Database::connect();
         $session    = session();
         $employeeId = $session->get('employee_id') ? (int) $session->get('employee_id') : null;
-        $userRole   = (string) ($session->get('user_role') ?? 'employee');
         $status     = trim((string) ($this->request->getGet('status') ?? ''));
         $year       = (int) date('Y');
 
@@ -31,7 +35,7 @@ class LeaveController extends Controller
             ->join('employees e', 'e.id = lr.employee_id', 'left')
             ->orderBy('lr.id', 'DESC');
 
-        if (! in_array($userRole, ['admin', 'hr_verifier'], true)) {
+        if (! has_role('admin', 'hr_verifier')) {
             if ($employeeId) {
                 $builder->where('lr.employee_id', $employeeId);
             } else {
@@ -136,14 +140,17 @@ class LeaveController extends Controller
                 ->with('error', 'Jenis cuti yang dipilih tidak valid atau tidak aktif.');
         }
 
-        $calc        = new LeaveCalculator();
-        $workingDays = $calc->countWorkingDays($startDate, $endDate);
+        $calc = new LeaveCalculator();
+        // Jenis cuti dengan counts_working_days = 0 dihitung per hari kalender
+        $workingDays = ((bool) ($leaveType['counts_working_days'] ?? true))
+            ? $calc->countWorkingDays($startDate, $endDate)
+            : $calc->countCalendarDays($startDate, $endDate);
         if ($workingDays <= 0) {
             return redirect()->back()->withInput()
                 ->with('error', 'Rentang tanggal yang dipilih tidak mengandung hari kerja efektif.');
         }
 
-        $maxDays = (int) ($leaveType['max_days_per_request'] ?? 0);
+        $maxDays = (int) ($leaveType['max_duration_days'] ?? 0);
         if ($maxDays > 0 && $workingDays > $maxDays) {
             return redirect()->back()->withInput()
                 ->with('error', "Jumlah hari kerja ({$workingDays} hari) melebihi batas maksimal per pengajuan untuk {$leaveType['name']} ({$maxDays} hari).");
@@ -151,7 +158,12 @@ class LeaveController extends Controller
 
         $submitAction = (string) $this->request->getPost('submit_action');
         $year         = (int) substr($startDate, 0, 4);
-        $isAnnual     = ($leaveType['code'] ?? '') === 'CT' || (bool) ($leaveType['deducts_annual_balance'] ?? false);
+        $isAnnual     = ($leaveType['code'] ?? '') === 'CT' || (bool) ($leaveType['deducts_annual_quota'] ?? false);
+
+        if ($submitAction === 'submit' && (bool) ($leaveType['requires_attachment'] ?? false) && ! $this->hasValidAttachment()) {
+            return redirect()->back()->withInput()
+                ->with('error', "Jenis cuti {$leaveType['name']} mewajibkan lampiran dokumen pendukung (maks 5 MB per berkas).");
+        }
 
         $supEmpId  = $this->request->getPost('supervisor_emp_id') ? (int) $this->request->getPost('supervisor_emp_id') : null;
         $appEmpId  = $this->request->getPost('approver_emp_id') ? (int) $this->request->getPost('approver_emp_id') : null;
@@ -184,6 +196,9 @@ class LeaveController extends Controller
                 'employee_id'                   => $employeeId,
                 'leave_type_id'                 => (int) $leaveType['id'],
                 'leave_year'                    => $year,
+                'deducted_two_years_ago'        => $deductions['n2'],
+                'deducted_previous_year'        => $deductions['n1'],
+                'deducted_current_year'         => $deductions['n'],
                 'start_date'                    => $startDate,
                 'end_date'                      => $endDate,
                 'working_days_count'            => $workingDays,
@@ -205,12 +220,7 @@ class LeaveController extends Controller
             ], true);
 
             if ($reqId) {
-                $this->handleAttachments((int) $reqId, (int) session()->get('user_id'));
-
-                // Simpan rincian potongan FIFO di session flash bila perlu audit lanjutan
-                if ($submitAction === 'submit' && $isAnnual) {
-                    session()->setFlashdata("deduction_{$reqId}", $deductions);
-                }
+                $this->handleAttachments((int) $reqId);
             }
 
             $db->transComplete();
@@ -251,10 +261,9 @@ class LeaveController extends Controller
 
         $session    = session();
         $employeeId = $session->get('employee_id') ? (int) $session->get('employee_id') : null;
-        $userRole   = (string) ($session->get('user_role') ?? 'employee');
 
         $isOwner = $employeeId !== null && (int) $request['employee_id'] === $employeeId;
-        $isStaff = in_array($userRole, ['admin', 'hr_verifier', 'approver'], true);
+        $isStaff = has_role('admin', 'hr_verifier', 'approver');
 
         if (! $isOwner && ! $isStaff) {
             return redirect()->to(site_url('panel/cuti'))
@@ -273,6 +282,19 @@ class LeaveController extends Controller
             ->get()
             ->getResultArray();
 
+        $adjustments = (new LeaveAdjustmentModel())
+            ->where('leave_request_id', $id)
+            ->orderBy('id', 'DESC')
+            ->findAll();
+
+        $hasPending = false;
+        foreach ($adjustments as $adj) {
+            if ($adj['status'] === 'pending') {
+                $hasPending = true;
+                break;
+            }
+        }
+
         return view('panel/leaves/show', [
             'title'       => 'Detail Cuti ' . $request['request_number'] . ' — Tata Kelola',
             'pageHeading' => 'Detail Pengajuan Cuti',
@@ -280,8 +302,240 @@ class LeaveController extends Controller
             'request'     => $request,
             'attachments' => $attachments,
             'approvals'   => $approvals,
+            'adjustments' => $adjustments,
+            'canAdjust'   => $isOwner && $request['status'] === 'approved' && ! $hasPending,
             'canCancel'   => $isOwner && in_array($request['status'], ['draft', 'pending_supervisor', 'pending_hr', 'pending_approver', 'revision_needed'], true),
         ]);
+    }
+
+    /**
+     * Mengunduh "Formulir Permintaan dan Pemberian Cuti" dalam format Word (.docx),
+     * terisi dari data pengajuan. Dapat diunduh pemohon dan petugas (admin/SDM/approver).
+     *
+     * Pengaturan opsional di .env:
+     *   leave.formCity  = Makassar   (kota pada kop tanggal; kosong → titik-titik)
+     *   leave.formPaper = A4 | F4    (ukuran kertas; default A4)
+     */
+    public function wordForm(int $id)
+    {
+        helper(['url']);
+
+        $db      = Database::connect();
+        $request = $db->table('leave_requests lr')
+            ->select('lr.*, lt.code AS leave_type_code, e.nip, e.full_name, e.front_title, e.back_title, e.appointment_date')
+            ->join('leave_types lt', 'lt.id = lr.leave_type_id', 'left')
+            ->join('employees e', 'e.id = lr.employee_id', 'left')
+            ->where('lr.id', $id)
+            ->get()
+            ->getRowArray();
+
+        if (! $request) {
+            throw PageNotFoundException::forPageNotFound('Data pengajuan cuti tidak ditemukan.');
+        }
+
+        $employeeId = session()->get('employee_id') ? (int) session()->get('employee_id') : null;
+        $isOwner    = $employeeId !== null && (int) $request['employee_id'] === $employeeId;
+
+        if (! $isOwner && ! has_role('admin', 'hr_verifier', 'approver')) {
+            return redirect()->to(site_url('panel/cuti'))
+                ->with('error', 'Anda tidak berhak mengunduh formulir pengajuan cuti ini.');
+        }
+
+        $empModel = new EmployeeModel();
+
+        // Tanggal surat = tanggal pengajuan; masa kerja dihitung sampai tanggal itu
+        $refDate = substr((string) ($request['submitted_at'] ?: $request['created_at'] ?: date('Y-m-d')), 0, 10);
+        $tenure  = '';
+        if (! empty($request['appointment_date'])) {
+            try {
+                $diff   = (new \DateTimeImmutable((string) $request['appointment_date']))->diff(new \DateTimeImmutable($refDate));
+                $tenure = $diff->y . ' tahun ' . $diff->m . ' bulan';
+            } catch (Throwable) {
+                $tenure = '';
+            }
+        }
+
+        // Jabatan pejabat berwenang untuk baris "Yth."
+        $toTitle = (string) ($request['snapshot_approver_name'] ?? '');
+        if (! empty($request['snapshot_approver_employee_id'])) {
+            $pos = $db->table('employees e')
+                ->select('p.name AS position_name')
+                ->join('positions p', 'p.id = e.position_id', 'left')
+                ->where('e.id', (int) $request['snapshot_approver_employee_id'])
+                ->get()
+                ->getRowArray();
+            if (! empty($pos['position_name'])) {
+                $toTitle = (string) $pos['position_name'];
+            }
+        }
+
+        // Catatan cuti tahunan: sisa SEBELUM pengajuan ini (saldo kini + potongan yang masih melekat)
+        $leaveYear = (int) ($request['leave_year'] ?: substr((string) $request['start_date'], 0, 4));
+        $avail     = (new LeaveCalculator())->getAvailableAnnualBalance((int) $request['employee_id'], $leaveYear);
+        $balances  = [];
+        foreach ([
+            ['N-2', $leaveYear - 2, 'rem_n2', 'deducted_two_years_ago'],
+            ['N-1', $leaveYear - 1, 'rem_n1', 'deducted_previous_year'],
+            ['N',   $leaveYear,     'rem_n',  'deducted_current_year'],
+        ] as [$lbl, $yr, $remKey, $dedKey]) {
+            $taken = (int) ($request[$dedKey] ?? 0);
+            $balances[] = [
+                'label' => $lbl . ' (' . $yr . ')',
+                'sisa'  => $avail['found'] ? (string) ((int) $avail[$remKey] + $taken) : '',
+                'ket'   => $taken > 0 ? 'diambil ' . $taken . ' hari' : '',
+            ];
+        }
+
+        // Keputusan atasan langsung & pejabat berwenang (keputusan terakhir per tahap)
+        $decisionMap = ['APPROVED' => 'approved', 'REVISION_NEEDED' => 'change', 'POSTPONED' => 'postponed', 'REJECTED' => 'rejected'];
+        $latest      = static function (array $rows, string $stage) use ($decisionMap): array {
+            foreach ($rows as $r) {
+                if ($r['stage'] === $stage) {
+                    return ['decision' => $decisionMap[$r['decision']] ?? '', 'notes' => (string) ($r['notes'] ?? '')];
+                }
+            }
+
+            return ['decision' => '', 'notes' => ''];
+        };
+        $approvals = $db->table('leave_approvals')
+            ->where('leave_request_id', $id)
+            ->orderBy('id', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        $name = $empModel->formatDisplayName($request);
+
+        $supervisor = $latest($approvals, 'SUPERVISOR') + ['name' => (string) ($request['snapshot_supervisor_name'] ?? ''), 'nip' => (string) ($request['snapshot_supervisor_nip'] ?? '')];
+        $approver   = $latest($approvals, 'FINAL_APPROVER') + ['name' => (string) ($request['snapshot_approver_name'] ?? ''), 'nip' => (string) ($request['snapshot_approver_nip'] ?? '')];
+
+        $docx = (new LeaveFormDocx((string) env('leave.formPaper', 'A4')))->build([
+            'city'            => (string) env('leave.formCity', ''),
+            'date_text'       => LeaveFormDocx::formatDate($refDate),
+            'to_title'        => $toTitle,
+            'to_place'        => 'Tempat',
+            'name'            => $name,
+            'nip'             => (string) $request['nip'],
+            'position'        => (string) ($request['snapshot_position_name'] ?? ''),
+            'tenure'          => $tenure,
+            'unit'            => (string) ($request['snapshot_work_unit_name'] ?? ''),
+            'leave_type_code' => (string) $request['leave_type_code'],
+            'reason'          => (string) $request['reason'],
+            'duration_days'   => (string) $request['working_days_count'],
+            'start_text'      => LeaveFormDocx::formatDate((string) $request['start_date']),
+            'end_text'        => LeaveFormDocx::formatDate((string) $request['end_date']),
+            'balances'        => $balances,
+            'address'         => (string) ($request['leave_address'] ?? ''),
+            'phone'           => (string) ($request['phone_number'] ?? ''),
+            'applicant_name'  => $name,
+            'applicant_nip'   => (string) $request['nip'],
+            'supervisor'      => $supervisor,
+            'approver'        => $approver,
+        ]);
+
+        $filename = 'Formulir-Cuti-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) $request['request_number']) . '.docx';
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->setHeader('Content-Length', (string) strlen($docx))
+            ->setHeader('Cache-Control', 'private, no-store')
+            ->setBody($docx);
+    }
+
+    /**
+     * Pemohon mengajukan pembatalan penuh atau pemendekan cuti yang sudah disetujui.
+     * Diputuskan oleh verifikator SDM (AdjustmentController).
+     */
+    public function requestAdjustment(int $id)
+    {
+        helper(['url', 'form']);
+
+        $back    = redirect()->to(site_url('panel/cuti/' . $id));
+        $reqModel = new LeaveRequestModel();
+        $request  = $reqModel->find($id);
+
+        if (! $request) {
+            return redirect()->to(site_url('panel/cuti'))->with('error', 'Pengajuan cuti tidak ditemukan.');
+        }
+
+        $employeeId = session()->get('employee_id') ? (int) session()->get('employee_id') : null;
+        if (! $employeeId || (int) $request['employee_id'] !== $employeeId) {
+            return redirect()->to(site_url('panel/cuti'))
+                ->with('error', 'Hanya pemohon yang dapat mengajukan pembatalan/pemendekan cuti ini.');
+        }
+
+        if ($request['status'] !== 'approved') {
+            return $back->with('error', 'Hanya cuti yang sudah disetujui yang dapat dibatalkan atau dipersingkat.');
+        }
+
+        $adjModel = new LeaveAdjustmentModel();
+        if ($adjModel->where('leave_request_id', $id)->where('status', 'pending')->first()) {
+            return $back->with('error', 'Masih ada permohonan yang menunggu keputusan verifikator SDM.');
+        }
+
+        $type   = (string) $this->request->getPost('type');
+        $reason = trim((string) $this->request->getPost('reason'));
+
+        if (! in_array($type, ['cancel', 'shorten'], true)) {
+            return $back->with('error', 'Jenis permohonan tidak valid.');
+        }
+        if (mb_strlen($reason) < 10 || mb_strlen($reason) > 500) {
+            return $back->with('error', 'Alasan wajib diisi (10–500 karakter).');
+        }
+
+        $today = date('Y-m-d');
+        $calc  = new LeaveCalculator();
+
+        // Batas waktu pelaporan jika cuti sudah berakhir
+        if ($today > $request['end_date']) {
+            $afterEnd = date('Y-m-d', strtotime($request['end_date'] . ' +1 day'));
+            if ($calc->countWorkingDays($afterEnd, $today) > self::ADJUSTMENT_DEADLINE_WORKDAYS) {
+                return $back->with('error', 'Batas pelaporan (' . self::ADJUSTMENT_DEADLINE_WORKDAYS . ' hari kerja setelah cuti berakhir) sudah terlewat. Hubungi verifikator SDM.');
+            }
+        }
+
+        $originalDays = (int) $request['working_days_count'];
+        $actualEnd    = null;
+        $usedDays     = 0;
+
+        if ($type === 'shorten') {
+            $actualEnd = trim((string) $this->request->getPost('actual_end_date'));
+            $dt        = \DateTimeImmutable::createFromFormat('Y-m-d', $actualEnd);
+
+            if (! $dt || $dt->format('Y-m-d') !== $actualEnd) {
+                return $back->with('error', 'Tanggal masuk kerja kembali / hari terakhir cuti tidak valid.');
+            }
+            if ($actualEnd < $request['start_date'] || $actualEnd >= $request['end_date']) {
+                return $back->with('error', 'Hari terakhir cuti yang dijalankan harus dalam rentang ' . $request['start_date'] . ' s/d sebelum ' . $request['end_date'] . '. Untuk tidak menjalankan cuti sama sekali, pilih "Batalkan seluruhnya".');
+            }
+            if ($actualEnd > $today) {
+                return $back->with('error', 'Hari terakhir cuti tidak boleh di masa depan. Ajukan pemendekan setelah pegawai kembali bekerja.');
+            }
+
+            $leaveType = (new LeaveTypeModel())->find((int) $request['leave_type_id']);
+            $usedDays  = ((bool) ($leaveType['counts_working_days'] ?? true))
+                ? $calc->countWorkingDays($request['start_date'], $actualEnd)
+                : $calc->countCalendarDays($request['start_date'], $actualEnd);
+
+            if ($usedDays >= $originalDays) {
+                return $back->with('error', 'Tidak ada hari yang dikembalikan pada tanggal tersebut. Periksa kembali tanggalnya.');
+            }
+        }
+
+        $adjModel->insert([
+            'leave_request_id'  => $id,
+            'employee_id'       => $employeeId,
+            'type'              => $type,
+            'original_end_date' => $request['end_date'],
+            'actual_end_date'   => $actualEnd,
+            'original_days'     => $originalDays,
+            'used_days'         => $usedDays,
+            'refund_days'       => $originalDays - $usedDays,
+            'reason'            => $reason,
+            'status'            => 'pending',
+        ]);
+
+        return $back->with('success', 'Permohonan terkirim dan menunggu keputusan verifikator SDM.');
     }
 
     public function cancel(int $id)
@@ -305,31 +559,24 @@ class LeaveController extends Controller
                 ->with('error', 'Pengajuan dengan status ini tidak dapat dibatalkan.');
         }
 
-        $leaveType = (new LeaveTypeModel())->find((int) $request['leave_type_id']);
-        $isAnnual  = $leaveType && (($leaveType['code'] ?? '') === 'CT' || (bool) ($leaveType['deducts_annual_balance'] ?? false));
-
         $db = Database::connect();
         $db->transStart();
 
         try {
             $reqModel->update($id, [
                 'status'       => 'cancelled',
-                'cancelled_at' => date('Y-m-d H:i:s'),
+                'completed_at' => date('Y-m-d H:i:s'),
             ]);
 
-            // Jika sebelumnya sudah diajukan (bukan draft) dan memotong saldo cuti tahunan, kembalikan seluruhnya ke N
-            if ($request['status'] !== 'draft' && $isAnnual) {
-                $calc = new LeaveCalculator();
-                $calc->refundAnnualBalance(
-                    (int) $request['employee_id'],
-                    (int) $request['leave_year'],
-                    0,
-                    0,
-                    (int) $request['working_days_count']
-                );
-            }
+            // Kembalikan potongan ke pos aslinya (N-2 / N-1 / N) sesuai rincian tersimpan.
+            // Aman untuk draft & jenis non-tahunan: rincian = 0.
+            (new LeaveCalculator())->refundForRequest($request);
 
             $db->transComplete();
+
+            if (! $db->transStatus()) {
+                throw new \RuntimeException('Transaksi pembatalan cuti gagal.');
+            }
         } catch (Throwable $e) {
             log_message('error', 'Leave cancel error: ' . $e->getMessage());
 
@@ -405,7 +652,28 @@ class LeaveController extends Controller
         return $rows;
     }
 
-    private function handleAttachments(int $leaveRequestId, ?int $userId): void
+    private const ALLOWED_EXT = ['pdf', 'jpg', 'jpeg', 'png'];
+
+    private function hasValidAttachment(): bool
+    {
+        foreach ($this->request->getFileMultiple('attachments') ?: [] as $file) {
+            if ($this->isAcceptableUpload($file)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isAcceptableUpload($file): bool
+    {
+        return $file->isValid()
+            && ! $file->hasMoved()
+            && $file->getSizeByUnit('kb') <= 5120
+            && in_array(strtolower($file->guessExtension() ?? ''), self::ALLOWED_EXT, true);
+    }
+
+    private function handleAttachments(int $leaveRequestId): void
     {
         $files = $this->request->getFileMultiple('attachments');
         if (! $files) {
@@ -420,33 +688,40 @@ class LeaveController extends Controller
         $attModel = new LeaveAttachmentModel();
 
         foreach ($files as $file) {
-            if (! $file->isValid() || $file->hasMoved()) {
+            if (! $this->isAcceptableUpload($file)) {
                 continue;
             }
 
-            if ($file->getSizeByUnit('kb') > 5120) {
-                continue;
-            }
-
+            $mime       = (string) $file->getMimeType();
+            $size       = (int) $file->getSize();
+            $label      = mb_substr((string) $file->getClientName(), 0, 150);
             $storedName = $file->getRandomName();
             $file->move($uploadDir, $storedName);
 
+            // Kolom sesuai skema: document_label, file_path, mime_type, file_size_bytes, uploaded_at
             $attModel->insert([
                 'leave_request_id' => $leaveRequestId,
-                'original_name'    => $file->getClientName(),
-                'stored_path'      => 'writable/uploads/leaves/' . $leaveRequestId . '/' . $storedName,
-                'mime_type'        => (string) $file->getMimeType(),
-                'file_size'        => (int) $file->getSize(),
-                'uploaded_by'      => $userId,
+                'document_label'   => $label,
+                'file_path'        => 'writable/uploads/leaves/' . $leaveRequestId . '/' . $storedName,
+                'mime_type'        => $mime,
+                'file_size_bytes'  => $size,
+                'uploaded_at'      => date('Y-m-d H:i:s'),
             ]);
         }
     }
 
     private function generateRequestNumber(int $year): string
     {
-        $suffix = strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
+        $model = new LeaveRequestModel();
 
-        return "CT-{$year}-{$suffix}";
+        for ($i = 0; $i < 5; $i++) {
+            $number = "CT-{$year}-" . strtoupper(bin2hex(random_bytes(3)));
+            if (! $model->where('request_number', $number)->first()) {
+                return $number;
+            }
+        }
+
+        throw new \RuntimeException('Gagal membuat nomor pengajuan unik.');
     }
 
     private function nullIfEmpty(mixed $value): ?string

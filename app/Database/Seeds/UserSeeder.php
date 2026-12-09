@@ -144,7 +144,16 @@ class UserSeeder extends Seeder
                     'created_at'            => $now,
                     'updated_at'            => $now,
                 ]);
+                $userId = (int) $this->db->insertID();
+            } else {
+                $userId = (int) $userRow['id'];
             }
+
+            // Pastikan role akun ada di tabel user_roles (multi-role)
+            $this->db->query(
+                'INSERT IGNORE INTO user_roles (user_id, role, created_at) VALUES (?, ?, ?)',
+                [$userId, $acc['role'], $now]
+            );
         }
     }
 }

@@ -32,6 +32,17 @@ class LeaveRequestModel extends Model
         'status',
         'submitted_at',
         'completed_at',
+        'leave_year',
+        'leave_address',
+        'phone_number',
+        'snapshot_position_name',
+        'snapshot_work_unit_name',
+        'snapshot_rank_grade',
+        'snapshot_supervisor_name',
+        'snapshot_supervisor_nip',
+        'snapshot_approver_name',
+        'snapshot_approver_nip',
+        'snapshot_approver_role_label',
     ];
 
     protected array $casts = [
@@ -42,7 +53,8 @@ class LeaveRequestModel extends Model
         'is_abroad'                       => 'boolean',
         'snapshot_applicant_position_id'  => '?integer',
         'snapshot_supervisor_employee_id' => '?integer',
-        'snapshot_approver_employee_id'   => 'integer',
+        'snapshot_approver_employee_id'   => '?integer',
+        'leave_year'                      => '?integer',
         'deducted_two_years_ago'          => 'integer',
         'deducted_previous_year'          => 'integer',
         'deducted_current_year'           => 'integer',

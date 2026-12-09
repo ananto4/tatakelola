@@ -16,7 +16,6 @@ class Dashboard extends Controller
         $db          = Database::connect();
         $session     = session();
         $employeeId  = $session->get('employee_id');
-        $userRole    = (string) ($session->get('user_role') ?? 'employee');
         $currentYear = (int) date('Y');
 
         $balanceModel = new AnnualLeaveBalanceModel();
@@ -37,11 +36,11 @@ class Dashboard extends Controller
 
         // Hitung antrean persetujuan sesuai peran/pejabat
         $pendingApprovalCount = 0;
-        if (in_array($userRole, ['admin', 'hr_verifier', 'approver'], true)) {
+        if (has_role('admin', 'hr_verifier', 'approver')) {
             $builder = $db->table('leave_requests')
                 ->whereIn('status', ['pending_supervisor', 'pending_hr', 'pending_approver']);
 
-            if ($userRole === 'approver' && $employeeId) {
+            if (! has_role('admin', 'hr_verifier') && has_role('approver') && $employeeId) {
                 $builder->where('snapshot_approver_employee_id', (int) $employeeId);
             }
 
@@ -59,7 +58,7 @@ class Dashboard extends Controller
             ->orderBy('lr.id', 'DESC')
             ->limit(8);
 
-        if (! in_array($userRole, ['admin', 'hr_verifier'], true) && $employeeId) {
+        if (! has_role('admin', 'hr_verifier') && $employeeId) {
             $myRequestsQuery->where('lr.employee_id', (int) $employeeId);
         }
 

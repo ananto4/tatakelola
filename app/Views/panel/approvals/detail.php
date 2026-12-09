@@ -22,6 +22,12 @@
     </div>
 <?php endif; ?>
 
+<?php
+$displayYear = ! empty($request['leave_year'])
+    ? (int) $request['leave_year']
+    : (int) substr((string) ($request['start_date'] ?? date('Y-m-d')), 0, 4);
+?>
+
 <section class="card" style="margin-bottom: 1.25rem;">
     <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
         <div>
@@ -33,7 +39,10 @@
                 &bull; Status: <span class="badge badge-primary"><?= esc((string) $request['status']) ?></span>
             </p>
         </div>
-        <a class="btn btn-outline btn-sm" href="<?= site_url('panel/persetujuan') ?>">&larr; Kembali ke Antrean</a>
+        <div class="flex gap-1">
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/persetujuan') ?>">&larr; Kembali ke Antrean</a>
+            <a class="btn btn-primary btn-sm" href="<?= site_url('panel/cuti/' . (int) $request['id'] . '/word') ?>">Unduh Formulir (Word)</a>
+        </div>
     </div>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem;">
@@ -48,7 +57,7 @@
             </p>
         </div>
         <div>
-            <div class="stat-label">Saldo Tahunan (<?= esc((string) $request['leave_year']) ?>)</div>
+            <div class="stat-label">Saldo Tahunan (<?= esc((string) $displayYear) ?>)</div>
             <p style="margin: 0.25rem 0 0;">
                 Sisa saat ini: <strong><?= esc((string) ($balanceSummary['total_rem'] ?? 0)) ?> hari</strong>
             </p>

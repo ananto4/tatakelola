@@ -38,6 +38,22 @@ class LeaveCalculator
         return $days;
     }
 
+    /**
+     * Menghitung hari kalender (termasuk akhir pekan & libur) — untuk jenis cuti
+     * yang counts_working_days = 0.
+     */
+    public function countCalendarDays(string $startDate, string $endDate): int
+    {
+        $start = DateTimeImmutable::createFromFormat('Y-m-d', $startDate);
+        $end   = DateTimeImmutable::createFromFormat('Y-m-d', $endDate);
+
+        if (! $start || ! $end || $end < $start) {
+            return 0;
+        }
+
+        return (int) $start->diff($end)->days + 1;
+    }
+
    /**
      * Mengambil peta tanggal libur ['YYYY-MM-DD' => true] untuk rentang tahun tertentu.
      *
@@ -67,14 +83,24 @@ class LeaveCalculator
     /**
      * Menghitung total sisa hari cuti tahunan yang tersedia (N-2 + N-1 + N).
      */
-    public function getAvailableAnnualBalance(int $employeeId, int $year): array
+    public function getAvailableAnnualBalance(int $employeeId, int $year, bool $lock = false): array
     {
-        $db  = Database::connect();
-        $row = $db->table('annual_leave_balances')
-            ->where('employee_id', $employeeId)
-            ->where('leave_year', $year)
-            ->get()
-            ->getRowArray();
+        $db = Database::connect();
+
+        if ($lock) {
+            // Harus dipanggil di dalam transaksi: mengunci baris agar dua pengajuan
+            // bersamaan tidak sama-sama lolos cek saldo.
+            $row = $db->query(
+                'SELECT * FROM annual_leave_balances WHERE employee_id = ? AND leave_year = ? LIMIT 1 FOR UPDATE',
+                [$employeeId, $year]
+            )->getRowArray();
+        } else {
+            $row = $db->table('annual_leave_balances')
+                ->where('employee_id', $employeeId)
+                ->where('leave_year', $year)
+                ->get()
+                ->getRowArray();
+        }
 
         if (! $row) {
             return [
@@ -113,7 +139,7 @@ class LeaveCalculator
             return ['ok' => false, 'message' => 'Jumlah hari cuti tidak valid.', 'deductions' => ['n2' => 0, 'n1' => 0, 'n' => 0]];
         }
 
-        $avail = $this->getAvailableAnnualBalance($employeeId, $year);
+        $avail = $this->getAvailableAnnualBalance($employeeId, $year, true);
         if (! $avail['found'] || ! $avail['row']) {
             return ['ok' => false, 'message' => "Saldo cuti tahun {$year} belum diinisialisasi.", 'deductions' => ['n2' => 0, 'n1' => 0, 'n' => 0]];
         }
@@ -187,5 +213,94 @@ class LeaveCalculator
                 'used_current_year'  => max(0, (int) $row['used_current_year'] - $takeN),
                 'updated_at'         => date('Y-m-d H:i:s'),
             ]);
+    }
+
+    /**
+     * Mengembalikan saldo sesuai rincian potongan yang tersimpan di leave_requests
+     * (deducted_two_years_ago / deducted_previous_year / deducted_current_year),
+     * lalu mengosongkan rincian itu supaya tidak bisa dikembalikan dua kali.
+     *
+     * Aman dipanggil untuk jenis cuti non-tahunan (rincian = 0 → tidak melakukan apa pun).
+     * Panggil di dalam transaksi.
+     */
+    public function refundForRequest(array $request): void
+    {
+        $n2 = (int) ($request['deducted_two_years_ago'] ?? 0);
+        $n1 = (int) ($request['deducted_previous_year'] ?? 0);
+        $n  = (int) ($request['deducted_current_year'] ?? 0);
+
+        if ($n2 === 0 && $n1 === 0 && $n === 0) {
+            return;
+        }
+
+        $year = (int) ($request['leave_year'] ?? 0);
+        if ($year === 0) {
+            $year = (int) substr((string) ($request['start_date'] ?? date('Y-m-d')), 0, 4);
+        }
+
+        $this->refundAnnualBalance((int) $request['employee_id'], $year, $n2, $n1, $n);
+
+        Database::connect()->table('leave_requests')
+            ->where('id', (int) $request['id'])
+            ->update([
+                'deducted_two_years_ago' => 0,
+                'deducted_previous_year' => 0,
+                'deducted_current_year'  => 0,
+                'updated_at'             => date('Y-m-d H:i:s'),
+            ]);
+    }
+
+    /**
+     * Mengembalikan sebagian saldo (untuk pemendekan cuti).
+     *
+     * Urutan pengembalian: N dulu, lalu N-1, lalu N-2 (kebalikan FIFO pemotongan),
+     * dan tidak pernah melebihi jumlah yang dipotong dari masing-masing pos pada
+     * pengajuan tersebut. Rincian deducted_* di leave_requests ikut dikurangi.
+     * Panggil di dalam transaksi.
+     *
+     * @return array{n2:int,n1:int,n:int} jumlah yang benar-benar dikembalikan per pos
+     */
+    public function refundPartial(array $request, int $refundDays): array
+    {
+        $result = ['n2' => 0, 'n1' => 0, 'n' => 0];
+
+        if ($refundDays <= 0) {
+            return $result;
+        }
+
+        $d = [
+            'n'  => (int) ($request['deducted_current_year'] ?? 0),
+            'n1' => (int) ($request['deducted_previous_year'] ?? 0),
+            'n2' => (int) ($request['deducted_two_years_ago'] ?? 0),
+        ];
+
+        $left = $refundDays;
+        foreach (['n', 'n1', 'n2'] as $pos) {
+            $take          = min($d[$pos], $left);
+            $result[$pos]  = $take;
+            $left         -= $take;
+        }
+
+        if ($result['n2'] + $result['n1'] + $result['n'] === 0) {
+            return $result; // jenis cuti non-tahunan: tidak ada yang dipotong
+        }
+
+        $year = (int) ($request['leave_year'] ?? 0);
+        if ($year === 0) {
+            $year = (int) substr((string) ($request['start_date'] ?? date('Y-m-d')), 0, 4);
+        }
+
+        $this->refundAnnualBalance((int) $request['employee_id'], $year, $result['n2'], $result['n1'], $result['n']);
+
+        Database::connect()->table('leave_requests')
+            ->where('id', (int) $request['id'])
+            ->update([
+                'deducted_two_years_ago' => $d['n2'] - $result['n2'],
+                'deducted_previous_year' => $d['n1'] - $result['n1'],
+                'deducted_current_year'  => $d['n'] - $result['n'],
+                'updated_at'             => date('Y-m-d H:i:s'),
+            ]);
+
+        return $result;
     }
 }

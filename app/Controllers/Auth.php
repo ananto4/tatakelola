@@ -96,6 +96,11 @@ class Auth extends Controller
             ? $empModel->formatDisplayName($row)
             : (string) $row['username'];
 
+        $roles = $userModel->getRoles((int) $row['id']);
+        if ($roles === []) {
+            $roles = [(string) $row['role']]; // cadangan jika tabel user_roles belum terisi
+        }
+
         $session = session();
         $session->regenerate();
         $session->set([
@@ -104,7 +109,8 @@ class Auth extends Controller
             'employee_id'     => $row['emp_id'] ? (int) $row['emp_id'] : null,
             'nip'             => $row['nip'] ?? null,
             'user_name'       => $displayName,
-            'user_role'       => (string) $row['role'],
+            'user_role'       => UserModel::primaryRole($roles),
+            'user_roles'      => $roles,
             'employment_type' => $row['employment_type'] ?? null,
             'position_id'     => $row['position_id'] ? (int) $row['position_id'] : null,
             'position_name'   => $row['position_name'] ?? null,
@@ -132,6 +138,7 @@ class Auth extends Controller
             'nip',
             'user_name',
             'user_role',
+            'user_roles',
             'employment_type',
             'position_id',
             'position_name',

@@ -64,7 +64,7 @@ class LeaveTypeController extends Controller
             'code'                 => 'required|alpha_numeric_punct|min_length[2]|max_length[20]|is_unique[leave_types.code]',
             'name'                 => 'required|min_length[3]|max_length[150]',
             'description'          => 'permit_empty|max_length[500]',
-            'max_days_per_request' => 'permit_empty|is_natural_no_zero|less_than_equal_to[366]',
+            'max_duration_days'    => 'permit_empty|is_natural_no_zero|less_than_equal_to[366]',
         ];
 
         if (! $this->validate($rules)) {
@@ -72,7 +72,7 @@ class LeaveTypeController extends Controller
                 ->with('errors', $this->validator->getErrors());
         }
 
-        $maxDaysRaw = trim((string) $this->request->getPost('max_days_per_request'));
+        $maxDaysRaw = trim((string) $this->request->getPost('max_duration_days'));
         $model      = new LeaveTypeModel();
 
         try {
@@ -80,10 +80,10 @@ class LeaveTypeController extends Controller
                 'code'                   => strtoupper(trim((string) $this->request->getPost('code'))),
                 'name'                   => trim((string) $this->request->getPost('name')),
                 'description'            => $this->nullIfEmpty($this->request->getPost('description')),
-                'deducts_annual_balance' => $this->request->getPost('deducts_annual_balance') ? 1 : 0,
+                'deducts_annual_quota'   => $this->request->getPost('deducts_annual_quota') ? 1 : 0,
                 'counts_working_days'    => $this->request->getPost('counts_working_days') ? 1 : 0,
                 'requires_attachment'    => $this->request->getPost('requires_attachment') ? 1 : 0,
-                'max_days_per_request'   => $maxDaysRaw !== '' ? (int) $maxDaysRaw : null,
+                'max_duration_days'      => $maxDaysRaw !== '' ? (int) $maxDaysRaw : null,
                 'is_active'              => $this->request->getPost('is_active') ? 1 : 0,
             ]);
         } catch (Throwable $e) {
@@ -132,7 +132,7 @@ class LeaveTypeController extends Controller
             'code'                 => "required|alpha_numeric_punct|min_length[2]|max_length[20]|is_unique[leave_types.code,id,{$id}]",
             'name'                 => 'required|min_length[3]|max_length[150]',
             'description'          => 'permit_empty|max_length[500]',
-            'max_days_per_request' => 'permit_empty|is_natural_no_zero|less_than_equal_to[366]',
+            'max_duration_days'    => 'permit_empty|is_natural_no_zero|less_than_equal_to[366]',
         ];
 
         if (! $this->validate($rules)) {
@@ -140,17 +140,17 @@ class LeaveTypeController extends Controller
                 ->with('errors', $this->validator->getErrors());
         }
 
-        $maxDaysRaw = trim((string) $this->request->getPost('max_days_per_request'));
+        $maxDaysRaw = trim((string) $this->request->getPost('max_duration_days'));
 
         try {
             $model->update($id, [
                 'code'                   => strtoupper(trim((string) $this->request->getPost('code'))),
                 'name'                   => trim((string) $this->request->getPost('name')),
                 'description'            => $this->nullIfEmpty($this->request->getPost('description')),
-                'deducts_annual_balance' => $this->request->getPost('deducts_annual_balance') ? 1 : 0,
+                'deducts_annual_quota'   => $this->request->getPost('deducts_annual_quota') ? 1 : 0,
                 'counts_working_days'    => $this->request->getPost('counts_working_days') ? 1 : 0,
                 'requires_attachment'    => $this->request->getPost('requires_attachment') ? 1 : 0,
-                'max_days_per_request'   => $maxDaysRaw !== '' ? (int) $maxDaysRaw : null,
+                'max_duration_days'      => $maxDaysRaw !== '' ? (int) $maxDaysRaw : null,
                 'is_active'              => $this->request->getPost('is_active') ? 1 : 0,
             ]);
         } catch (Throwable $e) {

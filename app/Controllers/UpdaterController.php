@@ -10,6 +10,8 @@ class UpdaterController extends BaseController
 {
     public function index(): string
     {
+        helper(['url', 'form']);
+
         $checker = new VersionCheck();
         $status  = null;
         $error   = null;

@@ -5,21 +5,16 @@ use CodeIgniter\Router\RouteCollection;
 /** @var RouteCollection $routes */
 
 $routes->get('/', 'Home::index');
-$routes->get('updater', 'UpdaterController::index');
-$routes->post('updater/run', 'UpdaterController::run');
+
+// Updater: hanya admin yang sudah login (RoleFilter juga memeriksa sesi)
+$routes->group('updater', ['filter' => 'role:admin'], static function ($routes) {
+    $routes->get('/', 'UpdaterController::index');
+    $routes->post('run', 'UpdaterController::run');
+});
 
 $routes->get('login', 'Auth::loginForm');
 $routes->post('login', 'Auth::login');
-$routes->get('logout', 'Auth::logout');
-
-$routes->group('panel', ['filter' => 'auth'], static function ($routes) {
-    $routes->get('/', 'Dashboard::index');
-});
-
-// Proteksi rute updater agar hanya admin / hr_verifier yang dapat memasang pembaruan
-$routes->group('updater', ['filter' => 'auth:admin,hr_verifier'], static function ($routes) {
-    // daftarkan rute updater Anda di sini
-});
+$routes->post('logout', 'Auth::logout');
 
 $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
     $routes->get('/', 'Dashboard::index');
@@ -46,7 +41,9 @@ $routes->group('cuti', static function ($routes) {
     $routes->get('ajukan', 'LeaveController::create');
     $routes->post('simpan', 'LeaveController::store');
     $routes->get('(:num)', 'LeaveController::show/$1');
+    $routes->get('(:num)/word', 'LeaveController::wordForm/$1');
     $routes->post('(:num)/batal', 'LeaveController::cancel/$1');
+    $routes->post('(:num)/penyesuaian', 'LeaveController::requestAdjustment/$1');
 });
 $routes->group('jenis-cuti', ['filter' => 'role:admin,hr_verifier'], static function ($routes) {
     $routes->get('/', 'LeaveTypeController::index');
@@ -60,5 +57,19 @@ $routes->group('persetujuan', ['filter' => 'role:approver,hr_verifier,admin'], s
     $routes->get('/', 'ApprovalController::index');
     $routes->get('(:num)', 'ApprovalController::detail/$1');
     $routes->post('(:num)/keputusan', 'ApprovalController::decide/$1');
+});
+$routes->group('penyesuaian-cuti', ['filter' => 'role:admin,hr_verifier'], static function ($routes) {
+    $routes->get('/', 'AdjustmentController::index');
+    $routes->get('(:num)', 'AdjustmentController::detail/$1');
+    $routes->post('(:num)/keputusan', 'AdjustmentController::decide/$1');
+});
+$routes->group('saldo-cuti', ['filter' => 'role:admin,hr_verifier'], static function ($routes) {
+    $routes->get('/', 'AnnualLeaveBalanceController::index');
+    $routes->get('tambah', 'AnnualLeaveBalanceController::create');
+    $routes->post('simpan', 'AnnualLeaveBalanceController::store');
+    $routes->post('inisialisasi', 'AnnualLeaveBalanceController::initializeYear');
+    $routes->get('(:num)/edit', 'AnnualLeaveBalanceController::edit/$1');
+    $routes->post('(:num)/update', 'AnnualLeaveBalanceController::update/$1');
+    $routes->post('(:num)/hapus', 'AnnualLeaveBalanceController::delete/$1');
 });
 });

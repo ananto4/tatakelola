@@ -36,7 +36,11 @@ class UserController extends Controller
         }
 
         if (in_array($role, ['employee', 'hr_verifier', 'approver', 'admin'], true)) {
-            $builder->where('u.role', $role);
+            $builder->where(
+                'EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id AND ur.role = ' . $db->escape($role) . ')',
+                null,
+                false
+            );
         }
 
         if ($status === '1' || $status === '0') {
@@ -46,10 +50,13 @@ class UserController extends Controller
         $users    = $builder->get()->getResultArray();
         $empModel = new EmployeeModel();
 
+        $rolesByUser = $this->loadRolesByUser(array_column($users, 'id'));
+
         foreach ($users as &$u) {
             $u['employee_display_name'] = ! empty($u['full_name'])
                 ? $empModel->formatDisplayName($u)
                 : '-';
+            $u['roles'] = $rolesByUser[(int) $u['id']] ?? [(string) $u['role']];
         }
         unset($u);
 
@@ -76,6 +83,7 @@ class UserController extends Controller
             'activeMenu'  => 'users',
             'mode'        => 'create',
             'user'        => null,
+            'userRoles'   => [],
             'employees'   => $this->getAvailableEmployees(),
         ]);
     }
@@ -90,7 +98,8 @@ class UserController extends Controller
             'password'             => 'required|min_length[8]',
             'password_confirm'     => 'required|matches[password]',
             'employee_id'          => 'permit_empty|is_natural_no_zero',
-            'role'                 => 'required|in_list[employee,hr_verifier,approver,admin]',
+            'roles'                => 'required',
+            'roles.*'              => 'in_list[employee,hr_verifier,approver,admin]',
             'must_change_password' => 'permit_empty|in_list[0,1]',
         ];
 
@@ -117,14 +126,15 @@ class UserController extends Controller
             }
         }
 
-        $role     = (string) $this->request->getPost('role');
+        $roles    = UserModel::sortRoles((array) $this->request->getPost('roles'));
+        $role     = UserModel::primaryRole($roles);
         $isActive = $this->request->getPost('is_active') ? 1 : 0;
 
         $db = Database::connect();
         $db->transStart();
 
         try {
-            $userModel->insert([
+            $newUserId = (int) $userModel->insert([
                 'employee_id'           => $employeeId,
                 'username'              => trim((string) $this->request->getPost('username')),
                 'email'                 => $this->nullIfEmpty($this->request->getPost('email')),
@@ -136,9 +146,7 @@ class UserController extends Controller
                 'locked_until'          => null,
             ]);
 
-            if ($employeeId !== null) {
-                (new EmployeeModel())->update($employeeId, ['system_role' => $role]);
-            }
+            $userModel->syncRoles($newUserId, $roles);
 
             $db->transComplete();
 
@@ -173,6 +181,7 @@ class UserController extends Controller
             'activeMenu'  => 'users',
             'mode'        => 'edit',
             'user'        => $user,
+            'userRoles'   => $userModel->getRoles($id) ?: [(string) $user['role']],
             'employees'   => $this->getAvailableEmployees($user['employee_id'] ? (int) $user['employee_id'] : null),
         ]);
     }
@@ -194,7 +203,8 @@ class UserController extends Controller
             'password'         => 'permit_empty|min_length[8]',
             'password_confirm' => 'permit_empty|matches[password]',
             'employee_id'      => 'permit_empty|is_natural_no_zero',
-            'role'             => 'required|in_list[employee,hr_verifier,approver,admin]',
+            'roles'            => 'required',
+            'roles.*'          => 'in_list[employee,hr_verifier,approver,admin]',
         ];
 
         $newPass = (string) $this->request->getPost('password');
@@ -228,12 +238,22 @@ class UserController extends Controller
             }
         }
 
-        $role     = (string) $this->request->getPost('role');
+        $roles    = UserModel::sortRoles((array) $this->request->getPost('roles'));
+        $role     = UserModel::primaryRole($roles);
         $isActive = $this->request->getPost('is_active') ? 1 : 0;
 
         if ((int) session()->get('user_id') === $id && $isActive === 0) {
             return redirect()->back()->withInput()
                 ->with('error', 'Anda tidak dapat menonaktifkan akun yang sedang digunakan.');
+        }
+
+        // Cegah admin mengunci diri sendiri dengan melepas role admin
+        if ((int) session()->get('user_id') === $id
+            && in_array('admin', $userModel->getRoles($id), true)
+            && ! in_array('admin', $roles, true)
+        ) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Anda tidak dapat melepas role Admin dari akun yang sedang digunakan.');
         }
 
         $updateData = [
@@ -259,10 +279,7 @@ class UserController extends Controller
 
         try {
             $userModel->update($id, $updateData);
-
-            if ($employeeId !== null) {
-                (new EmployeeModel())->update($employeeId, ['system_role' => $role]);
-            }
+            $userModel->syncRoles($id, $roles);
 
             $db->transComplete();
 
@@ -339,6 +356,33 @@ class UserController extends Controller
         unset($row);
 
         return $rows;
+    }
+
+    /**
+     * @param list<int|string> $userIds
+     * @return array<int, list<string>>
+     */
+    private function loadRolesByUser(array $userIds): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+
+        $rows = Database::connect()->table('user_roles')
+            ->select('user_id, role')
+            ->whereIn('user_id', $userIds)
+            ->get()
+            ->getResultArray();
+
+        $map = [];
+        foreach ($rows as $r) {
+            $map[(int) $r['user_id']][] = $r['role'];
+        }
+        foreach ($map as $uid => $list) {
+            $map[$uid] = UserModel::sortRoles($list);
+        }
+
+        return $map;
     }
 
     private function nullIfEmpty(mixed $value): ?string

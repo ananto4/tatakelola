@@ -6,7 +6,6 @@ use App\Libraries\LeaveCalculator;
 use App\Models\EmployeeModel;
 use App\Models\LeaveApprovalModel;
 use App\Models\LeaveRequestModel;
-use App\Models\LeaveTypeModel;
 use CodeIgniter\Controller;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use Config\Database;
@@ -14,6 +13,13 @@ use Throwable;
 
 class ApprovalController extends Controller
 {
+    /** Nilai ENUM kolom leave_approvals.stage di database. */
+    private const STAGE_ENUM = [
+        'supervisor'  => 'SUPERVISOR',
+        'hr_verifier' => 'HR_VERIFIER',
+        'approver'    => 'FINAL_APPROVER',
+    ];
+
     public function index()
     {
         helper(['url']);
@@ -21,8 +27,8 @@ class ApprovalController extends Controller
         $db         = Database::connect();
         $session    = session();
         $employeeId = $session->get('employee_id') ? (int) $session->get('employee_id') : null;
-        $userRole   = strtolower((string) ($session->get('user_role') ?? 'employee'));
         $tab        = trim((string) ($this->request->getGet('tab') ?? 'queue'));
+        $seesAll    = has_role('admin', 'hr_verifier');
 
         $builder = $db->table('leave_requests lr')
             ->select('lr.*, lt.name AS leave_type_name, lt.code AS leave_type_code, e.nip, e.full_name, e.front_title, e.back_title')
@@ -33,19 +39,19 @@ class ApprovalController extends Controller
 
         if ($tab === 'history') {
             $builder->whereIn('lr.status', ['approved', 'rejected', 'revision_needed', 'postponed', 'cancelled']);
-            if ($userRole === 'approver' && $employeeId) {
+            if (! $seesAll && has_role('approver') && $employeeId) {
                 $builder->where('lr.snapshot_approver_employee_id', $employeeId);
             }
         } else {
             // Antrean aktif sesuai peran / pejabat
             $builder->whereIn('lr.status', ['pending_supervisor', 'pending_hr', 'pending_approver']);
 
-            if ($userRole === 'approver' && $employeeId) {
+            if (! $seesAll && has_role('approver') && $employeeId) {
                 $builder->groupStart()
                     ->where('lr.snapshot_approver_employee_id', $employeeId)
                     ->orWhere('lr.snapshot_supervisor_employee_id', $employeeId)
-                ->groupEnd();
-            } elseif (! in_array($userRole, ['admin', 'hr_verifier'], true)) {
+                    ->groupEnd();
+            } elseif (! $seesAll) {
                 if ($employeeId) {
                     $builder->where('lr.snapshot_supervisor_employee_id', $employeeId);
                 } else {
@@ -61,7 +67,7 @@ class ApprovalController extends Controller
             $req['employee_display_name'] = ! empty($req['full_name'])
                 ? $empModel->formatDisplayName($req)
                 : '-';
-            $req['can_act'] = $this->canActOnRequest($req, $userRole, $employeeId);
+            $req['can_act'] = $this->canActOnRequest($req, $employeeId);
         }
         unset($req);
 
@@ -93,7 +99,6 @@ class ApprovalController extends Controller
 
         $session    = session();
         $employeeId = $session->get('employee_id') ? (int) $session->get('employee_id') : null;
-        $userRole   = strtolower((string) ($session->get('user_role') ?? 'employee'));
 
         $empModel                    = new EmployeeModel();
         $request['employee_display_name'] = ! empty($request['full_name'])
@@ -108,9 +113,13 @@ class ApprovalController extends Controller
             ->get()
             ->getResultArray();
 
+        $leaveYear = ! empty($request['leave_year'])
+            ? (int) $request['leave_year']
+            : (int) substr((string) ($request['start_date'] ?? date('Y-m-d')), 0, 4);
+
         $balanceSummary = (new LeaveCalculator())->getAvailableAnnualBalance(
             (int) $request['employee_id'],
-            (int) $request['leave_year']
+            $leaveYear
         );
 
         return view('panel/approvals/detail', [
@@ -120,7 +129,7 @@ class ApprovalController extends Controller
             'request'        => $request,
             'approvals'      => $approvals,
             'balanceSummary' => $balanceSummary,
-            'canAct'         => $this->canActOnRequest($request, $userRole, $employeeId),
+            'canAct'         => $this->canActOnRequest($request, $employeeId),
         ]);
     }
 
@@ -154,9 +163,8 @@ class ApprovalController extends Controller
 
         $session    = session();
         $employeeId = $session->get('employee_id') ? (int) $session->get('employee_id') : null;
-        $userRole   = strtolower((string) ($session->get('user_role') ?? 'employee'));
 
-        if (! $this->canActOnRequest($request, $userRole, $employeeId)) {
+        if (! $this->canActOnRequest($request, $employeeId)) {
             return redirect()->to(site_url('panel/persetujuan'))
                 ->with('error', 'Anda tidak memiliki wewenang untuk memproses pengajuan pada tahap ini.');
         }
@@ -164,12 +172,6 @@ class ApprovalController extends Controller
         $currentStatus = (string) $request['status'];
         $stage         = $this->resolveStageFromStatus($currentStatus);
         $nextStatus    = $this->resolveNextStatus($currentStatus, $decision);
-
-        $leaveType = (new LeaveTypeModel())->find((int) $request['leave_type_id']);
-        $isAnnual  = $leaveType && (
-            ($leaveType['code'] ?? '') === 'CT'
-            || ! empty($leaveType['deducts_annual_quota'])
-        );
 
         $db = Database::connect();
         $db->transStart();
@@ -179,33 +181,40 @@ class ApprovalController extends Controller
                 'status' => $nextStatus,
             ];
 
-            if ($nextStatus === 'approved') {
-                $updateReq['approved_at'] = date('Y-m-d H:i:s');
-            } elseif ($nextStatus === 'rejected') {
-                $updateReq['rejected_at'] = date('Y-m-d H:i:s');
+            // Tabel leave_requests memakai completed_at untuk penyelesaian (disetujui / ditolak)
+            if (in_array($nextStatus, ['approved', 'rejected'], true)) {
+                $updateReq['completed_at'] = date('Y-m-d H:i:s');
             }
+            $updateReq['updated_at'] = date('Y-m-d H:i:s');
 
-            $reqModel->update($id, $updateReq);
+            // Update bersyarat: hanya berhasil jika status belum berubah oleh orang lain
+            // (mencegah persetujuan ganda / pengembalian saldo ganda).
+            $db->table('leave_requests')
+                ->where('id', $id)
+                ->where('status', $currentStatus)
+                ->update($updateReq);
+
+            if ($db->affectedRows() !== 1) {
+                $db->transRollback();
+
+                return redirect()->to(site_url('panel/persetujuan/' . $id))
+                    ->with('error', 'Status pengajuan sudah berubah. Muat ulang halaman lalu coba lagi.');
+            }
 
             $approvalModel = new LeaveApprovalModel();
             $approvalModel->insert([
                 'leave_request_id'  => $id,
                 'actor_employee_id' => $employeeId,
-                'stage'             => $stage,
-                'decision'          => $decision,
+                'stage'             => self::STAGE_ENUM[$stage] ?? 'SUPERVISOR',
+                'decision'          => strtoupper($decision),
                 'notes'             => $notes !== '' ? $notes : null,
                 'acted_at'          => date('Y-m-d H:i:s'),
             ]);
 
-            // Kembalikan kuota cuti tahunan jika pengajuan ditolak
-            if ($decision === 'rejected' && $isAnnual) {
-                (new LeaveCalculator())->refundAnnualBalance(
-                    (int) $request['employee_id'],
-                    (int) $request['leave_year'],
-                    0,
-                    0,
-                    (int) $request['working_days_count']
-                );
+            // Saldo yang sudah dipotong saat pengajuan dikembalikan ke pos aslinya (N-2/N-1/N)
+            // bila cuti ditolak, perlu revisi, atau ditangguhkan. Pengajuan yang disetujui tetap memotong.
+            if (in_array($decision, ['rejected', 'revision_needed', 'postponed'], true)) {
+                (new LeaveCalculator())->refundForRequest($request);
             }
 
             $db->transComplete();
@@ -224,14 +233,19 @@ class ApprovalController extends Controller
             ->with('success', 'Keputusan persetujuan berhasil disimpan (status baru: ' . $nextStatus . ').');
     }
 
-    private function canActOnRequest(array $request, string $userRole, ?int $employeeId): bool
+    private function canActOnRequest(array $request, ?int $employeeId): bool
     {
         $status = (string) ($request['status'] ?? '');
         if (! in_array($status, ['pending_supervisor', 'pending_hr', 'pending_approver'], true)) {
             return false;
         }
 
-        if ($userRole === 'admin') {
+        // Tidak boleh memutuskan pengajuan cuti milik sendiri (relevan untuk akun multi-role)
+        if ($employeeId !== null && (int) ($request['employee_id'] ?? 0) === $employeeId) {
+            return false;
+        }
+
+        if (has_role('admin')) {
             return true;
         }
 
@@ -239,18 +253,18 @@ class ApprovalController extends Controller
             $isSupervisor = $employeeId !== null
                 && (int) ($request['snapshot_supervisor_employee_id'] ?? 0) === $employeeId;
 
-            return $isSupervisor || $userRole === 'hr_verifier';
+            return $isSupervisor || has_role('hr_verifier');
         }
 
         if ($status === 'pending_hr') {
-            return $userRole === 'hr_verifier';
+            return has_role('hr_verifier');
         }
 
         if ($status === 'pending_approver') {
             $isApprover = $employeeId !== null
                 && (int) ($request['snapshot_approver_employee_id'] ?? 0) === $employeeId;
 
-            return $isApprover || $userRole === 'approver';
+            return $isApprover || has_role('approver');
         }
 
         return false;

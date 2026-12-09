@@ -58,14 +58,25 @@ $isLocked = $isEdit && ! empty($u['locked_until']) && strtotime((string) $u['loc
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="role">Role Akses *</label>
-                <?php $selRole = (string) (old('role') ?? ($u['role'] ?? 'employee')); ?>
-                <select class="form-control" id="role" name="role" required>
-                    <option value="employee" <?= $selRole === 'employee' ? 'selected' : '' ?>>Employee (Pegawai)</option>
-                    <option value="hr_verifier" <?= $selRole === 'hr_verifier' ? 'selected' : '' ?>>HR Verifier (Verifikator SDM)</option>
-                    <option value="approver" <?= $selRole === 'approver' ? 'selected' : '' ?>>Approver (Pejabat Berwenang)</option>
-                    <option value="admin" <?= $selRole === 'admin' ? 'selected' : '' ?>>Admin (Administrator)</option>
-                </select>
+                <label class="form-label">Role Akses * <span style="font-weight: 400; color: var(--text-muted);">(boleh lebih dari satu)</span></label>
+                <?php
+                $oldRoles = old('roles');
+                $selRoles = is_array($oldRoles) ? $oldRoles : (! empty($userRoles) ? $userRoles : ['employee']);
+                $roleOptions = [
+                    'employee'    => 'Employee (Pegawai)',
+                    'hr_verifier' => 'HR Verifier (Verifikator SDM)',
+                    'approver'    => 'Approver (Pejabat Berwenang)',
+                    'admin'       => 'Admin (Administrator)',
+                ];
+                ?>
+                <div style="display: grid; gap: 0.4rem; margin-top: 0.3rem;">
+                    <?php foreach ($roleOptions as $rKey => $rLabel): ?>
+                        <label style="display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                            <input type="checkbox" name="roles[]" value="<?= esc($rKey, 'attr') ?>" <?= in_array($rKey, $selRoles, true) ? 'checked' : '' ?>>
+                            <span><?= esc($rLabel) ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
             </div>
         </div>
 

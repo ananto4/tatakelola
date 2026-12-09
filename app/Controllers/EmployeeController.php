@@ -142,7 +142,7 @@ class EmployeeController extends Controller
 
             if ($createAccount && $empId) {
                 $userModel = new UserModel();
-                $userModel->insert([
+                $newUserId = (int) $userModel->insert([
                     'employee_id'           => (int) $empId,
                     'username'              => trim((string) $this->request->getPost('username')),
                     'email'                 => $this->nullIfEmpty($this->request->getPost('email')),
@@ -152,6 +152,7 @@ class EmployeeController extends Controller
                     'must_change_password'  => 1,
                     'failed_login_attempts' => 0,
                 ]);
+                $userModel->syncRoles($newUserId, [$systemRole]);
             }
 
             $db->transComplete();
@@ -281,8 +282,14 @@ class EmployeeController extends Controller
                 }
 
                 $userModel->update((int) $existingUser['id'], $userUpdate);
+
+                // Form ini hanya punya satu pilihan role: ganti role utama lama dengan yang baru,
+                // role tambahan lain milik akun tetap dipertahankan.
+                if ((string) $existingUser['role'] !== $systemRole) {
+                    $userModel->replaceRole((int) $existingUser['id'], (string) $existingUser['role'], $systemRole);
+                }
             } elseif ((bool) $this->request->getPost('create_user_account')) {
-                $userModel->insert([
+                $newUserId = (int) $userModel->insert([
                     'employee_id'           => $id,
                     'username'              => trim((string) $this->request->getPost('username')),
                     'email'                 => $this->nullIfEmpty($this->request->getPost('email')),
@@ -292,6 +299,7 @@ class EmployeeController extends Controller
                     'must_change_password'  => 1,
                     'failed_login_attempts' => 0,
                 ]);
+                $userModel->syncRoles($newUserId, [$systemRole]);
             }
 
             $db->transComplete();

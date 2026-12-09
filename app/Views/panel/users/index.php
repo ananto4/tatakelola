@@ -98,7 +98,9 @@
                             <?php endif; ?>
                         </td>
                         <td>
-                            <span class="badge badge-primary"><?= esc(strtoupper((string) $u['role'])) ?></span>
+                            <?php foreach (($u['roles'] ?? [(string) $u['role']]) as $r): ?>
+                                <span class="badge badge-primary"><?= esc(strtoupper((string) $r)) ?></span>
+                            <?php endforeach; ?>
                             <?php if ((int) ($u['must_change_password'] ?? 0) === 1): ?>
                                 <div style="margin-top: 0.25rem;"><span class="badge badge-warning">Wajib Ganti Sandi</span></div>
                             <?php endif; ?>
