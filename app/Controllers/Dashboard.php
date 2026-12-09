@@ -36,11 +36,11 @@ class Dashboard extends Controller
 
         // Hitung antrean persetujuan sesuai peran/pejabat
         $pendingApprovalCount = 0;
-        if (has_role('admin', 'hr_verifier', 'approver')) {
+        if (can('leave.approval.access')) {
             $builder = $db->table('leave_requests')
                 ->whereIn('status', ['pending_supervisor', 'pending_hr', 'pending_approver']);
 
-            if (! has_role('admin', 'hr_verifier') && has_role('approver') && $employeeId) {
+            if (! can('leave.verify') && can('leave.approve.final') && $employeeId) {
                 $builder->where('snapshot_approver_employee_id', (int) $employeeId);
             }
 
@@ -58,7 +58,7 @@ class Dashboard extends Controller
             ->orderBy('lr.id', 'DESC')
             ->limit(8);
 
-        if (! has_role('admin', 'hr_verifier') && $employeeId) {
+        if (! can('leave.list.all') && $employeeId) {
             $myRequestsQuery->where('lr.employee_id', (int) $employeeId);
         }
 

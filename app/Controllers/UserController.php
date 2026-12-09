@@ -3,6 +3,9 @@
 namespace App\Controllers;
 
 use App\Models\EmployeeModel;
+use App\Libraries\AccessGuard;
+use App\Libraries\AuditLog;
+use App\Models\RoleModel;
 use App\Models\UserModel;
 use CodeIgniter\Controller;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -35,9 +38,10 @@ class UserController extends Controller
             ->groupEnd();
         }
 
-        if (in_array($role, ['employee', 'hr_verifier', 'approver', 'admin'], true)) {
+        $roleOptions = (new RoleModel())->options();
+        if ($role !== '' && isset($roleOptions[$role])) {
             $builder->where(
-                'EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id AND ur.role = ' . $db->escape($role) . ')',
+                'EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id AND r.code = ' . $db->escape($role) . ')',
                 null,
                 false
             );
@@ -65,6 +69,8 @@ class UserController extends Controller
             'pageHeading' => 'Manajemen Akun Pengguna',
             'activeMenu'  => 'users',
             'users'       => $users,
+            'roleOptions' => $roleOptions,
+            'actorIsAdmin' => AccessGuard::actorIsAdmin(),
             'filters'     => [
                 'q'      => $keyword,
                 'role'   => $role,
@@ -84,6 +90,7 @@ class UserController extends Controller
             'mode'        => 'create',
             'user'        => null,
             'userRoles'   => [],
+            'roleOptions' => (new RoleModel())->options(),
             'employees'   => $this->getAvailableEmployees(),
         ]);
     }
@@ -99,7 +106,7 @@ class UserController extends Controller
             'password_confirm'     => 'required|matches[password]',
             'employee_id'          => 'permit_empty|is_natural_no_zero',
             'roles'                => 'required',
-            'roles.*'              => 'in_list[employee,hr_verifier,approver,admin]',
+            'roles.*'              => 'in_list[' . implode(',', array_keys((new RoleModel())->options())) . ']',
             'must_change_password' => 'permit_empty|in_list[0,1]',
         ];
 
@@ -126,7 +133,11 @@ class UserController extends Controller
             }
         }
 
-        $roles    = UserModel::sortRoles((array) $this->request->getPost('roles'));
+        $requestedRoles = UserModel::sortRoles((array) $this->request->getPost('roles'));
+        $roles          = AccessGuard::resolveRoles($requestedRoles, []);
+        if ($roles !== $requestedRoles) {
+            AccessGuard::denied('create_roles', null, ['diminta' => $requestedRoles, 'diberikan' => $roles]);
+        }
         $role     = UserModel::primaryRole($roles);
         $isActive = $this->request->getPost('is_active') ? 1 : 0;
 
@@ -147,6 +158,7 @@ class UserController extends Controller
             ]);
 
             $userModel->syncRoles($newUserId, $roles);
+            AuditLog::record('user.create', 'user', $newUserId, ['roles' => UserModel::sortRoles($roles)]);
 
             $db->transComplete();
 
@@ -175,6 +187,13 @@ class UserController extends Controller
             throw PageNotFoundException::forPageNotFound('Akun pengguna tidak ditemukan.');
         }
 
+        if (! AccessGuard::canManageUser($id)) {
+            AccessGuard::denied('edit', $id);
+
+            return redirect()->to(site_url('panel/users'))
+                ->with('error', 'Akun ini memiliki peran di luar hak akses Anda. Hanya Administrator yang dapat mengelolanya.');
+        }
+
         return view('panel/users/form', [
             'title'       => 'Edit Akun User — Tata Kelola',
             'pageHeading' => 'Edit Akun Pengguna',
@@ -182,6 +201,7 @@ class UserController extends Controller
             'mode'        => 'edit',
             'user'        => $user,
             'userRoles'   => $userModel->getRoles($id) ?: [(string) $user['role']],
+            'roleOptions' => (new RoleModel())->options(),
             'employees'   => $this->getAvailableEmployees($user['employee_id'] ? (int) $user['employee_id'] : null),
         ]);
     }
@@ -197,6 +217,13 @@ class UserController extends Controller
             throw PageNotFoundException::forPageNotFound('Akun pengguna tidak ditemukan.');
         }
 
+        if (! AccessGuard::canManageUser($id)) {
+            AccessGuard::denied('update', $id);
+
+            return redirect()->to(site_url('panel/users'))
+                ->with('error', 'Akun ini memiliki peran di luar hak akses Anda. Hanya Administrator yang dapat mengelolanya.');
+        }
+
         $rules = [
             'username'         => "required|alpha_dash|min_length[4]|max_length[100]|is_unique[users.username,id,{$id}]",
             'email'            => 'permit_empty|valid_email|max_length[150]',
@@ -204,7 +231,7 @@ class UserController extends Controller
             'password_confirm' => 'permit_empty|matches[password]',
             'employee_id'      => 'permit_empty|is_natural_no_zero',
             'roles'            => 'required',
-            'roles.*'          => 'in_list[employee,hr_verifier,approver,admin]',
+            'roles.*'          => 'in_list[' . implode(',', array_keys((new RoleModel())->options())) . ']',
         ];
 
         $newPass = (string) $this->request->getPost('password');
@@ -238,7 +265,13 @@ class UserController extends Controller
             }
         }
 
-        $roles    = UserModel::sortRoles((array) $this->request->getPost('roles'));
+        $requestedRoles = UserModel::sortRoles((array) $this->request->getPost('roles'));
+        $currentRoles   = $userModel->getRoles($id) ?: [(string) $existing['role']];
+        $roles          = AccessGuard::resolveRoles($requestedRoles, $currentRoles);
+        $rolesAdjusted  = $roles !== $requestedRoles;
+        if ($rolesAdjusted) {
+            AccessGuard::denied('update_roles', $id, ['diminta' => $requestedRoles, 'diterapkan' => $roles]);
+        }
         $role     = UserModel::primaryRole($roles);
         $isActive = $this->request->getPost('is_active') ? 1 : 0;
 
@@ -278,6 +311,7 @@ class UserController extends Controller
         $db->transStart();
 
         try {
+            $rolesBefore = $userModel->getRoles($id);
             $userModel->update($id, $updateData);
             $userModel->syncRoles($id, $roles);
 
@@ -285,6 +319,10 @@ class UserController extends Controller
 
             if (! $db->transStatus()) {
                 throw new \RuntimeException('Transaksi pembaruan user gagal.');
+            }
+
+            if ($rolesBefore !== UserModel::sortRoles($roles)) {
+                AuditLog::record('user.roles', 'user', $id, ['dari' => $rolesBefore, 'menjadi' => UserModel::sortRoles($roles)]);
             }
         } catch (Throwable $e) {
             log_message('error', 'User update error: ' . $e->getMessage());
@@ -294,7 +332,7 @@ class UserController extends Controller
         }
 
         return redirect()->to(site_url('panel/users'))
-            ->with('success', 'Akun pengguna berhasil diperbarui.');
+            ->with('success', 'Akun pengguna berhasil diperbarui.' . ($rolesAdjusted ? ' Sebagian perubahan peran tidak diterapkan karena melebihi hak akses Anda.' : ''));
     }
 
     public function delete(int $id)
@@ -310,6 +348,13 @@ class UserController extends Controller
         if (! $existing) {
             return redirect()->to(site_url('panel/users'))
                 ->with('error', 'Akun pengguna tidak ditemukan.');
+        }
+
+        if (! AccessGuard::canManageUser($id)) {
+            AccessGuard::denied('delete', $id);
+
+            return redirect()->to(site_url('panel/users'))
+                ->with('error', 'Akun ini memiliki peran di luar hak akses Anda. Hanya Administrator yang dapat mengelolanya.');
         }
 
         try {
@@ -368,9 +413,10 @@ class UserController extends Controller
             return [];
         }
 
-        $rows = Database::connect()->table('user_roles')
-            ->select('user_id, role')
-            ->whereIn('user_id', $userIds)
+        $rows = Database::connect()->table('user_roles ur')
+            ->select('ur.user_id, r.code AS role')
+            ->join('roles r', 'r.id = ur.role_id')
+            ->whereIn('ur.user_id', $userIds)
             ->get()
             ->getResultArray();
 

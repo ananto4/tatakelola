@@ -28,7 +28,7 @@ class ApprovalController extends Controller
         $session    = session();
         $employeeId = $session->get('employee_id') ? (int) $session->get('employee_id') : null;
         $tab        = trim((string) ($this->request->getGet('tab') ?? 'queue'));
-        $seesAll    = has_role('admin', 'hr_verifier');
+        $seesAll    = can('leave.verify');
 
         $builder = $db->table('leave_requests lr')
             ->select('lr.*, lt.name AS leave_type_name, lt.code AS leave_type_code, e.nip, e.full_name, e.front_title, e.back_title')
@@ -39,14 +39,14 @@ class ApprovalController extends Controller
 
         if ($tab === 'history') {
             $builder->whereIn('lr.status', ['approved', 'rejected', 'revision_needed', 'postponed', 'cancelled']);
-            if (! $seesAll && has_role('approver') && $employeeId) {
+            if (! $seesAll && can('leave.approve.final') && $employeeId) {
                 $builder->where('lr.snapshot_approver_employee_id', $employeeId);
             }
         } else {
             // Antrean aktif sesuai peran / pejabat
             $builder->whereIn('lr.status', ['pending_supervisor', 'pending_hr', 'pending_approver']);
 
-            if (! $seesAll && has_role('approver') && $employeeId) {
+            if (! $seesAll && can('leave.approve.final') && $employeeId) {
                 $builder->groupStart()
                     ->where('lr.snapshot_approver_employee_id', $employeeId)
                     ->orWhere('lr.snapshot_supervisor_employee_id', $employeeId)
@@ -245,26 +245,22 @@ class ApprovalController extends Controller
             return false;
         }
 
-        if (has_role('admin')) {
-            return true;
-        }
-
         if ($status === 'pending_supervisor') {
             $isSupervisor = $employeeId !== null
                 && (int) ($request['snapshot_supervisor_employee_id'] ?? 0) === $employeeId;
 
-            return $isSupervisor || has_role('hr_verifier');
+            return $isSupervisor || can('leave.approve.supervisor');
         }
 
         if ($status === 'pending_hr') {
-            return has_role('hr_verifier');
+            return can('leave.verify');
         }
 
         if ($status === 'pending_approver') {
             $isApprover = $employeeId !== null
                 && (int) ($request['snapshot_approver_employee_id'] ?? 0) === $employeeId;
 
-            return $isApprover || has_role('approver');
+            return $isApprover || can('leave.approve.final');
         }
 
         return false;

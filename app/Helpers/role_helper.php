@@ -31,3 +31,30 @@ if (! function_exists('has_role')) {
         return array_intersect(array_map('strtolower', $roles), user_roles()) !== [];
     }
 }
+
+if (! function_exists('user_permissions')) {
+    /**
+     * @return list<string> permission milik pengguna yang login (dimuat saat login)
+     */
+    function user_permissions(): array
+    {
+        $perms = session()->get('user_permissions');
+
+        return is_array($perms) ? array_values($perms) : [];
+    }
+}
+
+if (! function_exists('can')) {
+    /**
+     * True jika pengguna memiliki SALAH SATU permission yang diminta.
+     * Role "admin" selalu lolos.
+     */
+    function can(string ...$permissions): bool
+    {
+        if (in_array('admin', user_roles(), true)) {
+            return true;
+        }
+
+        return array_intersect($permissions, user_permissions()) !== [];
+    }
+}

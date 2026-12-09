@@ -159,6 +159,13 @@ class Updater
             }
         }
 
+        // 8. Daftarkan permission baru dari rilis (pemetaan peran yang sudah diatur admin tidak ditimpa)
+        try {
+            (new \App\Libraries\PermissionSync())->sync();
+        } catch (\Throwable $e) {
+            log_message('error', 'Sinkronisasi permission pasca-update gagal: ' . $e->getMessage());
+        }
+
         return [
             'updated'       => true,
             'version'       => $signed['name'],

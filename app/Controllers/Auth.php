@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\EmployeeModel;
+use App\Libraries\SessionAccess;
 use App\Models\UserModel;
 use CodeIgniter\Controller;
 use Config\Database;
@@ -96,10 +97,8 @@ class Auth extends Controller
             ? $empModel->formatDisplayName($row)
             : (string) $row['username'];
 
-        $roles = $userModel->getRoles((int) $row['id']);
-        if ($roles === []) {
-            $roles = [(string) $row['role']]; // cadangan jika tabel user_roles belum terisi
-        }
+        // Role & permission (jatuh ke users.role bila tabel RBAC belum tersedia)
+        $access = SessionAccess::load((int) $row['id'], (string) $row['role']);
 
         $session = session();
         $session->regenerate();
@@ -109,8 +108,10 @@ class Auth extends Controller
             'employee_id'     => $row['emp_id'] ? (int) $row['emp_id'] : null,
             'nip'             => $row['nip'] ?? null,
             'user_name'       => $displayName,
-            'user_role'       => UserModel::primaryRole($roles),
-            'user_roles'      => $roles,
+            'user_role'       => $access['primary'],
+            'user_roles'      => $access['roles'],
+            'user_permissions' => $access['permissions'],
+            'access_stamp'    => $access['stamp'],
             'employment_type' => $row['employment_type'] ?? null,
             'position_id'     => $row['position_id'] ? (int) $row['position_id'] : null,
             'position_name'   => $row['position_name'] ?? null,
@@ -139,6 +140,8 @@ class Auth extends Controller
             'user_name',
             'user_role',
             'user_roles',
+            'user_permissions',
+            'access_stamp',
             'employment_type',
             'position_id',
             'position_name',

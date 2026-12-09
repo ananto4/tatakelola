@@ -35,10 +35,9 @@
             <label class="form-label" for="role" style="display: block; margin-bottom: 0.3rem;">Role Akses</label>
             <select class="form-control" id="role" name="role">
                 <option value="">Semua Role</option>
-                <option value="employee" <?= ($filters['role'] ?? '') === 'employee' ? 'selected' : '' ?>>Employee</option>
-                <option value="hr_verifier" <?= ($filters['role'] ?? '') === 'hr_verifier' ? 'selected' : '' ?>>HR Verifier</option>
-                <option value="approver" <?= ($filters['role'] ?? '') === 'approver' ? 'selected' : '' ?>>Approver</option>
-                <option value="admin" <?= ($filters['role'] ?? '') === 'admin' ? 'selected' : '' ?>>Admin</option>
+                <?php foreach (($roleOptions ?? []) as $rCode => $rName): ?>
+                    <option value="<?= esc($rCode, 'attr') ?>" <?= ($filters['role'] ?? '') === $rCode ? 'selected' : '' ?>><?= esc($rName) ?></option>
+                <?php endforeach; ?>
             </select>
         </div>
 
@@ -99,7 +98,7 @@
                         </td>
                         <td>
                             <?php foreach (($u['roles'] ?? [(string) $u['role']]) as $r): ?>
-                                <span class="badge badge-primary"><?= esc(strtoupper((string) $r)) ?></span>
+                                <span class="badge badge-primary"><?= esc((string) (($roleOptions ?? [])[$r] ?? strtoupper((string) $r))) ?></span>
                             <?php endforeach; ?>
                             <?php if ((int) ($u['must_change_password'] ?? 0) === 1): ?>
                                 <div style="margin-top: 0.25rem;"><span class="badge badge-warning">Wajib Ganti Sandi</span></div>
@@ -123,11 +122,15 @@
                             <?php endif; ?>
                         </td>
                         <td style="text-align: right; white-space: nowrap;">
+                            <?php if (\App\Libraries\AccessGuard::canManageRoles((array) ($u['roles'] ?? []))): ?>
                             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/users/' . (int) $u['id'] . '/edit') ?>">Edit</a>
                             <form action="<?= site_url('panel/users/' . (int) $u['id'] . '/hapus') ?>" method="post" style="display: inline;" onsubmit="return confirm('Hapus akun pengguna ini?');">
                                 <?= csrf_field() ?>
                                 <button class="btn btn-outline btn-sm" type="submit" style="color: var(--danger); border-color: #fecaca;">Hapus</button>
                             </form>
+                            <?php else: ?>
+                                <span style="font-size: 0.8rem; color: var(--text-muted);">Di luar hak Anda</span>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>

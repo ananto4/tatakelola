@@ -1,0 +1,50 @@
+<?php
+
+namespace Config;
+
+use CodeIgniter\Config\BaseConfig;
+
+/**
+ * Katalog permission aplikasi (hidup di kode, ikut rilis).
+ *
+ * Format:  'kode.permission' => [
+ *              'module' => 'nama modul',
+ *              'label'  => 'deskripsi singkat untuk layar admin',
+ *              'roles'  => ['peran bawaan yang otomatis mendapat permission ini'],
+ *          ]
+ *
+ * - Role "admin" selalu mendapat semua permission (tidak perlu ditulis).
+ * - 'roles' hanya dipakai saat permission PERTAMA KALI didaftarkan ke database.
+ *   Sesudah itu pemetaan peran → permission dikelola admin dan TIDAK ditimpa oleh update.
+ * - Setelah menambah baris di sini, jalankan `php spark permissions:sync`
+ *   (updater menjalankannya otomatis).
+ * - Penamaan: modul.aksi  (mis. atk.request, bmn.loan.approve).
+ */
+class Permissions extends BaseConfig
+{
+    /**
+     * @var array<string, array{module:string,label:string,roles?:list<string>}>
+     */
+    public array $catalog = [
+        // ---- Cuti
+        'leave.request'            => ['module' => 'Cuti', 'label' => 'Mengajukan dan melihat cuti sendiri', 'roles' => ['employee', 'hr_verifier', 'approver']],
+        'leave.list.all'           => ['module' => 'Cuti', 'label' => 'Melihat daftar seluruh pengajuan cuti di menu Pengajuan Cuti', 'roles' => ['hr_verifier']],
+        'leave.view.all'           => ['module' => 'Cuti', 'label' => 'Membuka detail dan mengunduh formulir pengajuan cuti pegawai lain', 'roles' => ['hr_verifier', 'approver']],
+        'leave.approval.access'    => ['module' => 'Cuti', 'label' => 'Membuka antrean persetujuan cuti', 'roles' => ['hr_verifier', 'approver']],
+        'leave.approve.supervisor' => ['module' => 'Cuti', 'label' => 'Memberi pertimbangan atasan langsung untuk semua pengajuan', 'roles' => ['hr_verifier']],
+        'leave.verify'             => ['module' => 'Cuti', 'label' => 'Verifikasi SDM atas pengajuan cuti', 'roles' => ['hr_verifier']],
+        'leave.approve.final'      => ['module' => 'Cuti', 'label' => 'Memutuskan sebagai pejabat berwenang', 'roles' => ['approver']],
+        'leave.adjust.decide'      => ['module' => 'Cuti', 'label' => 'Memutuskan pembatalan / pemendekan cuti', 'roles' => ['hr_verifier']],
+        'leave.balance.manage'     => ['module' => 'Cuti', 'label' => 'Mengelola saldo cuti tahunan', 'roles' => ['hr_verifier']],
+        'leave.type.manage'        => ['module' => 'Cuti', 'label' => 'Mengelola jenis cuti', 'roles' => ['hr_verifier']],
+
+        // ---- Kepegawaian
+        'employee.manage'          => ['module' => 'Kepegawaian', 'label' => 'Mengelola data pegawai', 'roles' => ['hr_verifier']],
+
+        // ---- Sistem
+        'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],
+        'audit.view'               => ['module' => 'Sistem', 'label' => 'Melihat log audit perubahan hak akses', 'roles' => []],
+        'role.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola peran dan permission', 'roles' => []],
+        'system.update'            => ['module' => 'Sistem', 'label' => 'Memperbarui aplikasi', 'roles' => []],
+    ];
+}

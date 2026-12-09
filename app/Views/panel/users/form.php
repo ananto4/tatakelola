@@ -62,17 +62,13 @@ $isLocked = $isEdit && ! empty($u['locked_until']) && strtotime((string) $u['loc
                 <?php
                 $oldRoles = old('roles');
                 $selRoles = is_array($oldRoles) ? $oldRoles : (! empty($userRoles) ? $userRoles : ['employee']);
-                $roleOptions = [
-                    'employee'    => 'Employee (Pegawai)',
-                    'hr_verifier' => 'HR Verifier (Verifikator SDM)',
-                    'approver'    => 'Approver (Pejabat Berwenang)',
-                    'admin'       => 'Admin (Administrator)',
-                ];
+                $roleOptions = $roleOptions ?? ['employee' => 'Pegawai'];
                 ?>
                 <div style="display: grid; gap: 0.4rem; margin-top: 0.3rem;">
                     <?php foreach ($roleOptions as $rKey => $rLabel): ?>
                         <label style="display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                            <input type="checkbox" name="roles[]" value="<?= esc($rKey, 'attr') ?>" <?= in_array($rKey, $selRoles, true) ? 'checked' : '' ?>>
+                            <?php $grantable = \App\Libraries\AccessGuard::canGrantRole((string) $rKey); ?>
+                            <input type="checkbox" name="roles[]" value="<?= esc($rKey, 'attr') ?>" <?= in_array($rKey, $selRoles, true) ? 'checked' : '' ?> <?= $grantable ? '' : 'disabled title="Melebihi hak akses Anda"' ?>>
                             <span><?= esc($rLabel) ?></span>
                         </label>
                     <?php endforeach; ?>

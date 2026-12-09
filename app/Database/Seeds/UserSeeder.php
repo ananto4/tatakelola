@@ -151,8 +151,8 @@ class UserSeeder extends Seeder
 
             // Pastikan role akun ada di tabel user_roles (multi-role)
             $this->db->query(
-                'INSERT IGNORE INTO user_roles (user_id, role, created_at) VALUES (?, ?, ?)',
-                [$userId, $acc['role'], $now]
+                'INSERT IGNORE INTO user_roles (user_id, role_id, created_at) SELECT ?, id, ? FROM roles WHERE code = ?',
+                [$userId, $now, $acc['role']]
             );
         }
     }

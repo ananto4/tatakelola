@@ -112,10 +112,10 @@ $val = static function (string $key, mixed $default = '') use ($emp): string {
                 <label class="form-label" for="system_role">Peran Sistem *</label>
                 <?php $selRole = (string) (old('system_role') ?? ($emp['system_role'] ?? 'employee')); ?>
                 <select class="form-control" id="system_role" name="system_role" required>
-                    <option value="employee" <?= $selRole === 'employee' ? 'selected' : '' ?>>Pegawai (Employee)</option>
-                    <option value="hr_verifier" <?= $selRole === 'hr_verifier' ? 'selected' : '' ?>>Verifikator Kepegawaian (HR Verifier)</option>
-                    <option value="approver" <?= $selRole === 'approver' ? 'selected' : '' ?>>Pejabat Berwenang / Atasan (Approver)</option>
-                    <option value="admin" <?= $selRole === 'admin' ? 'selected' : '' ?>>Administrator Sistem (Admin)</option>
+                    <option value="employee" <?= $selRole === 'employee' ? 'selected' : '' ?> <?= ($selRole === 'employee' || \App\Libraries\AccessGuard::canGrantRole('employee')) ? '' : 'disabled' ?>>Pegawai (Employee)</option>
+                    <option value="hr_verifier" <?= $selRole === 'hr_verifier' ? 'selected' : '' ?> <?= ($selRole === 'hr_verifier' || \App\Libraries\AccessGuard::canGrantRole('hr_verifier')) ? '' : 'disabled' ?>>Verifikator Kepegawaian (HR Verifier)</option>
+                    <option value="approver" <?= $selRole === 'approver' ? 'selected' : '' ?> <?= ($selRole === 'approver' || \App\Libraries\AccessGuard::canGrantRole('approver')) ? '' : 'disabled' ?>>Pejabat Berwenang / Atasan (Approver)</option>
+                    <option value="admin" <?= $selRole === 'admin' ? 'selected' : '' ?> <?= ($selRole === 'admin' || \App\Libraries\AccessGuard::canGrantRole('admin')) ? '' : 'disabled' ?>>Administrator Sistem (Admin)</option>
                 </select>
             </div>
 

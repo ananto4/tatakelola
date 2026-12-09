@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\EmployeeModel;
+use App\Libraries\AccessGuard;
 use App\Models\UserModel;
 use CodeIgniter\Controller;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -119,6 +120,13 @@ class EmployeeController extends Controller
         $contractEndDate = trim((string) $this->request->getPost('contract_end_date'));
         $positionId      = trim((string) $this->request->getPost('position_id'));
         $systemRole      = (string) $this->request->getPost('system_role');
+
+        if (! AccessGuard::canGrantRole($systemRole)) {
+            AccessGuard::denied('employee_create_role', null, ['peran' => $systemRole]);
+
+            return redirect()->back()->withInput()
+                ->with('error', 'Anda tidak berwenang memberikan peran tersebut. Pilih peran lain, atau minta Administrator.');
+        }
 
         $db = Database::connect();
         $db->transStart();
@@ -248,6 +256,34 @@ class EmployeeController extends Controller
         $systemRole      = (string) $this->request->getPost('system_role');
         $isActive        = $this->request->getPost('is_active') ? 1 : 0;
 
+        // Akun berperan di luar hak pelaku hanya boleh diubah Administrator: data pegawai tetap boleh
+        // diedit, tetapi username, email, kata sandi, peran, dan status akun tidak disentuh.
+        $accountLocked = $existingUser !== null
+            && ! AccessGuard::canManageUser((int) $existingUser['id']);
+
+        if ($accountLocked) {
+            // Catat hanya bila ada upaya mengubah data akun, bukan setiap penyuntingan data pegawai
+            $attempted = (string) $this->request->getPost('password') !== ''
+                || trim((string) $this->request->getPost('username')) !== (string) $existingUser['username']
+                || $systemRole !== (string) $existingUser['role'];
+            if ($attempted) {
+                AccessGuard::denied('employee_update_admin_account', (int) $existingUser['id']);
+            }
+
+            $systemRole = (string) $existingUser['role'];
+            $isActive   = (int) ($existing['is_active'] ?? 1);
+        } else {
+            $currentRole = (string) ($existingUser['role'] ?? $existing['system_role'] ?? 'employee');
+            if ($systemRole !== $currentRole
+                && (! AccessGuard::canGrantRole($systemRole) || ! AccessGuard::canGrantRole($currentRole))
+            ) {
+                AccessGuard::denied('employee_update_role', $existingUser['id'] ?? null, ['dari' => $currentRole, 'ke' => $systemRole]);
+
+                return redirect()->back()->withInput()
+                    ->with('error', 'Anda tidak berwenang mengubah peran tersebut. Minta Administrator.');
+            }
+        }
+
         $db = Database::connect();
         $db->transStart();
 
@@ -267,7 +303,9 @@ class EmployeeController extends Controller
                 'is_active'         => $isActive,
             ]);
 
-            if ($existingUser) {
+            if ($accountLocked) {
+                // akun Administrator: tidak diubah
+            } elseif ($existingUser) {
                 $userUpdate = [
                     'username'  => trim((string) $this->request->getPost('username')),
                     'email'     => $this->nullIfEmpty($this->request->getPost('email')),
@@ -315,7 +353,7 @@ class EmployeeController extends Controller
         }
 
         return redirect()->to(site_url('panel/pegawai'))
-            ->with('success', 'Data pegawai berhasil diperbarui.');
+            ->with('success', 'Data pegawai berhasil diperbarui.' . ($accountLocked ? ' Data akun (username, kata sandi, peran, status) tidak diubah karena peran akun ini di luar hak akses Anda.' : ''));
     }
 
     public function delete(int $id)
@@ -331,6 +369,14 @@ class EmployeeController extends Controller
         if ((int) session()->get('employee_id') === $id) {
             return redirect()->to(site_url('panel/pegawai'))
                 ->with('error', 'Anda tidak dapat menghapus data pegawai akun yang sedang login.');
+        }
+
+        $linkedUser = (new UserModel())->where('employee_id', $id)->first();
+        if ($linkedUser && ! AccessGuard::canManageUser((int) $linkedUser['id'])) {
+            AccessGuard::denied('employee_delete_admin', (int) $linkedUser['id']);
+
+            return redirect()->to(site_url('panel/pegawai'))
+                ->with('error', 'Akun pegawai ini memiliki peran di luar hak akses Anda. Hanya Administrator yang dapat menghapusnya.');
         }
 
         try {

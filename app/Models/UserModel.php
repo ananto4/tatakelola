@@ -49,21 +49,24 @@ class UserModel extends Model
     }
 
     /**
-     * @return list<string> role milik user (kosong bila tabel pivot belum terisi)
+     * @return list<string> kode role milik user (kosong bila belum ada baris di user_roles)
      */
     public function getRoles(int $userId): array
     {
-        $rows = $this->db->table('user_roles')
-            ->select('role')
-            ->where('user_id', $userId)
+        $rows = $this->db->table('user_roles ur')
+            ->select('r.code')
+            ->join('roles r', 'r.id = ur.role_id')
+            ->where('ur.user_id', $userId)
             ->get()
             ->getResultArray();
 
-        return self::sortRoles(array_column($rows, 'role'));
+        return self::sortRoles(array_column($rows, 'code'));
     }
 
     /**
-     * Role utama = role dengan prioritas tertinggi.
+     * Role utama = role sistem dengan prioritas tertinggi yang dimiliki
+     * (disimpan di users.role / employees.system_role yang bertipe ENUM empat nilai).
+     * Jika hanya memiliki role kustom, role utamanya "employee".
      */
     public static function primaryRole(array $roles): string
     {
@@ -77,35 +80,44 @@ class UserModel extends Model
     }
 
     /**
+     * Unik, huruf kecil; role sistem berurutan prioritas lebih dulu, role kustom menyusul (abjad).
+     *
      * @return list<string>
      */
     public static function sortRoles(array $roles): array
     {
-        $roles = array_unique(array_map('strtolower', $roles));
+        $roles  = array_values(array_unique(array_map('strtolower', array_map('strval', $roles))));
+        $system = array_values(array_filter(self::ROLE_PRIORITY, static fn ($r) => in_array($r, $roles, true)));
+        $custom = array_values(array_diff($roles, self::ROLE_PRIORITY));
+        sort($custom);
 
-        return array_values(array_filter(self::ROLE_PRIORITY, static fn ($r) => in_array($r, $roles, true)));
+        return array_merge($system, $custom);
     }
 
     /**
      * Mengganti seluruh role user, lalu menyelaraskan users.role dan employees.system_role
-     * dengan role utama. Panggil di dalam transaksi.
+     * dengan role utama. Kode role yang tidak ada di tabel roles diabaikan.
+     * Panggil di dalam transaksi.
      *
      * @return string role utama
      */
     public function syncRoles(int $userId, array $roles): string
     {
         $roles = self::sortRoles($roles);
-        if ($roles === []) {
-            $roles = ['employee'];
+
+        $known = $this->db->table('roles')->select('id, code')->whereIn('code', $roles === [] ? [''] : $roles)->get()->getResultArray();
+        if ($known === []) {
+            $known = $this->db->table('roles')->select('id, code')->where('code', 'employee')->get()->getResultArray();
         }
+        $codes = self::sortRoles(array_column($known, 'code'));
 
         $now = date('Y-m-d H:i:s');
         $this->db->table('user_roles')->where('user_id', $userId)->delete();
-        foreach ($roles as $r) {
-            $this->db->table('user_roles')->insert(['user_id' => $userId, 'role' => $r, 'created_at' => $now]);
+        foreach ($known as $k) {
+            $this->db->table('user_roles')->insert(['user_id' => $userId, 'role_id' => (int) $k['id'], 'created_at' => $now]);
         }
 
-        $primary = self::primaryRole($roles);
+        $primary = self::primaryRole($codes);
         $this->db->table('users')->where('id', $userId)->update(['role' => $primary, 'updated_at' => $now]);
 
         $user = $this->db->table('users')->select('employee_id')->where('id', $userId)->get()->getRowArray();
@@ -123,8 +135,7 @@ class UserModel extends Model
      */
     public function replaceRole(int $userId, string $oldRole, string $newRole): string
     {
-        $roles = $this->getRoles($userId);
-        $roles = array_values(array_diff($roles, [$oldRole]));
+        $roles   = array_values(array_diff($this->getRoles($userId), [$oldRole]));
         $roles[] = $newRole;
 
         return $this->syncRoles($userId, $roles);

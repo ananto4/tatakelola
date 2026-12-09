@@ -35,7 +35,7 @@ class LeaveController extends Controller
             ->join('employees e', 'e.id = lr.employee_id', 'left')
             ->orderBy('lr.id', 'DESC');
 
-        if (! has_role('admin', 'hr_verifier')) {
+        if (! can('leave.list.all')) {
             if ($employeeId) {
                 $builder->where('lr.employee_id', $employeeId);
             } else {
@@ -263,7 +263,7 @@ class LeaveController extends Controller
         $employeeId = $session->get('employee_id') ? (int) $session->get('employee_id') : null;
 
         $isOwner = $employeeId !== null && (int) $request['employee_id'] === $employeeId;
-        $isStaff = has_role('admin', 'hr_verifier', 'approver');
+        $isStaff = can('leave.view.all');
 
         if (! $isOwner && ! $isStaff) {
             return redirect()->to(site_url('panel/cuti'))
@@ -336,7 +336,7 @@ class LeaveController extends Controller
         $employeeId = session()->get('employee_id') ? (int) session()->get('employee_id') : null;
         $isOwner    = $employeeId !== null && (int) $request['employee_id'] === $employeeId;
 
-        if (! $isOwner && ! has_role('admin', 'hr_verifier', 'approver')) {
+        if (! $isOwner && ! can('leave.view.all')) {
             return redirect()->to(site_url('panel/cuti'))
                 ->with('error', 'Anda tidak berhak mengunduh formulir pengajuan cuti ini.');
         }
