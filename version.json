@@ -1,7 +1,27 @@
 {
-    "build": 9,
-    "name": "1.0.8",
+    "build": 10,
+    "name": "1.0.9",
     "releases": [
+        {
+            "build": 10,
+            "name": "1.0.9",
+            "version": "2026-12-10",
+            "notes": "Penambahan fitur Delegasi wewenang",
+            "files": [
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/ApprovalController.php",
+                "app/Controllers/Dashboard.php",
+                "app/Controllers/DelegationController.php",
+                "app/Controllers/LeaveController.php",
+                "app/Libraries/Delegations.php",
+                "app/Libraries/SessionAccess.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/audit/index.php",
+                "app/Views/panel/delegations/form.php",
+                "app/Views/panel/delegations/index.php"
+            ]
+        },
         {
             "build": 9,
             "name": "1.0.8",

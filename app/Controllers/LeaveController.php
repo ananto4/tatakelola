@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\Delegations;
 use App\Libraries\LeaveCalculator;
 use App\Libraries\LeaveFormDocx;
 use App\Models\EmployeeModel;
@@ -605,11 +606,8 @@ class LeaveController extends Controller
         if ($supEmpId) {
             $supervisorRow = $db->table('employees')->where('id', $supEmpId)->get()->getRowArray();
         } elseif (! empty($empRow['parent_position_id'])) {
-            $supervisorRow = $db->table('employees')
-                ->where('position_id', (int) $empRow['parent_position_id'])
-                ->where('is_active', 1)
-                ->get()
-                ->getRowArray();
+            // Pelaksana Plt/Plh yang berlaku menggantikan pemangku jabatan atasan
+            $supervisorRow = Delegations::holderOfPosition((int) $empRow['parent_position_id']);
         }
 
         $approverRow = null;

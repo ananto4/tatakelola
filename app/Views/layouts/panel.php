@@ -226,7 +226,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                 </div>
             </div>
 
-            <?php if (can('employee.manage', 'organization.manage', 'leave.type.manage', 'leave.balance.manage', 'leave.adjust.decide')): ?>
+            <?php if (can('employee.manage', 'organization.manage', 'delegation.manage', 'leave.type.manage', 'leave.balance.manage', 'leave.adjust.decide')): ?>
                 <?php
                 $empKeys = ['employees', 'leave_types', 'org', 'delegations', 'leave_balances', 'adjustments'];
                 $empOpen = $hasActiveChild($empKeys);
@@ -247,7 +247,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                             <?php if (can('organization.manage')): ?>
                                 <?= $menuLink('org', site_url('panel/organisasi'), 'Unit & Jabatan') ?>
                             <?php endif; ?>
-                            <?php if (can('employee.manage')): ?>
+                            <?php if (can('delegation.manage')): ?>
                                 <?= $menuLink('delegations', site_url('panel/delegasi'), 'Plt / Plh & PPK') ?>
                             <?php endif; ?>
                             <?php if (can('leave.balance.manage')): ?>

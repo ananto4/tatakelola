@@ -56,6 +56,17 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('jabatan/(:num)/hapus', 'PositionController::delete/$1');
     });
 
+    // Plt / Plh & delegasi wewenang
+    $routes->group('delegasi', ['filter' => 'permission:delegation.manage'], static function ($routes) {
+        $routes->get('/', 'DelegationController::index');
+        $routes->get('tambah', 'DelegationController::create');
+        $routes->post('simpan', 'DelegationController::store');
+        $routes->get('(:num)/edit', 'DelegationController::edit/$1');
+        $routes->post('(:num)/update', 'DelegationController::update/$1');
+        $routes->post('(:num)/nonaktifkan', 'DelegationController::deactivate/$1');
+        $routes->post('(:num)/hapus', 'DelegationController::delete/$1');
+    });
+
     $routes->group('peran', ['filter' => 'permission:role.manage'], static function ($routes) {
         $routes->get('/', 'RoleController::index');
         $routes->get('tambah', 'RoleController::create');

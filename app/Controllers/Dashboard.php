@@ -40,8 +40,12 @@ class Dashboard extends Controller
             $builder = $db->table('leave_requests')
                 ->whereIn('status', ['pending_supervisor', 'pending_hr', 'pending_approver']);
 
-            if (! can('leave.verify') && can('leave.approve.final') && $employeeId) {
-                $builder->where('snapshot_approver_employee_id', (int) $employeeId);
+            if (! can('leave.verify') && $employeeId) {
+                $ids = array_merge([(int) $employeeId], \App\Libraries\Delegations::activeActingFor((int) $employeeId));
+                $builder->groupStart()
+                    ->whereIn('snapshot_approver_employee_id', $ids)
+                    ->orWhereIn('snapshot_supervisor_employee_id', $ids)
+                    ->groupEnd();
             }
 
             $pendingApprovalCount = (int) $builder->countAllResults();

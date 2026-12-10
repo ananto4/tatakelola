@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\Delegations;
 use App\Libraries\LeaveCalculator;
 use App\Models\EmployeeModel;
 use App\Models\LeaveApprovalModel;
@@ -39,21 +40,29 @@ class ApprovalController extends Controller
 
         if ($tab === 'history') {
             $builder->whereIn('lr.status', ['approved', 'rejected', 'revision_needed', 'postponed', 'cancelled']);
-            if (! $seesAll && can('leave.approve.final') && $employeeId) {
-                $builder->where('lr.snapshot_approver_employee_id', $employeeId);
+            if (! $seesAll) {
+                if ($employeeId) {
+                    $ids = $this->myOfficialIds($employeeId);
+                    $builder->groupStart()
+                        ->whereIn('lr.snapshot_approver_employee_id', $ids)
+                        ->orWhereIn('lr.snapshot_supervisor_employee_id', $ids)
+                        ->groupEnd();
+                } else {
+                    $builder->where('1 = 0', null, false);
+                }
             }
         } else {
             // Antrean aktif sesuai peran / pejabat
             $builder->whereIn('lr.status', ['pending_supervisor', 'pending_hr', 'pending_approver']);
 
-            if (! $seesAll && can('leave.approve.final') && $employeeId) {
-                $builder->groupStart()
-                    ->where('lr.snapshot_approver_employee_id', $employeeId)
-                    ->orWhere('lr.snapshot_supervisor_employee_id', $employeeId)
-                    ->groupEnd();
-            } elseif (! $seesAll) {
+            if (! $seesAll) {
                 if ($employeeId) {
-                    $builder->where('lr.snapshot_supervisor_employee_id', $employeeId);
+                    // Pengajuan yang ditujukan kepada saya, atau kepada pejabat yang sedang saya gantikan (Plt/Plh/delegasi)
+                    $ids = $this->myOfficialIds($employeeId);
+                    $builder->groupStart()
+                        ->whereIn('lr.snapshot_approver_employee_id', $ids)
+                        ->orWhereIn('lr.snapshot_supervisor_employee_id', $ids)
+                        ->groupEnd();
                 } else {
                     $builder->where('1 = 0', null, false);
                 }
@@ -233,6 +242,17 @@ class ApprovalController extends Controller
             ->with('success', 'Keputusan persetujuan berhasil disimpan (status baru: ' . $nextStatus . ').');
     }
 
+    /**
+     * Id pegawai yang pengajuannya boleh saya tangani sebagai pejabat: diri saya sendiri
+     * ditambah pemangku jabatan yang sedang saya gantikan lewat Plt/Plh/delegasi yang berlaku.
+     *
+     * @return list<int>
+     */
+    private function myOfficialIds(int $employeeId): array
+    {
+        return array_merge([$employeeId], Delegations::activeActingFor($employeeId));
+    }
+
     private function canActOnRequest(array $request, ?int $employeeId): bool
     {
         $status = (string) ($request['status'] ?? '');
@@ -247,7 +267,7 @@ class ApprovalController extends Controller
 
         if ($status === 'pending_supervisor') {
             $isSupervisor = $employeeId !== null
-                && (int) ($request['snapshot_supervisor_employee_id'] ?? 0) === $employeeId;
+                && in_array((int) ($request['snapshot_supervisor_employee_id'] ?? 0), $this->myOfficialIds($employeeId), true);
 
             return $isSupervisor || can('leave.approve.supervisor');
         }
@@ -258,7 +278,7 @@ class ApprovalController extends Controller
 
         if ($status === 'pending_approver') {
             $isApprover = $employeeId !== null
-                && (int) ($request['snapshot_approver_employee_id'] ?? 0) === $employeeId;
+                && in_array((int) ($request['snapshot_approver_employee_id'] ?? 0), $this->myOfficialIds($employeeId), true);
 
             return $isApprover || can('leave.approve.final');
         }
