@@ -41,7 +41,7 @@ $userRoles  ??= user_roles() ?: ['employee'];
                 <?php endif; ?>
             </nav>
 
-            <?php if (can('employee.manage', 'leave.type.manage', 'leave.balance.manage', 'leave.adjust.decide')): ?>
+            <?php if (can('employee.manage', 'organization.manage', 'leave.type.manage', 'leave.balance.manage', 'leave.adjust.decide')): ?>
                 <div class="sidebar-group">Kepegawaian &amp; Cuti</div>
                 <nav class="sidebar-nav" aria-label="Menu Kepegawaian dan Cuti">
                     <?php if (can('employee.manage')): ?>
@@ -54,7 +54,7 @@ $userRoles  ??= user_roles() ?: ['employee'];
                         Jenis Cuti
                     </a>
                     <?php endif; ?>
-                    <?php if (can('employee.manage')): ?>
+                    <?php if (can('organization.manage')): ?>
                     <a class="sidebar-link <?= $activeMenu === 'org' ? 'active' : '' ?>" href="<?= site_url('panel/organisasi') ?>">
                         Unit &amp; Jabatan
                     </a>

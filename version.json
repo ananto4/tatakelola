@@ -1,7 +1,29 @@
 {
-    "build": 7,
-    "name": "1.0.6",
+    "build": 8,
+    "name": "1.0.7",
     "releases": [
+        {
+            "build": 8,
+            "name": "1.0.7",
+            "version": "2026-12-10",
+            "notes": "Penambahan CRUD Uit dan Jabatan",
+            "files": [
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/PositionController.php",
+                "app/Controllers/WorkUnitController.php",
+                "app/Database/Seeds/DatabaseSeeder.php",
+                "app/Database/Seeds/PaSengkangOrganizationSeeder.php",
+                "app/Libraries/OrgTree.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/audit/index.php",
+                "app/Views/panel/organization/position_form.php",
+                "app/Views/panel/organization/positions_index.php",
+                "app/Views/panel/organization/tabs.php",
+                "app/Views/panel/organization/unit_form.php",
+                "app/Views/panel/organization/units_index.php"
+            ]
+        },
         {
             "build": 7,
             "name": "1.0.6",
@@ -193,5 +215,5 @@
             ]
         }
     ],
-    "version": "2026-12-09"
+    "version": "2026-12-10"
 }

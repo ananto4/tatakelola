@@ -39,6 +39,7 @@ class Permissions extends BaseConfig
         'leave.type.manage'        => ['module' => 'Cuti', 'label' => 'Mengelola jenis cuti', 'roles' => ['hr_verifier']],
 
         // ---- Kepegawaian
+        'organization.manage'      => ['module' => 'Kepegawaian', 'label' => 'Mengelola unit kerja dan jabatan', 'roles' => ['hr_verifier']],
         'employee.manage'          => ['module' => 'Kepegawaian', 'label' => 'Mengelola data pegawai', 'roles' => ['hr_verifier']],
 
         // ---- Sistem

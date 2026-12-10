@@ -39,6 +39,23 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('(:num)/hapus', 'UserController::delete/$1');
     });
 
+    // Organisasi: unit kerja & jabatan
+    $routes->group('organisasi', ['filter' => 'permission:organization.manage'], static function ($routes) {
+        $routes->get('/', 'WorkUnitController::index');
+        $routes->get('unit/tambah', 'WorkUnitController::create');
+        $routes->post('unit/simpan', 'WorkUnitController::store');
+        $routes->get('unit/(:num)/edit', 'WorkUnitController::edit/$1');
+        $routes->post('unit/(:num)/update', 'WorkUnitController::update/$1');
+        $routes->post('unit/(:num)/hapus', 'WorkUnitController::delete/$1');
+
+        $routes->get('jabatan', 'PositionController::index');
+        $routes->get('jabatan/tambah', 'PositionController::create');
+        $routes->post('jabatan/simpan', 'PositionController::store');
+        $routes->get('jabatan/(:num)/edit', 'PositionController::edit/$1');
+        $routes->post('jabatan/(:num)/update', 'PositionController::update/$1');
+        $routes->post('jabatan/(:num)/hapus', 'PositionController::delete/$1');
+    });
+
     $routes->group('peran', ['filter' => 'permission:role.manage'], static function ($routes) {
         $routes->get('/', 'RoleController::index');
         $routes->get('tambah', 'RoleController::create');
