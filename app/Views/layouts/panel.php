@@ -3,128 +3,430 @@
 $activeMenu ??= 'dashboard';
 $userName   ??= (string) (session()->get('user_name') ?? 'Pegawai');
 $userRoles  ??= user_roles() ?: ['employee'];
+
+$menuLink = static function (string $key, string $url, string $label) use ($activeMenu): string {
+    $active = $activeMenu === $key;
+    return '<a class="sidebar-link' . ($active ? ' active' : '') . '" href="' . esc($url) . '"' .
+        ' data-menu-item data-menu-label="' . esc(mb_strtolower($label)) . '"' .
+        ($active ? ' aria-current="page"' : '') . '>' .
+        '<span class="nav-indicator" aria-hidden="true"></span>' .
+        '<span>' . esc($label) . '</span></a>';
+};
+
+$hasActiveChild = static function (array $keys) use ($activeMenu): bool {
+    return in_array($activeMenu, $keys, true);
+};
 ?>
 <!doctype html>
 <html lang="id">
-
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102b46">
     <title><?= esc($title ?? 'Panel — Tata Kelola') ?></title>
     <link rel="stylesheet" href="<?= base_url('assets/css/tatakelola.css') ?>">
+    <style>
+        /* Komponen khusus shell panel */
+        .panel-sidebar { gap: .35rem; }
+        .sidebar-brand { text-decoration: none; }
+        .nav-indicator {
+            width: 7px; height: 7px; flex: 0 0 7px;
+            border-radius: 50%; background: currentColor; opacity: .55;
+        }
+        .sidebar-link.active .nav-indicator { opacity: 1; background: #a9caff; }
+
+        /* Form pencarian menu */
+        .sidebar-search {
+            position: relative;
+            margin: .35rem 0 .2rem;
+        }
+        .sidebar-search-input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: .55rem 2rem .55rem .75rem;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, .16);
+            background: rgba(255, 255, 255, .07);
+            color: inherit;
+            font: inherit;
+            font-size: .85rem;
+            outline: none;
+        }
+        .sidebar-search-input::placeholder {
+            color: rgba(255, 255, 255, .55);
+        }
+        .sidebar-search-input:focus {
+            border-color: rgba(169, 202, 255, .75);
+            background: rgba(255, 255, 255, .11);
+        }
+        .sidebar-search-clear {
+            position: absolute;
+            top: 50%;
+            right: .45rem;
+            transform: translateY(-50%);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            padding: 0;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: rgba(255, 255, 255, .7);
+            font-size: .9rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+        .sidebar-search-clear.is-visible {
+            display: inline-flex;
+        }
+        .sidebar-search-clear:hover {
+            background: rgba(255, 255, 255, .12);
+            color: #fff;
+        }
+        .sidebar-search-empty {
+            display: none;
+            padding: .6rem .75rem;
+            font-size: .82rem;
+            opacity: .7;
+        }
+
+        /* Dropdown menu pada sidebar (on click) */
+        .nav-dropdown { position: relative; }
+        .nav-dropdown-toggle {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: .5rem;
+            background: transparent;
+            border: 0;
+            color: inherit;
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+            padding: .55rem .75rem;
+            border-radius: 10px;
+        }
+        .nav-dropdown-toggle:hover,
+        .nav-dropdown.is-open .nav-dropdown-toggle,
+        .nav-dropdown.has-active .nav-dropdown-toggle {
+            background: rgba(255, 255, 255, .08);
+        }
+        .nav-dropdown-caret {
+            font-size: .72rem;
+            opacity: .7;
+            transition: transform .18s ease;
+        }
+        .nav-dropdown.is-open .nav-dropdown-caret {
+            transform: rotate(180deg);
+        }
+        .nav-dropdown-panel {
+            display: none;
+            padding-top: .15rem;
+            padding-left: .5rem;
+        }
+        .nav-dropdown.is-open .nav-dropdown-panel {
+            display: block;
+        }
+        .is-hidden-by-search {
+            display: none !important;
+        }
+
+        .panel-topbar { min-width: 0; }
+        .topbar-heading { min-width: 0; }
+        .topbar-heading strong {
+            display: block; overflow: hidden; text-overflow: ellipsis;
+            white-space: nowrap; font-size: 1rem; letter-spacing: -.02em;
+        }
+        .topbar-account {
+            display: flex; align-items: center; justify-content: flex-end;
+            gap: .65rem; min-width: 0;
+        }
+        .account-meta {
+            display: flex; flex-direction: column; align-items: flex-end;
+            min-width: 0; line-height: 1.3;
+        }
+        .account-name {
+            max-width: 220px; overflow: hidden; text-overflow: ellipsis;
+            white-space: nowrap; font-size: .88rem; font-weight: 700;
+        }
+        .account-roles {
+            display: flex; flex-wrap: wrap; justify-content: flex-end;
+            gap: .25rem; margin-top: .2rem;
+        }
+        .account-roles .badge { font-size: .64rem; padding: .16rem .45rem; }
+        .account-avatar {
+            width: 38px; height: 38px; flex: 0 0 38px;
+            display: grid; place-items: center; border-radius: 12px;
+            color: #155eef; background: #eaf1ff; font-weight: 800;
+        }
+        .logout-form { display: inline-flex; margin: 0; }
+        .logout-button { min-height: 38px; }
+        @media (max-width: 600px) {
+            .panel-topbar { align-items: center; }
+            .topbar-heading strong { max-width: 38vw; font-size: .9rem; }
+            .topbar-account { gap: .4rem; }
+            .account-meta { display: none; }
+            .account-avatar { width: 34px; height: 34px; flex-basis: 34px; }
+            .logout-button { min-height: 36px; padding: .5rem .65rem; font-size: .78rem; }
+        }
+    </style>
 </head>
 
 <body>
-
     <div class="panel-layout">
-        <aside class="panel-sidebar">
+        <aside class="panel-sidebar" aria-label="Navigasi aplikasi">
             <a class="sidebar-brand" href="<?= site_url('panel') ?>">
-                <span class="brand-mark">TK</span>
-                <span>Tata Kelola</span>
+                <span class="brand-mark" aria-hidden="true">TK</span>
+                <span>
+                    <span style="display:block; line-height:1.2;">Tata Kelola</span>
+                    <small style="display:block; margin-top:.2rem; font-size:.68rem; font-weight:500; opacity:.65;">Sistem Manajemen Kepegawaian</small>
+                </span>
             </a>
 
-            <div class="sidebar-group">Menu Utama</div>
-            <nav class="sidebar-nav" aria-label="Menu Utama">
-                <a class="sidebar-link <?= $activeMenu === 'dashboard' ? 'active' : '' ?>" href="<?= site_url('panel') ?>">
-                    Dashboard
-                </a>
-                <a class="sidebar-link <?= $activeMenu === 'leaves' ? 'active' : '' ?>" href="<?= site_url('panel/cuti') ?>">
-                    Pengajuan Cuti
-                </a>
-                <a class="sidebar-link <?= $activeMenu === 'leaves_create' ? 'active' : '' ?>" href="<?= site_url('panel/cuti/ajukan') ?>">
-                    Ajukan Cuti Baru
-                </a>
-                <?php if (can('leave.approval.access')): ?>
-                    <a class="sidebar-link <?= $activeMenu === 'approvals' ? 'active' : '' ?>" href="<?= site_url('panel/persetujuan') ?>">
-                        Persetujuan Cuti
-                    </a>
-                <?php endif; ?>
-            </nav>
+            <form class="sidebar-search" role="search" onsubmit="return false;">
+                <label class="sr-only" for="sidebarMenuSearch">Cari menu</label>
+                <input
+                    id="sidebarMenuSearch"
+                    class="sidebar-search-input"
+                    type="search"
+                    placeholder="Cari menu..."
+                    autocomplete="off"
+                    spellcheck="false"
+                >
+                <button
+                    type="button"
+                    class="sidebar-search-clear"
+                    id="sidebarMenuSearchClear"
+                    aria-label="Hapus pencarian menu"
+                    title="Hapus pencarian"
+                >&times;</button>
+            </form>
+
+            <?php
+            $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals'];
+            $mainOpen = $hasActiveChild($mainKeys);
+            ?>
+            <div class="nav-dropdown <?= $mainOpen ? 'is-open has-active' : '' ?>">
+                <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $mainOpen ? 'true' : 'false' ?>">
+                    <span class="sidebar-group" style="margin:0; padding:0;">Menu Utama</span>
+                    <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                </button>
+                <div class="nav-dropdown-panel">
+                    <nav class="sidebar-nav" aria-label="Menu Utama">
+                        <?= $menuLink('dashboard', site_url('panel'), 'Dashboard') ?>
+                        <?= $menuLink('leaves', site_url('panel/cuti'), 'Pengajuan Cuti') ?>
+                        <?= $menuLink('leaves_create', site_url('panel/cuti/ajukan'), 'Ajukan Cuti Baru') ?>
+                        <?php if (can('leave.approval.access')): ?>
+                            <?= $menuLink('approvals', site_url('panel/persetujuan'), 'Persetujuan Cuti') ?>
+                        <?php endif; ?>
+                    </nav>
+                </div>
+            </div>
 
             <?php if (can('employee.manage', 'organization.manage', 'leave.type.manage', 'leave.balance.manage', 'leave.adjust.decide')): ?>
-                <div class="sidebar-group">Kepegawaian &amp; Cuti</div>
-                <nav class="sidebar-nav" aria-label="Menu Kepegawaian dan Cuti">
-                    <?php if (can('employee.manage')): ?>
-                    <a class="sidebar-link <?= $activeMenu === 'employees' ? 'active' : '' ?>" href="<?= site_url('panel/pegawai') ?>">
-                        Data Pegawai
-                    </a>
-                    <?php endif; ?>
-                    <?php if (can('leave.type.manage')): ?>
-                    <a class="sidebar-link <?= $activeMenu === 'leave_types' ? 'active' : '' ?>" href="<?= site_url('panel/jenis-cuti') ?>">
-                        Jenis Cuti
-                    </a>
-                    <?php endif; ?>
-                    <?php if (can('organization.manage')): ?>
-                    <a class="sidebar-link <?= $activeMenu === 'org' ? 'active' : '' ?>" href="<?= site_url('panel/organisasi') ?>">
-                        Unit &amp; Jabatan
-                    </a>
-                    <?php endif; ?>
-                    <?php if (can('employee.manage')): ?>
-                    <a class="sidebar-link <?= $activeMenu === 'delegations' ? 'active' : '' ?>" href="<?= site_url('panel/delegasi') ?>">
-                        Plt / Plh &amp; PPK
-                    </a>
-                    <?php endif; ?>
-                    <?php if (can('leave.balance.manage')): ?>
-                    <a class="sidebar-link <?= $activeMenu === 'leave_balances' ? 'active' : '' ?>" href="<?= site_url('panel/saldo-cuti') ?>">
-                        Saldo Cuti Tahunan
-                    </a>
-                    <?php endif; ?>
-                    <?php if (can('leave.adjust.decide')): ?>
-                    <a class="sidebar-link <?= $activeMenu === 'adjustments' ? 'active' : '' ?>" href="<?= site_url('panel/penyesuaian-cuti') ?>">
-                        Batal / Persingkat Cuti
-                    </a>
-                    <?php endif; ?>
-                </nav>
+                <?php
+                $empKeys = ['employees', 'leave_types', 'org', 'delegations', 'leave_balances', 'adjustments'];
+                $empOpen = $hasActiveChild($empKeys);
+                ?>
+                <div class="nav-dropdown <?= $empOpen ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $empOpen ? 'true' : 'false' ?>">
+                        <span class="sidebar-group" style="margin:0; padding:0;">Kepegawaian &amp; Cuti</span>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu Kepegawaian dan Cuti">
+                            <?php if (can('employee.manage')): ?>
+                                <?= $menuLink('employees', site_url('panel/pegawai'), 'Data Pegawai') ?>
+                            <?php endif; ?>
+                            <?php if (can('leave.type.manage')): ?>
+                                <?= $menuLink('leave_types', site_url('panel/jenis-cuti'), 'Jenis Cuti') ?>
+                            <?php endif; ?>
+                            <?php if (can('organization.manage')): ?>
+                                <?= $menuLink('org', site_url('panel/organisasi'), 'Unit & Jabatan') ?>
+                            <?php endif; ?>
+                            <?php if (can('employee.manage')): ?>
+                                <?= $menuLink('delegations', site_url('panel/delegasi'), 'Plt / Plh & PPK') ?>
+                            <?php endif; ?>
+                            <?php if (can('leave.balance.manage')): ?>
+                                <?= $menuLink('leave_balances', site_url('panel/saldo-cuti'), 'Saldo Cuti Tahunan') ?>
+                            <?php endif; ?>
+                            <?php if (can('leave.adjust.decide')): ?>
+                                <?= $menuLink('adjustments', site_url('panel/penyesuaian-cuti'), 'Batal / Persingkat Cuti') ?>
+                            <?php endif; ?>
+                        </nav>
+                    </div>
+                </div>
             <?php endif; ?>
 
             <?php if (can('user.manage', 'role.manage', 'audit.view', 'system.update')): ?>
-                <div class="sidebar-group">Sistem</div>
-                <nav class="sidebar-nav" aria-label="Menu Sistem">
-                    <?php if (can('user.manage')): ?>
-                    <a class="sidebar-link <?= $activeMenu === 'users' ? 'active' : '' ?>" href="<?= site_url('panel/users') ?>">
-                        Akun Pengguna
-                    </a>
-                    <?php endif; ?>
-                    <?php if (can('role.manage')): ?>
-                    <a class="sidebar-link <?= $activeMenu === 'roles' ? 'active' : '' ?>" href="<?= site_url('panel/peran') ?>">
-                        Peran &amp; Hak Akses
-                    </a>
-                    <?php endif; ?>
-                    <?php if (can('audit.view')): ?>
-                    <a class="sidebar-link <?= $activeMenu === 'audit' ? 'active' : '' ?>" href="<?= site_url('panel/audit') ?>">
-                        Log Audit
-                    </a>
-                    <?php endif; ?>
-                    <?php if (can('system.update')): ?>
-                    <a class="sidebar-link <?= $activeMenu === 'updater' ? 'active' : '' ?>" href="<?= site_url('updater') ?>">
-                        Pembaruan Sistem
-                    </a>
-                    <?php endif; ?>
-                </nav>
+                <?php
+                $sysKeys = ['users', 'roles', 'audit', 'updater'];
+                $sysOpen = $hasActiveChild($sysKeys);
+                ?>
+                <div class="nav-dropdown <?= $sysOpen ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $sysOpen ? 'true' : 'false' ?>">
+                        <span class="sidebar-group" style="margin:0; padding:0;">Sistem</span>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu Sistem">
+                            <?php if (can('user.manage')): ?>
+                                <?= $menuLink('users', site_url('panel/users'), 'Akun Pengguna') ?>
+                            <?php endif; ?>
+                            <?php if (can('role.manage')): ?>
+                                <?= $menuLink('roles', site_url('panel/peran'), 'Peran & Hak Akses') ?>
+                            <?php endif; ?>
+                            <?php if (can('audit.view')): ?>
+                                <?= $menuLink('audit', site_url('panel/audit'), 'Log Audit') ?>
+                            <?php endif; ?>
+                            <?php if (can('system.update')): ?>
+                                <?= $menuLink('updater', site_url('updater'), 'Pembaruan Sistem') ?>
+                            <?php endif; ?>
+                        </nav>
+                    </div>
+                </div>
             <?php endif; ?>
+
+            <div class="sidebar-search-empty" id="sidebarMenuSearchEmpty">
+                Menu tidak ditemukan.
+            </div>
         </aside>
 
         <header class="panel-topbar">
-            <div>
+            <div class="topbar-heading">
                 <strong><?= esc($pageHeading ?? 'Dashboard') ?></strong>
             </div>
-            <div class="flex gap-2" style="align-items: center;">
-                <?php foreach ($userRoles as $r): ?>
-                    <span class="badge badge-primary"><?= esc(strtoupper((string) $r)) ?></span>
-                <?php endforeach; ?>
-                <span style="font-size: 0.9rem; font-weight: 600;"><?= esc($userName) ?></span>
-                <form method="post" action="<?= site_url('logout') ?>" style="display: inline; margin: 0;">
+
+            <div class="topbar-account">
+                <div class="account-meta">
+                    <span class="account-name"><?= esc($userName) ?></span>
+                    <span class="account-roles" aria-label="Peran pengguna">
+                        <?php foreach ($userRoles as $r): ?>
+                            <span class="badge badge-primary"><?= esc(strtoupper((string) $r)) ?></span>
+                        <?php endforeach; ?>
+                    </span>
+                </div>
+                <span class="account-avatar" aria-hidden="true">
+                    <?= esc(mb_strtoupper(mb_substr(trim($userName) !== '' ? trim($userName) : 'P', 0, 1))) ?>
+                </span>
+                <form class="logout-form" method="post" action="<?= site_url('logout') ?>">
                     <?= csrf_field() ?>
-                    <button class="btn btn-outline btn-sm" type="submit">Keluar</button>
+                    <button class="btn btn-outline btn-sm logout-button" type="submit">Keluar</button>
                 </form>
             </div>
         </header>
 
-        <main class="panel-main">
+        <main class="panel-main" id="main-content" tabindex="-1">
             <?= $this->renderSection('content') ?>
         </main>
     </div>
 
-</body>
+    <script>
+        (function () {
+            const dropdowns = Array.from(document.querySelectorAll('.nav-dropdown'));
+            const searchInput = document.getElementById('sidebarMenuSearch');
+            const clearBtn = document.getElementById('sidebarMenuSearchClear');
+            const emptyState = document.getElementById('sidebarMenuSearchEmpty');
+            const menuItems = Array.from(document.querySelectorAll('[data-menu-item]'));
 
+            function setDropdownState(dropdown, open) {
+                dropdown.classList.toggle('is-open', open);
+                const toggle = dropdown.querySelector('.nav-dropdown-toggle');
+                if (toggle) {
+                    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                }
+            }
+
+            dropdowns.forEach((dropdown) => {
+                const toggle = dropdown.querySelector('.nav-dropdown-toggle');
+                if (!toggle) return;
+                toggle.addEventListener('click', () => {
+                    const isOpen = dropdown.classList.contains('is-open');
+                    setDropdownState(dropdown, !isOpen);
+                });
+            });
+
+            function restoreInitialDropdowns() {
+                dropdowns.forEach((dropdown) => {
+                    dropdown.classList.remove('is-hidden-by-search');
+                    const shouldBeOpen = dropdown.classList.contains('has-active');
+                    setDropdownState(dropdown, shouldBeOpen);
+                });
+            }
+
+            function filterMenus() {
+                if (!searchInput) return;
+                const query = searchInput.value.trim().toLowerCase();
+                if (clearBtn) {
+                    clearBtn.classList.toggle('is-visible', query.length > 0);
+                }
+
+                if (query === '') {
+                    menuItems.forEach((item) => item.classList.remove('is-hidden-by-search'));
+                    restoreInitialDropdowns();
+                    if (emptyState) emptyState.style.display = 'none';
+                    return;
+                }
+
+                let totalVisible = 0;
+
+                menuItems.forEach((item) => {
+                    const label = (item.getAttribute('data-menu-label') || item.textContent || '').toLowerCase();
+                    const matched = label.includes(query);
+                    item.classList.toggle('is-hidden-by-search', !matched);
+                    if (matched) totalVisible++;
+                });
+
+                dropdowns.forEach((dropdown) => {
+                    const groupTitle = (dropdown.querySelector('.sidebar-group')?.textContent || '').toLowerCase();
+                    const groupMatches = groupTitle.includes(query);
+                    const matchingItems = Array.from(dropdown.querySelectorAll('[data-menu-item]'))
+                        .filter((el) => !el.classList.contains('is-hidden-by-search'));
+
+                    if (groupMatches && matchingItems.length === 0) {
+                        // Jika nama grup cocok, tampilkan semua item di grup tersebut
+                        dropdown.querySelectorAll('[data-menu-item]').forEach((el) => {
+                            el.classList.remove('is-hidden-by-search');
+                            totalVisible++;
+                        });
+                        dropdown.classList.remove('is-hidden-by-search');
+                        setDropdownState(dropdown, true);
+                    } else if (matchingItems.length > 0) {
+                        dropdown.classList.remove('is-hidden-by-search');
+                        setDropdownState(dropdown, true);
+                    } else {
+                        dropdown.classList.add('is-hidden-by-search');
+                        setDropdownState(dropdown, false);
+                    }
+                });
+
+                if (emptyState) {
+                    emptyState.style.display = totalVisible === 0 ? 'block' : 'none';
+                }
+            }
+
+            if (searchInput) {
+                searchInput.addEventListener('input', filterMenus);
+                searchInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape') {
+                        searchInput.value = '';
+                        filterMenus();
+                        searchInput.blur();
+                    }
+                });
+            }
+
+            if (clearBtn && searchInput) {
+                clearBtn.addEventListener('click', () => {
+                    searchInput.value = '';
+                    filterMenus();
+                    searchInput.focus();
+                });
+            }
+        })();
+    </script>
+</body>
 </html>

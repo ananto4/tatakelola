@@ -1,7 +1,18 @@
 {
-    "build": 8,
-    "name": "1.0.7",
+    "build": 9,
+    "name": "1.0.8",
     "releases": [
+        {
+            "build": 9,
+            "name": "1.0.8",
+            "version": "2026-12-10",
+            "notes": "Update layout dan tampilan",
+            "files": [
+                "README.md",
+                "app/Views/layouts/panel.php",
+                "public/assets/css/tatakelola.css"
+            ]
+        },
         {
             "build": 8,
             "name": "1.0.7",
