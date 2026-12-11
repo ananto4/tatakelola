@@ -13,8 +13,8 @@
     <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
         <h2 style="margin: 0; font-size: 1.15rem;">Rekap Absensi</h2>
         <span style="display:flex; gap:.5rem; flex-wrap:wrap;">
-            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/absensi/rekap/export?' . http_build_query(['from' => $from, 'to' => $to, 'kind' => $kind, 'employee_id' => $employeeId])) ?>">Unduh CSV (Excel)</a>
-            <a class="btn btn-primary btn-sm" href="<?= site_url('panel/absensi/rekap/pdf?' . http_build_query(['from' => $from, 'to' => $to, 'kind' => $kind, 'employee_id' => $employeeId])) ?>">Unduh PDF</a>
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/absensi/rekap/export?' . http_build_query(['from' => $from, 'to' => $to, 'kind' => $kind, 'employee_id' => $employeeId, 'schedule_id' => $scheduleId ?? 0])) ?>">Unduh CSV (Excel)</a>
+            <a class="btn btn-primary btn-sm" href="<?= site_url('panel/absensi/rekap/pdf?' . http_build_query(['from' => $from, 'to' => $to, 'kind' => $kind, 'employee_id' => $employeeId, 'schedule_id' => $scheduleId ?? 0])) ?>">Unduh PDF</a>
         </span>
     </div>
 
@@ -26,6 +26,17 @@
         <div style="flex: 0 1 150px;">
             <label class="form-label" for="to">Sampai Tanggal</label>
             <input class="form-control" id="to" name="to" type="date" value="<?= esc((string) $to, 'attr') ?>">
+        </div>
+        <div style="flex: 0 1 210px;">
+            <label class="form-label" for="schedule_id">Jadwal Absensi</label>
+            <select class="form-control" id="schedule_id" name="schedule_id">
+                <option value="0">Semua Jadwal</option>
+                <?php foreach (($schedules ?? []) as $sid => $sch): ?>
+                    <option value="<?= (int) $sid ?>" <?= (int) ($scheduleId ?? 0) === (int) $sid ? 'selected' : '' ?>>
+                        <?= esc((string) $sch['name']) ?> — <?= esc((string) ($kindLabels[$sch['kind']] ?? $sch['kind'])) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
         </div>
         <div style="flex: 0 1 210px;">
             <label class="form-label" for="kind">Jenis Absensi</label>

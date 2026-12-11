@@ -482,6 +482,7 @@ class AttendanceAdminController extends Controller
         $to    = trim((string) ($this->request->getGet('to') ?? date('Y-m-d')));
         $kind  = trim((string) ($this->request->getGet('kind') ?? ''));
         $empId = (int) ($this->request->getGet('employee_id') ?? 0);
+        $schId = (int) ($this->request->getGet('schedule_id') ?? 0);
 
         if ($from === '' || ! strtotime($from)) {
             $from = date('Y-m-01');
@@ -493,7 +494,13 @@ class AttendanceAdminController extends Controller
             [$from, $to] = [$to, $from];
         }
 
-        $rows = $this->reportRows($from, $to, $kind, $empId);
+        $schedules = $this->reportSchedules();
+        // Jadwal tidak dikenal/nonaktif: abaikan filter (jangan kosongkan diam-diam).
+        if ($schId > 0 && ! isset($schedules[$schId])) {
+            $schId = 0;
+        }
+
+        $rows = $this->reportRows($from, $to, $kind, $empId, $schId);
 
         return view('panel/attendance/report', [
             'title'        => 'Rekap Absensi — Tata Kelola',
@@ -504,6 +511,8 @@ class AttendanceAdminController extends Controller
             'to'           => $to,
             'kind'         => $kind,
             'employeeId'   => $empId,
+            'scheduleId'   => $schId,
+            'schedules'    => $schedules,
             'employees'    => $this->activeEmployees(),
             'kindLabels'   => AttendanceScheduleModel::kindLabels(),
             'statusLabels' => AttendanceRecordModel::statusLabels(),
@@ -518,8 +527,9 @@ class AttendanceAdminController extends Controller
         $to    = trim((string) ($this->request->getGet('to') ?? date('Y-m-d')));
         $kind  = trim((string) ($this->request->getGet('kind') ?? ''));
         $empId = (int) ($this->request->getGet('employee_id') ?? 0);
+        $schId = (int) ($this->request->getGet('schedule_id') ?? 0);
 
-        $rows = $this->reportRows($from, $to, $kind, $empId);
+        $rows = $this->reportRows($from, $to, $kind, $empId, $schId);
 
         $out = fopen('php://temp', 'r+');
         fputcsv($out, ['Tanggal', 'Jenis', 'Jadwal', 'Nama Pegawai', 'NIP', 'Check-in', 'Check-out', 'Metode Masuk', 'Metode Keluar', 'Status', 'Jarak Masuk (m)', 'Jarak Keluar (m)', 'Catatan Manual'], ';');
@@ -546,7 +556,7 @@ class AttendanceAdminController extends Controller
         $csv = stream_get_contents($out);
         fclose($out);
 
-        $filename = 'rekap-absensi-' . $from . '-sd-' . $to . '.csv';
+        $filename = 'rekap-absensi-' . $from . '-sd-' . $to . ($schId > 0 ? '-jadwal-' . $schId : '') . '.csv';
 
         return $this->response
             ->setHeader('Content-Type', 'text/csv; charset=UTF-8')
@@ -562,6 +572,7 @@ class AttendanceAdminController extends Controller
         $to    = trim((string) ($this->request->getGet('to') ?? date('Y-m-d')));
         $kind  = trim((string) ($this->request->getGet('kind') ?? ''));
         $empId = (int) ($this->request->getGet('employee_id') ?? 0);
+        $schId = (int) ($this->request->getGet('schedule_id') ?? 0);
 
         if ($from === '' || ! strtotime($from)) {
             $from = date('Y-m-01');
@@ -570,11 +581,26 @@ class AttendanceAdminController extends Controller
             $to = date('Y-m-d');
         }
 
-        $rows = $this->reportRows($from, $to, $kind, $empId);
+        $schedules = $this->reportSchedules();
+        if ($schId > 0 && ! isset($schedules[$schId])) {
+            $schId = 0;
+        }
+
+        // Mode per jadwal: satu jadwal terpilih -> daftar hadir lengkap
+        // (termasuk alfa). Tanpa pilihan: rekap campuran seperti biasa.
+        $grouped = $schId > 0;
+        $rows = $grouped
+            ? $this->scheduleReportRows($schId, $from, $to, $empId)
+            : $this->reportRows($from, $to, $kind, $empId, 0);
 
         $kindLabel = 'Semua Jenis';
         if ($kind !== '' && isset(AttendanceScheduleModel::kindLabels()[$kind])) {
             $kindLabel = AttendanceScheduleModel::kindLabels()[$kind];
+        }
+
+        $scheduleLabel = 'Semua Jadwal';
+        if ($schId > 0 && isset($schedules[$schId])) {
+            $scheduleLabel = (string) $schedules[$schId]['name'];
         }
 
         $employeeLabel = 'Semua Pegawai';
@@ -609,6 +635,8 @@ class AttendanceAdminController extends Controller
             'to' => $to,
             'kindLabel' => $kindLabel,
             'employeeLabel' => $employeeLabel,
+            'scheduleLabel' => $scheduleLabel,
+            'groupedBySchedule' => $grouped,
         ], [
             'institutionName' => $institutionName,
             'institutionAddress' => $institutionAddress,
@@ -616,7 +644,7 @@ class AttendanceAdminController extends Controller
             'paper' => 'A4 landscape',
         ]);
 
-        $filename = 'laporan-absensi-' . $from . '-sd-' . $to . '.pdf';
+        $filename = 'laporan-absensi-' . $from . '-sd-' . $to . ($schId > 0 ? '-jadwal-' . $schId : '') . '.pdf';
 
         return $this->response
             ->setHeader('Content-Type', 'application/pdf')
@@ -697,7 +725,7 @@ class AttendanceAdminController extends Controller
     /**
      * @return list<array<string,mixed>>
      */
-    private function reportRows(string $from, string $to, string $kind, int $employeeId): array
+    private function reportRows(string $from, string $to, string $kind, int $employeeId, int $scheduleId = 0): array
     {
         $db = Database::connect();
 
@@ -717,8 +745,66 @@ class AttendanceAdminController extends Controller
         if ($employeeId > 0) {
             $builder->where('r.employee_id', $employeeId);
         }
+        if ($scheduleId > 0) {
+            $builder->where('s.schedule_id', $scheduleId);
+        }
 
         return $builder->get()->getResultArray();
+    }
+
+    /**
+     * Daftar jadwal untuk dropdown filter rekap (id => baris).
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    private function reportSchedules(): array
+    {
+        $rows = (new AttendanceScheduleModel())->orderBy('name', 'ASC')->findAll();
+        $out  = [];
+        foreach ($rows as $r) {
+            $out[(int) $r['id']] = $r;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Baris laporan untuk SATU jadwal: semua peserta setiap sesi dalam
+     * periode — yang absen (tanpa record) ikut sebagai status 'absent'
+     * agar PDF per jadwal berfungsi sebagai daftar hadir lengkap.
+     * Filter jenis tidak dipakai di mode ini (jadwal sudah menentukan jenis).
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function scheduleReportRows(int $scheduleId, string $from, string $to, int $employeeId = 0): array
+    {
+        $db = Database::connect();
+
+        $builder = $db->table('attendance_participants p')
+            ->select('s.session_date, sch.kind, sch.name AS schedule_name, p.snapshot_full_name AS employee_name, p.snapshot_nip AS nip, r.checkin_at, r.checkout_at, r.checkin_method, r.checkout_method, r.status, r.checkin_distance_m, r.checkout_distance_m, r.manual_note')
+            ->join('attendance_sessions s', 's.id = p.session_id', 'inner')
+            ->join('attendance_schedules sch', 'sch.id = s.schedule_id', 'inner')
+            ->join('attendance_records r', 'r.session_id = p.session_id AND r.employee_id = p.employee_id', 'left')
+            ->where('s.schedule_id', $scheduleId)
+            ->where('s.session_date >=', $from)
+            ->where('s.session_date <=', $to)
+            ->orderBy('s.session_date', 'ASC')
+            ->orderBy('p.snapshot_full_name', 'ASC');
+
+        if ($employeeId > 0) {
+            $builder->where('p.employee_id', $employeeId);
+        }
+
+        $rows = $builder->get()->getResultArray();
+
+        foreach ($rows as &$r) {
+            if (($r['status'] ?? null) === null || $r['status'] === '') {
+                $r['status'] = 'absent';
+            }
+        }
+        unset($r);
+
+        return $rows;
     }
 
     /**

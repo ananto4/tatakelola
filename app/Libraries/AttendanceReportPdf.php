@@ -17,7 +17,7 @@ class AttendanceReportPdf
 {
     /**
      * @param list<array<string,mixed>> $rows baris reportRows()
-     * @param array{from:string,to:string,kindLabel:string,employeeLabel:string} $period
+     * @param array{from:string,to:string,kindLabel:string,employeeLabel:string,scheduleLabel?:string,groupedBySchedule?:bool} $period
      * @param array{institutionName:string,institutionAddress:string,generatedAt:string,paper:string} $meta
      * @return string bytes PDF
      */
@@ -58,7 +58,7 @@ class AttendanceReportPdf
 
     /**
      * @param list<array<string,mixed>> $rows
-     * @param array{from:string,to:string,kindLabel:string,employeeLabel:string} $period
+     * @param array{from:string,to:string,kindLabel:string,employeeLabel:string,scheduleLabel?:string,groupedBySchedule?:bool} $period
      * @param array{institutionName:string,institutionAddress:string,generatedAt:string,paper:string} $meta
      */
     private function html(array $rows, array $period, array $meta): string
@@ -74,6 +74,7 @@ class AttendanceReportPdf
             'late'           => 'Terlambat',
             'early_checkout' => 'Pulang Awal',
             'late_early'     => 'Terlambat + Pulang Awal',
+            'absent'         => 'Tidak Absen',
         ];
         $methodLabels = [
             'qr'     => 'QR',
@@ -88,8 +89,10 @@ class AttendanceReportPdf
             'apel_sore'    => 'Apel Sore',
         ];
 
+        $grouped = ! empty($period['groupedBySchedule']);
+
         // Ringkasan per status untuk kepala laporan.
-        $summary = ['total' => count($rows), 'present' => 0, 'late' => 0, 'early_checkout' => 0, 'late_early' => 0];
+        $summary = ['total' => count($rows), 'present' => 0, 'late' => 0, 'early_checkout' => 0, 'late_early' => 0, 'absent' => 0];
         foreach ($rows as $r) {
             $st = (string) ($r['status'] ?? 'present');
             if (isset($summary[$st])) {
@@ -139,6 +142,8 @@ class AttendanceReportPdf
     .r { text-align: right; }
     .muted { color: #555; font-size: 7.5pt; }
     .summary { font-size: 9pt; margin-bottom: 8px; }
+    .gtitle { font-size: 11pt; font-weight: bold; margin: 12px 0 4px 0; page-break-after: avoid; }
+    .gsub { font-size: 8.5pt; margin: 4px 0 10px 0; }
     .empty { text-align: center; padding: 16px; color: #444; border: 0.5pt solid #555; }
     .footer { position: fixed; bottom: -0.9cm; left: 0; right: 0; font-size: 7.5pt; color: #555; text-align: center; }
     .pagenum:after { content: counter(page); }
@@ -155,6 +160,7 @@ class AttendanceReportPdf
 
 <div class="meta">
 <table>
+    <tr><td class="k">Jadwal absensi</td><td>: <?= $this->e((string) ($period['scheduleLabel'] ?? 'Semua Jadwal')) ?></td></tr>
     <tr><td class="k">Jenis absensi</td><td>: <?= $this->e((string) ($period['kindLabel'] ?? 'Semua Jenis')) ?></td></tr>
     <tr><td class="k">Pegawai</td><td>: <?= $this->e((string) ($period['employeeLabel'] ?? 'Semua Pegawai')) ?></td></tr>
     <tr><td class="k">Dicetak pada</td><td>: <?= $this->e((string) ($meta['generatedAt'] ?? '')) ?> WITA</td></tr>
@@ -167,10 +173,68 @@ class AttendanceReportPdf
     Terlambat: <strong><?= (int) $summary['late'] ?></strong> &nbsp;|&nbsp;
     Pulang Awal: <strong><?= (int) $summary['early_checkout'] ?></strong> &nbsp;|&nbsp;
     Terlambat + Pulang Awal: <strong><?= (int) $summary['late_early'] ?></strong>
+    <?php if ($grouped): ?> &nbsp;|&nbsp; Tidak Absen: <strong><?= (int) $summary['absent'] ?></strong><?php endif; ?>
 </div>
 
 <?php if ($rows === []): ?>
     <div class="empty">Tidak ada data absensi pada periode ini.</div>
+<?php elseif ($grouped): ?>
+<?php
+    // Mode per jadwal: kelompokkan per jadwal (biasanya satu jadwal,
+    // tetap aman bila label berisi lebih dari satu) dengan subtotalnya.
+    $groups = [];
+    foreach ($rows as $r) {
+        $key = (string) ($r['schedule_name'] ?? '') . '|' . (string) ($r['kind'] ?? '');
+        $groups[$key][] = $r;
+    }
+?>
+<?php $gno = 1; foreach ($groups as $key => $grows): ?>
+<?php [$gname, $gkind] = array_pad(explode('|', $key, 2), 2, ''); ?>
+<div class="gtitle"><?= $gno ?>. <?= $this->e($gname) ?> <span class="muted">(<?= $this->e($kindLabels[$gkind] ?? $gkind) ?>)</span></div>
+<table class="data">
+    <thead>
+    <tr>
+        <th style="width:3%">No</th>
+        <th style="width:10%">Tanggal</th>
+        <th style="width:18%">Pegawai</th>
+        <th style="width:11%">NIP</th>
+        <th style="width:8%">Masuk</th>
+        <th style="width:8%">Keluar</th>
+        <th style="width:9%">Metode</th>
+        <th style="width:10%">Jarak</th>
+        <th style="width:10%">Status</th>
+        <th style="width:13%">Catatan</th>
+    </tr>
+    </thead>
+    <tbody>
+    <?php $no = 1; $gHad = 0; $gLate = 0; $gEarly = 0; $gLateEarly = 0; $gAbs = 0; foreach ($grows as $r): ?>
+        <?php
+        $st = (string) ($r['status'] ?? 'present');
+        if ($st === 'present') { $gHad++; } elseif ($st === 'late') { $gLate++; } elseif ($st === 'early_checkout') { $gEarly++; } elseif ($st === 'late_early') { $gLateEarly++; } elseif ($st === 'absent') { $gAbs++; }
+        $methodIn  = $methodLabels[(string) ($r['checkin_method'] ?? '')] ?? (string) ($r['checkin_method'] ?? '-');
+        $methodOut = $methodLabels[(string) ($r['checkout_method'] ?? '')] ?? (string) ($r['checkout_method'] ?? '');
+        $method = ($st === 'absent') ? '-' : $methodIn . ($methodOut !== '' ? ' / ' . $methodOut : '');
+        $distIn  = $fmtDist($r['checkin_distance_m'] ?? null);
+        $distOut = $fmtDist($r['checkout_distance_m'] ?? null);
+        $dist = ($distIn === '-' && $distOut === '-') ? '-' : ($distIn . ($distOut !== '-' ? ' / ' . $distOut : ''));
+        ?>
+        <tr>
+            <td class="c"><?= $no++ ?></td>
+            <td class="c"><?= $this->e($this->fmtDate((string) ($r['session_date'] ?? ''))) ?></td>
+            <td><?= $this->e((string) ($r['employee_name'] ?? '-')) ?></td>
+            <td><?= $this->e((string) ($r['nip'] ?? '')) ?></td>
+            <td class="c"><?= $st === 'absent' ? '-' : $this->e($fmtTime($r['checkin_at'] ?? null)) ?></td>
+            <td class="c"><?= $st === 'absent' ? '-' : $this->e($fmtTime($r['checkout_at'] ?? null)) ?></td>
+            <td class="c"><?= $this->e($method) ?></td>
+            <td class="r"><?= $this->e($dist) ?></td>
+            <td class="c"><?= $this->e($statusLabels[$st] ?? $st) ?></td>
+            <td><?= $this->e((string) ($r['manual_note'] ?? '')) ?></td>
+        </tr>
+    <?php endforeach; ?>
+    </tbody>
+</table>
+<div class="gsub">Subtotal <?= $this->e($gname) ?>: Hadir <strong><?= $gHad ?></strong> | Terlambat <strong><?= $gLate ?></strong> | Pulang Awal <strong><?= $gEarly ?></strong> | Terlambat + Pulang Awal <strong><?= $gLateEarly ?></strong> | Tidak Absen <strong><?= $gAbs ?></strong></div>
+<?php $gno++; endforeach; ?>
 <?php else: ?>
 <table class="data">
     <thead>

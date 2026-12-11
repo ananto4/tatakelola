@@ -1,7 +1,18 @@
 {
-    "build": 21,
-    "name": "1.0.20",
+    "build": 22,
+    "name": "1.0.21",
     "releases": [
+        {
+            "build": 22,
+            "name": "1.0.21",
+            "version": "2026-12-11",
+            "notes": "Laporan absensi per jadwal",
+            "files": [
+                "app/Controllers/AttendanceAdminController.php",
+                "app/Libraries/AttendanceReportPdf.php",
+                "app/Views/panel/attendance/report.php"
+            ]
+        },
         {
             "build": 21,
             "name": "1.0.20",
