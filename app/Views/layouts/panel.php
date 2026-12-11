@@ -260,7 +260,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             </form>
 
             <?php
-            $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals', 'notifications'];
+            $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals', 'notifications', 'profile'];
             $mainOpen = $hasActiveChild($mainKeys);
             $notifUnreadMenu = unread_notifications_count();
             ?>
@@ -287,6 +287,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                                 <span class="sidebar-notif-count" aria-label="<?= (int) $notifUnreadMenu ?> belum dibaca"><?= $notifUnreadMenu > 99 ? '99+' : (int) $notifUnreadMenu ?></span>
                             <?php endif; ?>
                         </a>
+                        <?= $menuLink('profile', site_url('panel/profil'), 'Profil Saya') ?>
                     </nav>
                 </div>
             </div>
@@ -408,16 +409,18 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                     <?php endif; ?>
                 </a>
                 <div class="account-meta">
-                    <span class="account-name"><?= esc($userName) ?></span>
+                    <a class="account-name" href="<?= esc(site_url('panel/profil')) ?>"
+                       style="text-decoration:none; color:inherit;" title="Profil Saya"><?= esc($userName) ?></a>
                     <span class="account-roles" aria-label="Peran pengguna">
                         <?php foreach ($userRoles as $r): ?>
                             <span class="badge badge-primary"><?= esc(strtoupper((string) $r)) ?></span>
                         <?php endforeach; ?>
                     </span>
                 </div>
-                <span class="account-avatar" aria-hidden="true">
+                <a class="account-avatar" href="<?= esc(site_url('panel/profil')) ?>" title="Profil Saya"
+                   style="text-decoration:none;">
                     <?= esc(mb_strtoupper(mb_substr(trim($userName) !== '' ? trim($userName) : 'P', 0, 1))) ?>
-                </span>
+                </a>
                 <form class="logout-form" method="post" action="<?= site_url('logout') ?>">
                     <?= csrf_field() ?>
                     <button class="btn btn-outline btn-sm logout-button" type="submit">Keluar</button>

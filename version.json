@@ -1,7 +1,19 @@
 {
-    "build": 26,
-    "name": "1.0.25",
+    "build": 27,
+    "name": "1.0.26",
     "releases": [
+        {
+            "build": 27,
+            "name": "1.0.26",
+            "version": "2026-12-11",
+            "notes": "Halaman profil pengguna + tampilkan onesignal_id",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/ProfileController.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/profile/index.php"
+            ]
+        },
         {
             "build": 26,
             "name": "1.0.25",

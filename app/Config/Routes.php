@@ -192,4 +192,10 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('perangkat-daftar', 'NotificationController::registerDevice');
         $routes->post('perangkat-hapus', 'NotificationController::unregisterDevice');
     });
+
+    // Profil pengguna yang login (data milik sendiri; termasuk onesignal_id & ganti sandi).
+    $routes->group('profil', static function ($routes) {
+        $routes->get('/', 'ProfileController::index');
+        $routes->post('ganti-sandi', 'ProfileController::changePassword');
+    });
 });
