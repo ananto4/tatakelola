@@ -65,6 +65,16 @@
                     <?php endforeach; ?>
                 </select>
             </div>
+            <div class="form-group">
+                <label class="form-label" for="pdf_paper">Kertas PDF <span aria-hidden="true">*</span></label>
+                <select class="form-control" id="pdf_paper" name="pdf_paper" required>
+                    <option value="F4" <?= old('pdf_paper', 'F4') === 'F4' ? 'selected' : '' ?>>Folio (F4) — default, pas 1 halaman</option>
+                    <option value="A4" <?= old('pdf_paper') === 'A4' ? 'selected' : '' ?>>A4 — font lebih kecil, pas 1 halaman</option>
+                </select>
+                <div style="font-size:.82rem; color:var(--text-muted); margin-top:.3rem;">
+                    Pilihan kertas tersimpan per surat dan dipakai untuk PDF unduhan serta halaman cetak. Tidak dapat diubah setelah terbit.
+                </div>
+            </div>
         </div>
 
         <div style="display:flex; gap:.5rem; flex-wrap:wrap; margin-top:1rem;">

@@ -17,33 +17,35 @@ $issuedText = $formatDate((string) $permit['issued_date']);
 $issuedBy = (string) ($signatoryPos !== '' ? $signatoryPos : 'Pejabat Berwenang');
 ?>
 
+<?php
+$permitPaper = strtoupper((string) ($permit['pdf_paper'] ?? 'F4')) === 'A4' ? 'A4' : 'F4';
+$compactA4   = $permitPaper === 'A4';
+?>
 <style>
     .permit-sheet {
         background: #fff; color: #111;
-        max-width: 760px; margin: 0 auto; padding: 2rem 2.4rem;
+        max-width: <?= $compactA4 ? '800px' : '860px' ?>; margin: 0 auto; padding: 1.1rem 1.2rem;
         border: 1px solid #d9dee6;
-        font-family: Arial, Helvetica, sans-serif; font-size: .92rem;
+        font-family: Arial, Helvetica, sans-serif; font-size: <?= $compactA4 ? '.84rem' : '.92rem' ?>;
     }
     .permit-headblock { margin-left: 52%; line-height: 1.5; margin-bottom: .3rem; }
     .permit-headblock .hp-place { padding-left: 3.2em; }
-    .permit-title { text-align: center; margin: .9rem 0 .7rem; }
+    .permit-title { text-align: center; margin: .45rem 0 .5rem; }
     .permit-title h2 { font-size: 1.1rem; text-transform: uppercase; margin: 0; letter-spacing: .02em; }
     .permit-title .no { margin-top: .3rem; }
     .permit-revoked { border: 2px solid #b91c1c; color: #b91c1c; font-weight: 700; text-align: center; padding: .5rem; margin-bottom: .8rem; }
     table.permit-form { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    table.permit-form td { border: 1px solid #111; padding: .3rem .5rem; vertical-align: middle; }
+    table.permit-form td { border: 1px solid #111; padding: <?= $compactA4 ? '.12rem .4rem' : '.18rem .45rem' ?>; vertical-align: middle; line-height: <?= $compactA4 ? '1.22' : '1.3' ?>; }
     table.permit-form tr.sect td { font-weight: 700; padding-left: 1.1rem; }
     table.permit-form .chk { text-align: center; font-size: 1.15rem; }
-    table.permit-form .small { font-size: .78rem; }
+    table.permit-form .small { font-size: <?= $compactA4 ? '.7rem' : '.78rem' ?>; }
     table.permit-form .strike { text-decoration: line-through; }
-    table.permit-form .tall td { min-height: 34px; }
+    table.permit-form .tall td { min-height: <?= $compactA4 ? '12px' : '20px' ?>; }
     .permit-form .sigcell { vertical-align: top; }
-    .permit-form .sig-space { height: 40px; }
+    .permit-form .sig-space { height: <?= $compactA4 ? '14px' : '20px' ?>; }
     .permit-form .sig-name, .permit-form .sig-nip { text-align: center; }
     .permit-form .sig-name { font-weight: 700; }
     .permit-form .sig-notes { font-size: .8rem; margin-bottom: .3rem; }
-    .permit-notes { font-size: .68rem; margin-top: .6rem; line-height: 1.55; }
-    .permit-notes .nrow { margin-left: 3.5em; text-indent: -3.5em; }
     .permit-verify { width: 100%; margin-top: .9rem; border-top: 1px solid #999; padding-top: .6rem; }
     .permit-verify td { vertical-align: top; }
     .permit-verify .qr-box { width: 150px; text-align: center; }
@@ -54,7 +56,7 @@ $issuedBy = (string) ($signatoryPos !== '' ? $signatoryPos : 'Pejabat Berwenang'
         .panel-layout { display: block !important; }
         .panel-main { padding: 0 !important; }
         .permit-sheet { border: none; max-width: none; padding: 0; }
-        @page { margin: 1.3cm 2cm 1.2cm 2cm; }
+        @page { margin: <?= $compactA4 ? '0.6cm 0.9cm 0.4cm 0.9cm' : '0.7cm 1.0cm 0.5cm 1.0cm' ?>; size: <?= $permitPaper ?> portrait; }
     }
     @media (max-width: 640px) {
         .permit-sheet { padding: 1.2rem 1rem; overflow-x: auto; }
@@ -102,7 +104,7 @@ $issuedBy = (string) ($signatoryPos !== '' ? $signatoryPos : 'Pejabat Berwenang'
         </tr>
         <tr><td colspan="2">Unit Kerja</td><td colspan="10"><?= $ln((string) ($request['snapshot_work_unit_name'] ?? '')) ?></td></tr>
 
-        <tr class="sect"><td colspan="12">II.&emsp;JENIS CUTI YANG DIAMBIL **</td></tr>
+        <tr class="sect"><td colspan="12">II.&emsp;JENIS CUTI YANG DIAMBIL</td></tr>
         <tr>
             <td colspan="5">1.&emsp;Cuti Tahunan</td><td class="chk"><?= $check($selType === 1) ?></td>
             <td colspan="5">2.&emsp;Cuti Besar</td><td class="chk"><?= $check($selType === 2) ?></td>
@@ -122,14 +124,14 @@ $issuedBy = (string) ($signatoryPos !== '' ? $signatoryPos : 'Pejabat Berwenang'
         <tr class="sect"><td colspan="12">IV.&emsp;LAMANYA CUTI</td></tr>
         <tr>
             <td colspan="2" class="small">Selama</td>
-            <td colspan="3" class="small"><?= esc((string) ($request['working_days_count'] ?? '-')) ?> (hari/bulan/tahun)*</td>
+            <td colspan="3" class="small"><?= esc((string) ($request['working_days_count'] ?? '-')) ?> hari</td>
             <td colspan="2" class="small">Mulai Tanggal</td>
             <td colspan="2" class="small"><?= esc($formatDate((string) $request['start_date'])) ?></td>
             <td class="small" style="text-align:center;">s/d</td>
             <td colspan="2" class="small"><?= esc($formatDate((string) $request['end_date'])) ?></td>
         </tr>
 
-        <tr class="sect"><td colspan="12">V.&emsp;CATATAN&nbsp;&nbsp;CUTI ***</td></tr>
+        <tr class="sect"><td colspan="12">V.&emsp;CATATAN&nbsp;&nbsp;CUTI</td></tr>
         <tr>
             <td colspan="5">1.&emsp;CUTI TAHUNAN</td>
             <td colspan="6">2.&emsp;CUTI BESAR</td><td></td>
@@ -163,12 +165,12 @@ $issuedBy = (string) ($signatoryPos !== '' ? $signatoryPos : 'Pejabat Berwenang'
             </td>
         </tr>
 
-        <tr class="sect"><td colspan="12">VII.&emsp;PERTIMBANGAN ATASAN LANGSUNG **</td></tr>
+        <tr class="sect"><td colspan="12">VII.&emsp;PERTIMBANGAN ATASAN LANGSUNG</td></tr>
         <tr>
             <td colspan="3" style="text-align:center;" class="small"><strong>DISETUJUI</strong></td>
-            <td colspan="3" style="text-align:center;" class="small"><strong>PERUBAHAN ****</strong></td>
-            <td colspan="3" style="text-align:center;" class="small"><strong>DITANGGUHKAN ****</strong></td>
-            <td colspan="3" style="text-align:center;" class="small"><strong>TIDAK DISETUJUI ****</strong></td>
+            <td colspan="3" style="text-align:center;" class="small"><strong>PERUBAHAN</strong></td>
+            <td colspan="3" style="text-align:center;" class="small"><strong>DITANGGUHKAN</strong></td>
+            <td colspan="3" style="text-align:center;" class="small"><strong>TIDAK DISETUJUI</strong></td>
         </tr>
         <tr>
             <td colspan="3" class="chk"><?= $check(($sup['decision'] ?? '') === 'approved') ?></td>
@@ -179,19 +181,20 @@ $issuedBy = (string) ($signatoryPos !== '' ? $signatoryPos : 'Pejabat Berwenang'
         <tr>
             <td colspan="6" class="sigcell">
                 <div class="sig-notes"><em>Alasan / catatan:</em><br><?= esc((string) ($sup['notes'] ?? '')) ?></div>
+            </td>
+            <td colspan="6" class="sigcell">
                 <div class="sig-space"></div>
                 <div class="sig-name">(<?= $ln((string) ($sup['name'] ?? '')) ?>)</div>
                 <div class="sig-nip">NIP. <?= $ln((string) ($sup['nip'] ?? '')) ?></div>
             </td>
-            <td colspan="6" class="sigcell"><div class="sig-space"></div></td>
         </tr>
 
-        <tr class="sect"><td colspan="12">VIII.&emsp;KEPUTUSAN PEJABAT YANG BERWENANG MEMBERIKAN CUTI **</td></tr>
+        <tr class="sect"><td colspan="12">VIII.&emsp;KEPUTUSAN PEJABAT YANG BERWENANG MEMBERIKAN CUTI</td></tr>
         <tr>
             <td colspan="3" style="text-align:center;" class="small"><strong>DISETUJUI</strong></td>
-            <td colspan="3" style="text-align:center;" class="small"><strong>PERUBAHAN ****</strong></td>
-            <td colspan="3" style="text-align:center;" class="small"><strong>DITANGGUHKAN ****</strong></td>
-            <td colspan="3" style="text-align:center;" class="small"><strong>TIDAK DISETUJUI ****</strong></td>
+            <td colspan="3" style="text-align:center;" class="small"><strong>PERUBAHAN</strong></td>
+            <td colspan="3" style="text-align:center;" class="small"><strong>DITANGGUHKAN</strong></td>
+            <td colspan="3" style="text-align:center;" class="small"><strong>TIDAK DISETUJUI</strong></td>
         </tr>
         <tr>
             <td colspan="3" class="chk"><?= $check(($app['decision'] ?? '') === 'approved') ?></td>
@@ -202,21 +205,14 @@ $issuedBy = (string) ($signatoryPos !== '' ? $signatoryPos : 'Pejabat Berwenang'
         <tr>
             <td colspan="6" class="sigcell">
                 <div class="sig-notes"><em>Alasan / catatan:</em><br><?= esc((string) ($app['notes'] ?? '')) ?></div>
+            </td>
+            <td colspan="6" class="sigcell">
                 <div class="sig-space"></div>
                 <div class="sig-name">(<?= $ln((string) ($signatoryName ?? '')) ?>)</div>
                 <div class="sig-nip">NIP. <?= $ln((string) ($signatoryNip ?? '')) ?></div>
             </td>
-            <td colspan="6" class="sigcell"><div class="sig-space"></div></td>
         </tr>
     </table>
-
-    <div class="permit-notes">
-        <div>Catatan :</div>
-        <div class="nrow">*&emsp;Coret yang tidak perlu</div>
-        <div class="nrow">**&emsp;Pilih salah satu dengan memberi tanda centang (X)</div>
-        <div class="nrow">***&emsp;diisi oleh pejabat yang menangani bidang kepegawaian sebelum PNS mengajukan Cuti</div>
-        <div class="nrow">****&emsp;diberi tanda centang dan alasannya.</div>
-    </div>
 
     <table class="permit-verify">
         <tr>

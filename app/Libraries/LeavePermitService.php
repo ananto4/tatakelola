@@ -26,7 +26,7 @@ class LeavePermitService
      * Terbitkan surat izin secara manual untuk pengajuan yang sudah disetujui.
      *
      * @param array<string,mixed> $request   baris leave_requests
-     * @param array{permit_number:string, issued_date:string, signatory_employee_id:int} $input
+     * @param array{permit_number:string, issued_date:string, signatory_employee_id:int, pdf_paper?:string} $input
      * @return array<string,mixed> baris leave_permits yang terbit
      * @throws \\InvalidArgumentException bila input tidak valid / nomor sudah dipakai
      * @throws \\RuntimeException bila pengajuan belum disetujui / surat sudah terbit
@@ -78,6 +78,7 @@ class LeavePermitService
             'signatory_position_snapshot' => $positionSnapshot,
             'verification_token'          => $this->newUuid(),
             'document_status'             => 'ACTIVE',
+            'pdf_paper'                   => $this->normalizePaper((string) ($input['pdf_paper'] ?? 'F4')),
         ]);
 
         $permit = $model->where('leave_request_id', (int) $request['id'])->first();
@@ -263,6 +264,12 @@ class LeavePermitService
         }
 
         return [null, ''];
+    }
+
+    /** Normalisasi pilihan kertas PDF: hanya F4 (folio) atau A4; default F4. */
+    public static function normalizePaper(string $paper): string
+    {
+        return strtoupper(trim($paper)) === 'A4' ? 'A4' : 'F4';
     }
 
     private function newUuid(): string

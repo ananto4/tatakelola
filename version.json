@@ -1,7 +1,23 @@
 {
-    "build": 14,
-    "name": "1.0.13",
+    "build": 15,
+    "name": "1.0.14",
     "releases": [
+        {
+            "build": 15,
+            "name": "1.0.14",
+            "version": "2026-12-11",
+            "notes": "Update printout cuti dan readme",
+            "files": [
+                "README.md",
+                "app/Controllers/LeavePermitController.php",
+                "app/Database/Migrations/2026-12-11-000027_AddPdfPaperToLeavePermits.php",
+                "app/Libraries/LeavePermitPdf.php",
+                "app/Libraries/LeavePermitService.php",
+                "app/Models/LeavePermitModel.php",
+                "app/Views/panel/leaves/permit.php",
+                "app/Views/panel/leaves/permit_issue.php"
+            ]
+        },
         {
             "build": 14,
             "name": "1.0.13",

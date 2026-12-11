@@ -21,6 +21,7 @@ class LeavePermitModel extends Model
         'verification_token',
         'pdf_file_path',
         'pdf_sha256_hash',
+        'pdf_paper',
         'document_status',
         'revoked_at',
         'revocation_reason',

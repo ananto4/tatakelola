@@ -103,6 +103,7 @@ class LeavePermitController extends Controller
             'permit_number'         => 'required|max_length[150]',
             'issued_date'           => 'required|valid_date[Y-m-d]',
             'signatory_employee_id' => 'required|is_natural_no_zero',
+            'pdf_paper'             => 'permit_empty|in_list[F4,A4]',
         ];
         if (! $this->validate($rules)) {
             return redirect()->back()->withInput()
@@ -117,6 +118,7 @@ class LeavePermitController extends Controller
                 'permit_number'         => (string) $this->request->getPost('permit_number'),
                 'issued_date'           => (string) $this->request->getPost('issued_date'),
                 'signatory_employee_id' => (int) $this->request->getPost('signatory_employee_id'),
+                'pdf_paper'             => LeavePermitService::normalizePaper((string) $this->request->getPost('pdf_paper')),
             ]);
         } catch (Throwable $e) {
             log_message('error', 'LeavePermit issue error: ' . $e->getMessage());

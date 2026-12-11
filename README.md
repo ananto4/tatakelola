@@ -1,14 +1,281 @@
 # Tata Kelola
 
-Aplikasi internal manajemen kepegawaian, pengajuan & persetujuan cuti, serta pengelolaan operasional perkantoran berbasis **CodeIgniter 4**, dirancang agar ringan, modular, dan siap berjalan di lingkungan **shared hosting**.
+Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & persetujuan cuti, absensi, dan penerbitan Surat Izin Cuti resmi. Dibangun dengan **CodeIgniter 4** dan **PHP 8.2+**, dirancang ringan dan dapat berjalan di VPS/shared hosting dengan document root di `public/`.
 
-## Fitur Utama
+## Gambaran Aplikasi
 
-- **Autentikasi & Keamanan Akun**: Login berbasis sesi, *password hashing*, perlindungan *brute-force* (*failed login attempts* & penguncian akun sementara), serta opsi kewajiban ganti kata sandi.
-- **Kontrol Akses Berbasis Peran & Izin (RBAC)**: Mendukung peran inti (`admin`, `hr_verifier`, `approver`, `employee`) dan dirancang untuk diperluas ke izin berbasis aksi (`modul.aksi`) saat modul baru ditambahkan (seperti perawatan BMN dan pemesanan ATK).
-- **Manajemen Pegawai & Struktur**: Pengelolaan data pegawai, jabatan, unit kerja, serta penautan akun pengguna.
-- **Master Jenis Cuti (`leave_types`)**: Konfigurasi kode jenis cuti (`CT`, `CB`, `CS`, `CM`, `CAP`, `CLTN`, `CHJ`), sasaran pegawai (`PNS`, `PPPK`, `BOTH`), syarat masa kerja minimal, batas durasi, kewajiban lampiran, serta aturan pemotongan saldo tahunan.
-- **Saldo Cuti Tahunan & Alokasi FIFO (`annual_leave_balances`)**: Pengelolaan kuota tahun berjalan (`N`) serta sisa penangguhan tahun sebelumnya (`N-1` dan `N-2`) dengan potongan berurutan **FIFO (`N-2` $\rightarrow$ `N-1` $\rightarrow$ `N`)**, inisialisasi massal tahunan, serta pengembalian saldo otomatis jika pengajuan ditolak atau dibatalkan.
-- **Kalkulator Hari Kerja Efektif**: Menghitung jumlah hari kerja dengan mengecualikan akhir pekan (Sabtu/Minggu) dan daftar hari libur pada tabel `holidays`.
-- **Pengajuan & Persetujuan Cuti Berjenjang**: Penyimpanan *snapshot* jabatan, unit kerja, atasan langsung, dan Pejabat Berwenang (PyB), unggahan lampiran, alur persetujuan bertahap (`pending_supervisor` $\rightarrow$ `pending_hr` $\rightarrow$ `pending_approver` $\rightarrow$ `approved` / `rejected` / `revision_needed` / `postponed`), serta pencatatan riwayat keputusan.
-- **Pembaruan Aplikasi Terverifikasi**: Dukungan verifikasi paket pembaruan menggunakan tanda tangan kriptografi **RSA-3072**.
+### Fitur Utama
+
+- **Autentikasi & Keamanan Akun**: login sesi dengan username atau NIP, *password hashing* (`password_verify`), penguncian akun setelah 5 kali gagal login selama 15 menit, dan kewajiban ganti kata sandi pada akun hasil instalasi/seed.
+- **Kontrol Akses Berbasis Peran & Izin (RBAC)**: peran `admin`, `hr_verifier` (SDM/Kepegawaian), `approver` (pejabat berwenang), dan `employee`, dengan katalog permission berbasis aksi (`modul.aksi`) di `app/Config/Permissions.php`. Role `admin` memiliki semua permission.
+- **Manajemen Pegawai & Struktur Organisasi**: pengelolaan pegawai, jabatan, dan unit kerja hierarkis, jabatan pelaksana/fungsional, serta penautan pegawai dengan akun pengguna.
+- **Master Jenis Cuti**: konfigurasi kode jenis cuti (`CT`, `CB`, `CS`, `CM`, `CAP`, `CLTN`, `CHJ`), sasaran pegawai (`PNS`, `PPPK`, `BOTH`), syarat masa kerja minimal, batas durasi, kewajiban lampiran, dan aturan pemotongan saldo tahunan.
+- **Saldo Cuti Tahunan & Alokasi FIFO**: kuota tahun berjalan (`N`, default 12 hari) dengan sisa penangguhan `N-1` dan `N-2` yang dipotong berurutan FIFO (`N-2` → `N-1` → `N`), batas pemakaian tahunan maksimal 24 hari, dukungan penangguhan yang diperpanjang, inisialisasi massal tahunan, dan pengembalian saldo otomatis bila pengajuan ditolak/dibatalkan.
+- **Kalkulator Hari Kerja Efektif**: menghitung jumlah hari kerja dengan mengecualikan akhir pekan (Sabtu/Minggu) dan daftar hari libur pada tabel `holidays`.
+- **Pengajuan & Persetujuan Cuti Berjenjang**: snapshot jabatan, unit kerja, atasan langsung, dan Pejabat Berwenang (PyB) saat pengajuan; unggahan lampiran; alur persetujuan bertahap (atasan langsung → HR/SDM → approver final) dengan status `pending_supervisor` → `pending_hr` → `pending_approver` → `approved` / `rejected` / `revision_needed` / `postponed`, serta riwayat keputusan lengkap. Penyesuaian cuti yang disetujui memperbarui saldo dan mencabut Surat Izin Cuti terkait bila cuti dibatalkan.
+- **Formulir Word (.docx)**: unduh *Formulir Permintaan dan Pemberian Cuti* format BKN dari detail pengajuan. Kertas formulir mengikuti pengaturan `leave.formPaper` (`A4`/`F4`).
+- **Surat Izin Cuti & PDF Resmi**: setelah disetujui final, petugas berizin (`leave.permit.issue`) menerbitkan surat dengan **penomoran manual yang terkunci** (nomor unik, tidak dapat diubah/di-edit). PDF digenerate di server (Dompdf) mengikuti struktur formulir Word seksi I–VIII, dengan pilihan kertas **Folio (F4, default)** atau **A4** per surat — keduanya pas 1 halaman — disimpan privat beserta SHA-256 dan dapat diunduh/dicetak dari panel. Setiap surat memiliki QR verifikasi publik di `/verify-leave/{token}` (tanpa NIP); semua upaya verifikasi tercatat di log.
+- **Modul Absensi**: satu modul dengan pola Jadwal → Sesi untuk 4 jenis kegiatan — *rapat* (tanggal ditentukan, buka manual oleh Penanggung Jawab/PJ), *masuk–keluar*, *apel pagi*, dan *apel sore* (mingguan, hari ditentukan). Metode per jadwal dapat berupa geolokasi saja (radius custom 10–5.000 m, default 100 m, **auto-open** mengikuti jendela waktu), QR saja (**tanpa GPS/radius**, cukup pindai token QR — statis atau rotating tiap 60 detik), atau keduanya (buka manual PJ + GPS + QR). Peserta default semua pegawai aktif, dikecualikan yang cuti/dinas disetujui; keterlambatan/pulang awal ditandai otomatis; koreksi manual PJ wajib alasan dan tercatat di audit log; rekap dapat diekspor ke CSV.
+- **Pengaturan Satker (admin saja)**: identitas aplikasi/satuan kerja, alamat, kota, PPK, dan **logo** di menu *Pengaturan Satker* (permission `institution.manage`). Logo disimpan privat di `writable/uploads/branding/` dan ditampilkan pada sidebar, login, dan dokumen.
+- **Delegasi Plt/Plh**: pendelegasian wewenang pejabat berwenang selama berhalangan (menu Kepegawaian, permission `delegation.manage`), dipakai otomatis saat persetujuan dan dashboard.
+- **Zona Waktu & Jam Server**: seluruh aplikasi memakai satu zona waktu satker (`Asia/Makassar`/WITA, diatur di `app/Config/App.php`). Jam yang tampil di dashboard/absensi adalah jam server yang dihitung maju di browser — bukan jam HP pengguna — agar konsisten dengan validasi server dan tidak dapat dimanipulasi.
+- **Audit Log**: aktivitas penting (login, persetujuan, penerbitan/pencabutan surat, koreksi absensi, perubahan pengaturan) tercatat dan dapat ditelusuri.
+- **Pembaruan Aplikasi Terverifikasi**: menu Updater khusus super admin; paket update wajib lolos verifikasi tanda tangan kriptografi RSA + SHA-256 dan hanya menyentuh allowlist direktori aplikasi/asset.
+
+### Arsitektur Singkat
+
+```text
+app/
+  Controllers/              Controller panel & publik (langsung, tanpa lapisan admin generik)
+  Models/                   Model CI4 per tabel
+  Libraries/                Service: LeaveCalculator, LeavePermitService/Pdf,
+                            LeaveFormDocx, AttendanceService, InstallerService, dsb.
+  Views/panel/              View panel (extend layouts/panel)
+  Database/Migrations/      Migrasi skema (27 migrasi s.d. pdf_paper Surat Izin)
+  Database/Seeds/           Seeder data awal & opsional
+  Config/Permissions.php    Katalog RBAC
+public/                     Satu-satunya document root web server
+writable/                   Runtime privat: cache, log, session, uploads, installed.lock
+deploy/                     Skrip rilis & cek tanda tangan (rilis.php, cek-tanda-tangan.php)
+spark                       CLI CodeIgniter (migrate, routes, permissions:sync, dsb.)
+```
+
+Grup route `panel` dilindungi filter `auth` + `permission:` dan CSRF global. URL tanpa login selalu diarahkan ke halaman login (302), bukan error.
+
+## Prasyarat
+
+| Komponen | Kebutuhan |
+|---|---|
+| PHP | ≥ 8.2 (disarankan 8.3) |
+| Extension PHP | `mysqli`, `mbstring`, `intl`, `gd`, `zip`, `xml`, `dom`, `curl`, `json`, `tokenizer`, `openssl`, `fileinfo` |
+| Database | MariaDB 10.11+ atau MySQL (driver `MySQLi`), database kosong + user berhak `CREATE/ALTER/INDEX` |
+| Composer | Composer 2 (untuk `composer install` bila folder `vendor/` belum tersedia) |
+| Web server | Nginx/Apache dengan document root diarahkan ke `public/` — **jangan** expose root proyek |
+| Jaringan | HTTPS wajib untuk absensi (geolokasi & kamera QR tidak bekerja di HTTP biasa) |
+
+## Tutorial Instalasi
+
+Instalasi pertama cukup dilakukan lewat **wizard instalasi** di browser — tidak perlu menyalin `.env` secara manual. Cara CLI manual tersedia sebagai alternatif.
+
+### 1. Ambil kode sumber
+
+```bash
+git clone https://github.com/ananto4/tatakelola.git tela-kelola
+cd tela-kelola
+```
+
+### 2. Pasang dependensi PHP
+
+```bash
+composer install --no-dev --optimize-autoloader
+```
+
+Lewati langkah ini bila folder `vendor/` sudah tersedia (mis. pada paket rilis).
+
+### 3. Siapkan database
+
+Buat database kosong dan user khusus aplikasi, misalnya:
+
+```sql
+CREATE DATABASE tela_kelola CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'tela_kelola'@'localhost' IDENTIFIED BY 'password-kuat';
+GRANT ALL PRIVILEGES ON tela_kelola.* TO 'tela_kelola'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+Nama database/user bebas — nilai ini akan diisi pada form wizard (atau `.env` pada cara manual).
+
+### 4. Siapkan folder runtime
+
+`writable/` harus dapat ditulis oleh user web server (mis. `www-data`):
+
+```bash
+mkdir -p writable/cache writable/logs writable/session \
+         writable/uploads/permits writable/uploads/branding writable/uploads/employees
+chown -R www-data:www-data writable
+chmod -R 755 writable
+```
+
+Di dalam container Docker, jalankan `chown`/`chmod` dari dalam container sebagai root terhadap path aplikasi.
+
+### 5. Jalankan wizard instalasi (disarankan)
+
+Buka aplikasi di browser. Pada deploy bersih tanpa `.env`, aplikasi otomatis membuka wizard:
+
+```text
+http://server/install        (atau https://domain/install)
+```
+
+Alurnya:
+
+1. **Cek persyaratan** — PHP ≥ 8.2, extension wajib, `vendor/autoload.php` ada, dan folder `writable/` dapat ditulis. Semua item harus berstatus OK sebelum lanjut.
+2. **Form database** — host, port, nama database, username, password, prefix (boleh kosong). Gunakan tombol *Tes Koneksi* untuk memastikan database dapat dijangkau sebelum menyimpan.
+3. **Form admin** — nama, username, email, NIP (opsional), kata sandi + konfirmasi. Akun ini dibuat dari form (tidak ada akun bawaan) dan **wajib mengganti kata sandi** saat login pertama.
+4. **Form pengaturan satker** — nama aplikasi/satuan kerja, kota, alamat, dan kertas formulir Word (`A4`/`F4`).
+5. **Sekali klik** — aplikasi menulis `.env` secara atomik (mode `0600`, kunci enkripsi dibuat acak), lalu menjalankan seluruh migrasi dan seed dasar (jenis cuti bawaan, role/permission, baris pengaturan pertama) dalam satu proses. Bila gagal di tengah, halaman penyelesaian menampilkan tombol coba lagi — tidak perlu mengulang dari awal.
+
+Setelah selesai, wizard **tertutup permanen**: penanda `writable/installed.lock` terbentuk dan `/install` diarahkan ke `/login`. Pada deploy lama yang sudah terpasang, lock dibuat otomatis saat pertama kali terdeteksi.
+
+Yang **tidak** dibuat wizard: kredensial bawaan, data pegawai SIMTEPA, dan struktur organisasi satker tertentu (lihat bagian *Seed Opsional*).
+
+### 6. Instalasi manual via CLI (alternatif)
+
+Bila wizard tidak dipakai:
+
+```bash
+cp env .env
+```
+
+Lalu isi `.env` minimal:
+
+```dotenv
+CI_ENVIRONMENT = production
+app.baseURL = 'https://domain-satker/'
+app.forceGlobalSecureRequests = true
+
+database.default.hostname = localhost
+database.default.port = 3306
+database.default.database = tela_kelola
+database.default.username = tela_kelola
+database.default.password = password-kuat
+database.default.DBDriver = MySQLi
+database.default.DBPrefix =
+
+encryption.key = hex32:isi-dengan-kunci-acak-64-karakter-hex
+```
+
+Jaga `.env` tetap `chmod 600`. Isi `encryption.key` dengan kunci acak yang kuat (wizard instalasi membuatnya otomatis).
+
+Selanjutnya:
+
+```bash
+php spark migrate --all
+php spark permissions:sync
+```
+
+`permissions:sync` menyelaraskan katalog di `app/Config/Permissions.php` ke tabel role/permission. Buat akun admin pertama lewat menu Users (setelah login akun yang berhak) atau seeder pengembangan di bawah — untuk production, jangan memakai akun seed bawaan.
+
+> Catatan: `app.baseURL` harus persis sama dengan URL akses aplikasi (termasuk skema dan port bila bukan standar), diawali `http://`/`https://` dan diakhiri `/`. Ketidaksesuaian `baseURL` membuat redirect login tampak “gagal diam-diam”.
+
+### 7. Seed opsional
+
+Seeder berikut bersifat **opsional dan berbasis kebutuhan satker** — jalankan hanya yang relevan:
+
+| Seeder | Isi | Catatan |
+|---|---|---|
+| `UserSeeder` | Unit `SATKER_UTAMA`, jabatan `ADMIN_SYS`, akun pengembangan `admin` & `sdm` | **Hanya untuk pengembangan** — wajib ganti password; jangan dipakai di production |
+| `LeaveTypeSeeder` | 7 jenis cuti bawaan | Sudah dijalankan wizard instalasi |
+| `PaSengkangOrganizationSeeder` | 9 unit + jabatan struktur PA Sengkang | Khusus PA Sengkang; idempotent |
+| `PaSengkangPegawaiSeeder` | 36 pegawai PA Sengkang | Khusus PA Sengkang; **tidak membuat akun login** |
+
+```bash
+php spark db:seed NamaSeeder
+```
+
+Lewati seeder khusus PA Sengkang untuk satker lain.
+
+### 8. Verifikasi instalasi
+
+```bash
+php spark migrate:status
+php spark routes | grep panel
+php deploy/cek-tanda-tangan.php
+```
+
+Di browser: buka `/login` (harus 200) dan `/panel` tanpa login (harus 302 ke login). Login dengan akun admin, pastikan sidebar tampil dan Anda diarahkan mengganti kata sandi bila diminta.
+
+### 9. Hardening production
+
+- Gunakan `CI_ENVIRONMENT = production` — jangan tinggalkan `development` (Debugbar aktif) di server produksi.
+- Pakai HTTPS (`app.baseURL` HTTPS) — wajib agar absensi geolokasi/kamera QR berfungsi.
+- `.env` mode `600`; file PHP `644`, direktori `755`; `writable/` milik user web server.
+- Document root web server wajib `public/` (`app/`, `writable/`, `.env`, `.git` tidak boleh terakses langsung dari web).
+- Cadangkan database dan folder `writable/uploads/` secara berkala.
+- Sebelum rilis baru: pastikan `git status` bersih, lalu `php deploy/rilis.php "<catatan rilis>"` untuk membuat commit bertanda tangan, dan `php deploy/cek-tanda-tangan.php` untuk verifikasi integritas.
+
+## Tutorial Penggunaan
+
+### Login
+
+Buka `/login`, masuk dengan **username atau NIP** + kata sandi. Setelah 5 kali gagal, akun terkunci 15 menit. Akun hasil instalasi/seed diminta mengganti kata sandi pada login pertama.
+
+### Dashboard
+
+Menampilkan ringkasan pengajuan, persetujuan yang menunggu tindakan Anda, sisa cuti, dan **jam berjalan sesuai jam server (WITA)**. Jam ini sama dengan yang dipakai validasi absensi — mengubah jam HP tidak berpengaruh.
+
+### Master Data (menu Kepegawaian/Organisasi)
+
+Diisi oleh admin/SDM sebelum pengajuan pertama:
+
+1. **Unit Kerja** — susun hirarki organisasi (`parent_work_unit_id`).
+2. **Jabatan** — jabatan struktural/fungsional per unit atau umum.
+3. **Pegawai** — NIP, nama + gelar, jabatan, unit, golongan (`rank_grade`), tanggal pengangkatan (dipakai menghitung masa kerja), jenis kepegawaian (PNS/PPPK), telepon, dan alamat. Tanpa akun login pun pegawai tetap dapat diajukan atasannya, tetapi pegawai yang dapat login mandiri perlu ditautkan ke akun `users` terlebih dahulu (menu Users → tautkan pegawai).
+4. **Jenis Cuti** — kode, sasaran (PNS/PPPK/keduanya), syarat masa kerja, batas durasi, lampiran wajib, dan perilaku pemotongan saldo.
+5. **Hari Libur** (`holidays`) — tanggal libur nasional/cuti bersama agar perhitungan hari kerja akurat.
+
+### Pengajuan Cuti
+
+1. Pegawai membuka menu Cuti → *Ajukan Cuti*, memilih jenis cuti, tanggal mulai–selesai, alasan, alamat selama cuti, nomor telepon, dan mengunggah lampiran bila jenis cuti mewajibkannya.
+2. Sistem menyimpan **snapshot** jabatan/unit/atasan langsung/PyB saat pengajuan (perubahan master di kemudian hari tidak mengubah pengajuan lama), menghitung hari kerja efektif (akhir pekan & hari libur dikecualikan), dan memvalidasi sisa saldo.
+3. Formulir Word dapat diunduh dari detail pengajuan untuk ditandatangani basah bila diperlukan.
+
+### Persetujuan Berjenjang
+
+Pengajuan bergerak `pending_supervisor` → `pending_hr` → `pending_approver` → `approved` (atau `rejected`/`revision_needed`/`postponed` di tahap mana pun):
+
+- **Atasan Langsung** menyetujui/menolak/memberi catatan.
+- **SDM/HR Verifier** memverifikasi kelengkapan, memotong saldo tahunan secara FIFO saat disetujui, dan menangani penangguhan (sisa `N-1`/`N-2` dengan batas sesuai aturan).
+- **Pejabat Berwenang** memberi keputusan final. Bila pejabat berhalangan, delegasi Plt/Plh yang aktif akan bertindak mewakili.
+
+Di menu *Persetujuan* pemegang izin dapat mengambil tindakan; di menu *Penyesuaian Cuti* SDM dapat membatalkan/mengubah cuti yang sudah disetujui — saldo dipulihkan otomatis dan Surat Izin Cuti terkait dicabut.
+
+### Saldo Cuti
+
+Menu *Saldo Cuti* menampilkan kuota dan sisa per pegawai per tahun (tahun berjalan, `N-1`, `N-2`). Inisialisasi massal tahunan membuat saldo tahun baru untuk semua pegawai aktif. Penyesuaian manual oleh SDM tercatat di audit log.
+
+### Formulir Word & Surat Izin Cuti
+
+1. Setelah status `approved`, detail pengajuan menyediakan **Surat Izin Cuti** (bukan terbit otomatis saat approval).
+2. Petugas berizin `leave.permit.issue` membuka *Terbitkan Surat Izin*, mengisi **nomor surat manual**, tanggal terbit, penandatangan (PPK aktif/pejabat berwenang), dan **kertas PDF (Folio F4 default atau A4)**. Nomor harus unik se-aplikasi dan **terkunci** setelah terbit — tidak ada fitur edit nomor.
+3. Tombol *Unduh PDF Surat Izin* menghasilkan PDF 1 halaman (F4 atau A4 sesuai pilihan) dengan QR verifikasi tertanam; halaman panel juga dapat dicetak (Ctrl+P) dengan ukuran kertas yang sama. Pastikan dialog print browser/printer memilih kertas yang sama dengan pilihan surat.
+4. Siapa pun dapat memverifikasi keaslian di `/verify-leave/{token}` pada QR — halaman publik menampilkan status VALID/DICABUT beserta nomor surat, tanpa membuka NIP, dan setiap akses tercatat.
+
+### Absensi
+
+1. **Admin/SDM** membuat *Jadwal* (jenis kegiatan, hari/tanggal, jam buka–tutup, metode GPS/QR/keduanya, radius, QR statis/rotating, Penanggung Jawab), lalu membuka *Sesi* pada hari pelaksanaan. Sesi GPS-saja terbuka otomatis pada jendelanya; sesi QR/keduanya dibuka manual oleh PJ.
+2. **Peserta** membuka *Absensi Saya* → *Check-in*: pada metode GPS, izinkan lokasi dan pastikan berada dalam radius; pada metode QR, pindai QR sesi (kamera browser, tanpa GPS); pada keduanya, lakukan keduanya. Check-in di luar jendela waktu, di luar radius, atau dua kali ditolak sistem. Keterlambatan dan pulang awal ditandai otomatis.
+3. **PJ** dapat membuka sesi QR, memantau peserta yang belum hadir, dan mengoreksi kehadiran secara manual dengan alasan wajib (tercatat di audit).
+4. **Rekap** tersedia per sesi/jadwal dengan export CSV.
+
+> Absensi GPS dan pemindaian QR kamera mensyaratkan **HTTPS** (atau `localhost` untuk uji lokal). Radius dan durasi token QR diatur per jadwal.
+
+### Pengaturan Satker
+
+Khusus admin (`institution.manage`) di menu *Pengaturan Satker*: nama aplikasi/satuan kerja, alamat, kota (dipakai pada Surat Izin Cuti; fallback ke konfigurasi server), PPK, dan logo (PNG/JPG/WebP/SVG, maks. 2 MB). Perubahan langsung tampil pada sidebar, halaman login, dan dokumen. Kredensial server (database, `baseURL`, environment, kunci enkripsi) **tidak** diubah dari menu ini — tetap di `.env`.
+
+### Delegasi, Audit, dan Updater
+
+- **Delegasi Plt/Plh** (`delegation.manage`): tetapkan pejabat pengganti beserta periode; persetujuan PyB yang berhalangan otomatis diteruskan ke pemegang delegasi.
+- **Audit**: telusuri jejak tindakan pengguna (termasuk verifikasi surat publik dan koreksi absensi).
+- **Updater**: khusus super admin. Paket update bertanda tangan dapat diunggah dari menu ini; file di luar allowlist `app/` dan `public/assets/` tidak akan pernah diterapkan.
+
+## Troubleshooting
+
+| Gejala | Penyebab umum & perbaikan |
+|---|---|
+| HTTP 500 setelah menambah/mengubah file PHP/view | Permission file hasil salinan root/agent → di dalam container/container host jalankan `chown -R <user-web>:<group-web> <path>` lalu `chmod 644` file (direktori `755`), dan `php -l <file>` |
+| `/install` langsung diarahkan ke `/login` | Aplikasi sudah terpasang (`writable/installed.lock` ada) — ini normal untuk deploy lama |
+| Terjebak ke `/install/finish` setelah mengisi form | Migrasi/seed belum selesai — klik *Jalankan Migrasi & Seed* di halaman penyelesaian sampai lock terbentuk; jangan ke login dulu |
+| Login seperti tidak terjadi apa-apa / redirect berputar | `app.baseURL` tidak sama dengan URL akses — samakan skema, host, port, dan akhiri dengan `/` |
+| Tes koneksi database gagal | Host/port/user/password salah, atau database belum dibuat — uji dari host aplikasi (`mysqli` ke host DB), bukan dari host luar |
+| Absensi menolak kamera/lokasi | Layanan diakses via HTTP — gunakan HTTPS (atau `localhost` saat uji lokal) dan izinkan permission browser |
+| Surat Izin Cuti menjadi 2 halaman | Isi alasan/alamat sangat panjang meng-overflow halaman — persingkat teks pengajuan; layout standar sudah pas 1 halaman F4/A4 |
+| Cetak panel terpotong | Pilih ukuran kertas yang sama dengan surat (Folio/F4 atau A4) pada dialog print, skala 100% |
+| Menu tidak muncul untuk akun tertentu | Akun belum memiliki permission/role yang sesuai — periksa katalog `app/Config/Permissions.php` lalu `php spark permissions:sync`, dan pastikan role akun benar |
+
+## Catatan Keamanan
+
+- Jangan pernah memakai akun seed pengembangan di production; ganti semua kata sandi bawaan segera setelah instalasi.
+- Pat privasi: halaman verifikasi publik sengaja tidak menampilkan NIP; foto pegawai sebaiknya disimpan di storage privat dan hanya disajikan lewat controller berizin.
+- Backup berkala database + `writable/` (termasuk PDF surat izin & lampiran), dan uji restore sebelum mengandalkan rilis baru.
+- Production wajib: `CI_ENVIRONMENT=production`, HTTPS, `.env` `600`, dan tidak memublikasikan port database/phpMyAdmin ke internet.

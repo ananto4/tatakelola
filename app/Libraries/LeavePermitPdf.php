@@ -41,13 +41,9 @@ class LeavePermitPdf
      */
     public function renderAndStore(array $permit, array $request, array $signatory, array $institution, string $verifyUrl): array
     {
+        $paper = self::paperOf($permit);
         $qrDataUri = $this->qrDataUri($verifyUrl);
-        $html = $this->html($permit, $request, $signatory, $institution, $qrDataUri, $verifyUrl);
-
-        $paper = strtoupper((string) env('leave.formPaper', 'A4'));
-        if (! in_array($paper, ['A4', 'F4'], true)) {
-            $paper = 'A4';
-        }
+        $html = $this->html($permit, $request, $signatory, $institution, $qrDataUri, $verifyUrl, $paper);
 
         $options = new Options();
         $options->set('isHtml5ParserEnabled', true);
@@ -89,6 +85,12 @@ class LeavePermitPdf
             'sha256' => $sha256,
             'size'   => strlen($bytes),
         ];
+    }
+
+    /** Pilihan kertas tersimpan per permit (F4 folio default; A4 bila dipilih petugas). */
+    public static function paperOf(array $permit): string
+    {
+        return LeavePermitService::normalizePaper((string) ($permit['pdf_paper'] ?? 'F4'));
     }
 
     /** Path PDF tersimpan, atau null bila belum pernah digenerate. */
@@ -175,7 +177,7 @@ class LeavePermitPdf
      * @param array<string,mixed> $signatory
      * @param array<string,mixed> $institution
      */
-    private function html(array $permit, array $request, array $signatory, array $institution, string $qrDataUri, string $verifyUrl): string
+    private function html(array $permit, array $request, array $signatory, array $institution, string $qrDataUri, string $verifyUrl, string $paper = 'F4'): string
     {
         $fmt = static fn (?string $d): string => LeaveFormDocx::formatDate($d);
         $esc = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
@@ -258,36 +260,57 @@ class LeavePermitPdf
             . '<div>Kepada</div><div>Yth. ' . $esc($sigPos) . '</div><div>di</div><div class="head-place">Tempat</div>'
             . '</div>';
 
+        // Skala per kertas: F4 (folio) = layout normal; A4 lebih pendek,
+        // jadi font & ruang dikecilkan agar tetap pas 1 halaman.
+        $compact = strtoupper($paper) === 'A4';
+        $px = static function (float $px, float $factor = 1.0): string {
+            return ((string) (int) round($px * $factor)) . 'px';
+        };
+        $f  = $compact ? 0.82 : 1.0;
+        $bodyFs   = $px(9, $f) === '9px' ? '9pt' : '8.5pt';
+        $cellFs   = $compact ? '8.5pt' : '9.5pt';
+        $headFs   = $compact ? '9pt' : '10pt';
+        $titleFs  = $compact ? '11pt' : '12pt';
+        $smallFs  = $compact ? '7.5pt' : '8.5pt';
+        $padY     = $compact ? '1px' : '2px';
+        $tallH    = $compact ? '12px' : '18px';
+        $sigHMt   = $compact ? '20px' : '26px';
+        $sigHCell = $compact ? '14px' : '20px';
+        $qrPx     = $compact ? '52px' : '64px';
+        $pageRule = $compact
+            ? '@page { margin: 0.6cm 0.9cm 0.4cm 0.9cm; size: A4 portrait; }'
+            : '@page { margin: 0.7cm 1.0cm 0.5cm 1.0cm; size: F4 portrait; }';
+        unset($px);
+
         return <<<HTML
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8">
 <style>
-  @page { margin: 1.1cm 1.8cm 1cm 1.8cm; }
-  body { font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; color: #111; margin: 0; }
-  .head-block { margin-left: 55%; font-size: 10.5pt; line-height: 1.45; margin-bottom: 4px; }
+  {$pageRule}
+  body { font-family: Arial, Helvetica, sans-serif; font-size: {$bodyFs}; color: #111; margin: 0; line-height: 1.22; }
+  .head-block { margin-left: 55%; font-size: {$headFs}; line-height: 1.3; margin-bottom: 2px; }
   .head-place { padding-left: 2.2em; }
-  .title { text-align: center; margin: 12px 0 8px 0; }
-  .title h1 { font-size: 12.5pt; text-transform: uppercase; margin: 0; }
-  .title .no { margin-top: 3px; font-size: 10.5pt; }
-  .revoked { border: 2px solid #b91c1c; color: #b91c1c; font-weight: bold; text-align: center; padding: 6px; margin: 8px 0; }
+  .title { text-align: center; margin: 6px 0 4px 0; }
+  .title h1 { font-size: {$titleFs}; text-transform: uppercase; margin: 0; }
+  .title .no { margin-top: 2px; font-size: 10pt; }
+  .revoked { border: 2px solid #b91c1c; color: #b91c1c; font-weight: bold; text-align: center; padding: 4px; margin: 6px 0; }
   table.form { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  table.form td { border: 1px solid #111; padding: 3px 6px; vertical-align: middle; font-size: 10pt; }
-  tr.sect td { font-weight: bold; padding: 4px 6px 4px 18px; }
-  .chk { text-align: center; font-size: 13pt; width: 44px; }
-  .small { font-size: 8.5pt; }
+  table.form td { border: 1px solid #111; padding: {$padY} 5px; vertical-align: middle; font-size: {$cellFs}; line-height: 1.28; }
+  tr.sect td { font-weight: bold; padding: 3px 5px 3px 18px; }
+  .chk { text-align: center; font-size: 12pt; width: 44px; }
+  .small { font-size: {$smallFs}; }
   .strike { text-decoration: line-through; }
-  .tall td { height: 26px; }
+  .tall td { height: {$tallH}; }
+  .sig-space { height: {$sigHMt}; }
   .sigcell { vertical-align: top; }
-  .sigcell .sig-space { height: 38px; }
-  .sigcell .sig-name, .sigcell .sig-nip { text-align: center; }
+  .sigcell .sig-space { height: {$sigHCell}; }
+  .sigcell .sig-name, .sigcell .sig-nip { text-align: center; line-height: 1.3; }
   .sigcell .sig-name { font-weight: bold; }
-  .sig-notes { font-size: 9pt; margin-bottom: 4px; }
-  .notes { font-size: 7.5pt; margin-top: 8px; line-height: 1.5; }
-  .notes .nrow { margin-left: 3.5em; text-indent: -3.5em; }
-  .verify { width: 100%; margin-top: 12px; border-top: 1px solid #999; padding-top: 8px; }
+  .sig-notes { font-size: 9pt; margin-bottom: 2px; line-height: 1.3; }
+  .verify { width: 100%; margin-top: 5px; border-top: 1px solid #999; padding-top: 4px; }
   .verify td { vertical-align: top; }
   .qr-box { width: 150px; text-align: center; }
-  .qr { width: 96px; height: 96px; border: 1px solid #999; padding: 3px; background: #fff; }
+  .qr { width: {$qrPx}; height: {$qrPx}; border: 1px solid #999; padding: 2px; background: #fff; }
   .qr-missing { border: 1px dashed #999; padding: 8px; font-size: 8pt; color: #666; }
   .qr-caption { font-size: 7.5pt; color: #444; margin-top: 3px; }
   .verify .vtext { font-size: 8pt; color: #444; line-height: 1.5; }
@@ -315,7 +338,7 @@ class LeavePermitPdf
     </tr>
     <tr><td colspan="2">Unit Kerja</td><td colspan="10">{$ln($unit)}</td></tr>
 
-    <tr class="sect"><td colspan="12">II.&emsp;JENIS CUTI YANG DIAMBIL **</td></tr>
+    <tr class="sect"><td colspan="12">II.&emsp;JENIS CUTI YANG DIAMBIL</td></tr>
     <tr>
       <td colspan="5">1.&emsp;Cuti Tahunan</td><td class="chk">{$check($selType === 1)}</td>
       <td colspan="5">2.&emsp;Cuti Besar</td><td class="chk">{$check($selType === 2)}</td>
@@ -335,14 +358,14 @@ class LeavePermitPdf
     <tr class="sect"><td colspan="12">IV.&emsp;LAMANYA CUTI</td></tr>
     <tr>
       <td colspan="2" class="small">Selama</td>
-      <td colspan="3" class="small">{$esc($days)} (hari/bulan/tahun)*</td>
+      <td colspan="3" class="small">{$esc($days)} hari</td>
       <td colspan="2" class="small">Mulai Tanggal</td>
       <td colspan="2" class="small">{$esc($startText)}</td>
       <td class="small" style="text-align:center;">s/d</td>
       <td colspan="2" class="small">{$esc($endText)}</td>
     </tr>
 
-    <tr class="sect"><td colspan="12">V.&emsp;CATATAN&nbsp;&nbsp;CUTI ***</td></tr>
+    <tr class="sect"><td colspan="12">V.&emsp;CATATAN&nbsp;&nbsp;CUTI</td></tr>
     <tr>
       <td colspan="5">1.&emsp;CUTI TAHUNAN</td>
       <td colspan="6">2.&emsp;CUTI BESAR</td><td></td>
@@ -378,56 +401,44 @@ class LeavePermitPdf
       </td>
     </tr>
 
-    <tr class="sect"><td colspan="12">VII.&emsp;PERTIMBANGAN ATASAN LANGSUNG **</td></tr>
+    <tr class="sect"><td colspan="12">VII.&emsp;PERTIMBANGAN ATASAN LANGSUNG</td></tr>
     <tr>
       <td colspan="3" style="text-align:center;" class="small"><strong>DISETUJUI</strong></td>
-      <td colspan="3" style="text-align:center;" class="small"><strong>PERUBAHAN ****</strong></td>
-      <td colspan="3" style="text-align:center;" class="small"><strong>DITANGGUHKAN ****</strong></td>
-      <td colspan="3" style="text-align:center;" class="small"><strong>TIDAK DISETUJUI ****</strong></td>
+      <td colspan="3" style="text-align:center;" class="small"><strong>PERUBAHAN</strong></td>
+      <td colspan="3" style="text-align:center;" class="small"><strong>DITANGGUHKAN</strong></td>
+      <td colspan="3" style="text-align:center;" class="small"><strong>TIDAK DISETUJUI</strong></td>
     </tr>
     <tr><td colspan="3" class="chk">{$check(($supervisor['decision'] ?? '') === 'approved')}</td><td colspan="3" class="chk">{$check(($supervisor['decision'] ?? '') === 'change')}</td><td colspan="3" class="chk">{$check(($supervisor['decision'] ?? '') === 'postponed')}</td><td colspan="3" class="chk">{$check(($supervisor['decision'] ?? '') === 'rejected')}</td></tr>
     <tr>
       <td colspan="6" class="sigcell">
         <div class="sig-notes"><em>Alasan / catatan:</em><br>{$esc((string) ($supervisor['notes'] ?? ''))}</div>
+      </td>
+      <td colspan="6" class="sigcell">
         <div class="sig-space"></div>
         <div class="sig-name">({$ln((string) ($supervisor['name'] ?? ''))})</div>
         <div class="sig-nip">NIP. {$ln((string) ($supervisor['nip'] ?? ''))}</div>
       </td>
-      <td colspan="6" class="sigcell">
-        <div class="sig-space"></div>
-        <div class="sig-name" style="color:#fff;">.</div>
-      </td>
     </tr>
 
-    <tr class="sect"><td colspan="12">VIII.&emsp;KEPUTUSAN PEJABAT YANG BERWENANG MEMBERIKAN CUTI **</td></tr>
+    <tr class="sect"><td colspan="12">VIII.&emsp;KEPUTUSAN PEJABAT YANG BERWENANG MEMBERIKAN CUTI</td></tr>
     <tr>
       <td colspan="3" style="text-align:center;" class="small"><strong>DISETUJUI</strong></td>
-      <td colspan="3" style="text-align:center;" class="small"><strong>PERUBAHAN ****</strong></td>
-      <td colspan="3" style="text-align:center;" class="small"><strong>DITANGGUHKAN ****</strong></td>
-      <td colspan="3" style="text-align:center;" class="small"><strong>TIDAK DISETUJUI ****</strong></td>
+      <td colspan="3" style="text-align:center;" class="small"><strong>PERUBAHAN</strong></td>
+      <td colspan="3" style="text-align:center;" class="small"><strong>DITANGGUHKAN</strong></td>
+      <td colspan="3" style="text-align:center;" class="small"><strong>TIDAK DISETUJUI</strong></td>
     </tr>
     <tr><td colspan="3" class="chk">{$check(($approver['decision'] ?? '') === 'approved')}</td><td colspan="3" class="chk">{$check(($approver['decision'] ?? '') === 'change')}</td><td colspan="3" class="chk">{$check(($approver['decision'] ?? '') === 'postponed')}</td><td colspan="3" class="chk">{$check(($approver['decision'] ?? '') === 'rejected')}</td></tr>
     <tr>
       <td colspan="6" class="sigcell">
         <div class="sig-notes"><em>Alasan / catatan:</em><br>{$esc((string) ($approver['notes'] ?? ''))}</div>
+      </td>
+      <td colspan="6" class="sigcell">
         <div class="sig-space"></div>
         <div class="sig-name">({$ln($sigName)})</div>
         <div class="sig-nip">NIP. {$ln($sigNip)}</div>
       </td>
-      <td colspan="6" class="sigcell">
-        <div class="sig-space"></div>
-        <div class="sig-name" style="color:#fff;">.</div>
-      </td>
     </tr>
   </table>
-
-  <div class="notes">
-    <div>Catatan :</div>
-    <div class="nrow">*&emsp;Coret yang tidak perlu</div>
-    <div class="nrow">**&emsp;Pilih salah satu dengan memberi tanda centang (X)</div>
-    <div class="nrow">***&emsp;diisi oleh pejabat yang menangani bidang kepegawaian sebelum PNS mengajukan Cuti</div>
-    <div class="nrow">****&emsp;diberi tanda centang dan alasannya.</div>
-  </div>
 
   <table class="verify">
     <tr>
