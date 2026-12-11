@@ -31,6 +31,146 @@ class App extends BaseConfig
      */
     public array $allowedHostnames = [];
 
+    public function __construct()
+    {
+        parent::__construct();
+
+        // Deteksi host dari request HANYA selama wizard instalasi pertama
+        // berjalan, yaitu saat app.baseURL belum ter-set sama sekali di
+        // .env/environment. Begitu wizard menulis .env (app.baseURL eksplisit),
+        // deteksi ini mati total dan domain terkunci per satker — tidak ada
+        // permukaan host-header injection setelah terpasang. Ini membuat
+        // deploy bersih di shared hosting mana pun (termasuk cPanel)
+        // langsung berada di domain kedatangan, tanpa redirect ke localhost
+        // dan tanpa hardcode domain di kode.
+        if ($this->envValueSet('baseURL') || PHP_SAPI === 'cli' || PHP_SAPI === 'phpdbg') {
+            return;
+        }
+
+        $detected = $this->detectBaseURL();
+        if ($detected !== null) {
+            $this->baseURL          = $detected['url'];
+            $this->allowedHostnames = [$detected['host']];
+        }
+    }
+
+    /**
+     * Apakah nilai env untuk properti config ini benar-benar ter-set
+     * (di $_ENV/$_SERVER/getenv), dengan nama kunci yang sama seperti
+     * yang dibaca BaseConfig::getEnvValue() untuk Config\App.
+     */
+    private function envValueSet(string $property): bool
+    {
+        $shortPrefix        = 'app';
+        $prefix             = 'Config\\App';
+        $underscoreProperty = str_replace('.', '_', $property);
+
+        $keys = [
+            "{$shortPrefix}.{$property}",
+            "{$shortPrefix}_{$underscoreProperty}",
+            "{$prefix}.{$property}",
+            "{$prefix}_{$underscoreProperty}",
+        ];
+
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $_ENV) || array_key_exists($key, $_SERVER)) {
+                return true;
+            }
+            if (getenv($key) !== false) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Bangun baseURL dari HTTP_HOST request saat ini.
+     *
+     * @return array{url:string,host:string}|null host tanpa port bila valid
+     */
+    private function detectBaseURL(): ?array
+    {
+        $rawHost = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        if ($rawHost === '') {
+            return null;
+        }
+
+        $host = strtolower(trim($rawHost));
+        $port = null;
+
+        // Host berkurung = IPv6 literal, mis. [::1]:8080
+        if (str_starts_with($host, '[')) {
+            $end = strpos($host, ']');
+            if ($end === false) {
+                return null;
+            }
+            $hostOnly = substr($host, 1, $end - 1);
+            $rest     = substr($host, $end + 1);
+            if ($rest !== '') {
+                if (! preg_match('/^:(\d{1,5})$/', $rest, $m)) {
+                    return null;
+                }
+                $port = (int) $m[1];
+            }
+            if (filter_var($hostOnly, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+                return null;
+            }
+            $hostForUrl = '[' . $hostOnly . ']';
+        } else {
+            if (str_contains($host, ':')) {
+                [$hostOnly, $portStr] = explode(':', $host, 2);
+                if (! preg_match('/^\d{1,5}$/', $portStr)) {
+                    return null;
+                }
+                $port = (int) $portStr;
+            } else {
+                $hostOnly = $host;
+            }
+            $hostOnly = rtrim($hostOnly, '.');
+            // Hostname valid atau IPv4 literal; tolak karakter lain
+            // (termasuk '/', '@', '_', spasi) agar tidak bisa disuntik.
+            $isIpv4 = filter_var($hostOnly, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false;
+            $isName = preg_match('/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/', $hostOnly) === 1;
+            if (! $isIpv4 && ! $isName) {
+                return null;
+            }
+            $hostForUrl = $hostOnly;
+        }
+
+        if ($port !== null && ($port < 1 || $port > 65535)) {
+            return null;
+        }
+
+        $httpsFlag = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+        $isHttps   = ($httpsFlag !== '' && $httpsFlag !== 'off')
+            || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
+        $scheme = $isHttps ? 'https' : 'http';
+
+        // Port standar tidak ditulis; port non-standar dipertahankan.
+        $portSuffix = '';
+        if ($port !== null && ! ($scheme === 'http' && $port === 80) && ! ($scheme === 'https' && $port === 443)) {
+            $portSuffix = ':' . $port;
+        }
+
+        // Path subfolder dari SCRIPT_NAME (mis. /satker/public/index.php
+        // -> /satker/public/). Strip '/public' dari pola .htaccess root
+        // tidak dilakukan: pola itu tidak diadopsi di Tata Kelola.
+        $scriptName = (string) ($_SERVER['SCRIPT_NAME'] ?? '');
+        $path       = '';
+        if ($scriptName !== '') {
+            $dir = dirname(str_replace('\\', '/', $scriptName));
+            if ($dir !== '' && $dir !== '/' && $dir !== '.') {
+                $path = '/' . trim($dir, '/') . '/';
+            }
+        }
+
+        return [
+            'url'  => $scheme . '://' . $hostForUrl . $portSuffix . $path,
+            'host' => $hostForUrl,
+        ];
+    }
+
     /**
      * --------------------------------------------------------------------------
      * Index File

@@ -99,6 +99,8 @@ Buka melalui HTTPS:
 https://domainmu.com/install
 ```
 
+> Sebelum `.env` terbit, aplikasi mendeteksi domain dari request kedatangan, jadi wizard selalu muncul di domain yang sedang Anda buka — tidak perlu menyalin `.env` bootstrap atau mengisi domain di kode. Setelah klik *Pasang Sekarang*, domain tersebut dikunci otomatis ke `.env` hasil wizard.
+
 1. **Cek Persyaratan** — semua item hijau: versi PHP, extension, folder `writable` bisa ditulis, folder utama bisa ditulis (untuk `.env`), `vendor/autoload.php` ada. Bila ada yang merah, perbaiki di Langkah 1/5 lalu *Muat ulang*.
 2. **Form Database** — isi host `localhost`, port `3306`, nama database & user dari Langkah 2, password, prefix **kosongkan**. Klik *Tes Koneksi* — harus muncul sukses sebelum lanjut. Centang *buat database* hanya bila provider mengizinkan user membuat database dari aplikasi (umumnya tidak — database sudah dibuat pada Langkah 2, jadi biarkan tidak dicentang).
 3. **Form Admin** — nama operator, username, email, NIP (opsional), kata sandi yang **kuat** + konfirmasi. Akun ini dibuat dari form — tidak ada akun bawaan. Akan diminta mengganti kata sandi pada login pertama.
