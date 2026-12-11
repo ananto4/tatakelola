@@ -1,7 +1,19 @@
 {
-    "build": 20,
-    "name": "1.0.19",
+    "build": 21,
+    "name": "1.0.20",
     "releases": [
+        {
+            "build": 21,
+            "name": "1.0.20",
+            "version": "2026-12-11",
+            "notes": "PDF laporan absensi",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/AttendanceAdminController.php",
+                "app/Libraries/AttendanceReportPdf.php",
+                "app/Views/panel/attendance/report.php"
+            ]
+        },
         {
             "build": 20,
             "name": "1.0.19",

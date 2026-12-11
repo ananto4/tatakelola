@@ -12,7 +12,10 @@
 <section class="card" style="margin-bottom: 1.25rem;">
     <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
         <h2 style="margin: 0; font-size: 1.15rem;">Rekap Absensi</h2>
-        <a class="btn btn-primary btn-sm" href="<?= site_url('panel/absensi/rekap/export?' . http_build_query(['from' => $from, 'to' => $to, 'kind' => $kind, 'employee_id' => $employeeId])) ?>">Unduh CSV (Excel)</a>
+        <span style="display:flex; gap:.5rem; flex-wrap:wrap;">
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/absensi/rekap/export?' . http_build_query(['from' => $from, 'to' => $to, 'kind' => $kind, 'employee_id' => $employeeId])) ?>">Unduh CSV (Excel)</a>
+            <a class="btn btn-primary btn-sm" href="<?= site_url('panel/absensi/rekap/pdf?' . http_build_query(['from' => $from, 'to' => $to, 'kind' => $kind, 'employee_id' => $employeeId])) ?>">Unduh PDF</a>
+        </span>
     </div>
 
     <form method="get" action="<?= site_url('panel/absensi/rekap') ?>" class="flex wrap gap-2" style="align-items: end;">

@@ -174,6 +174,7 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
     $routes->group('absensi/rekap', ['filter' => 'permission:attendance.report.view'], static function ($routes) {
         $routes->get('/', 'AttendanceAdminController::report');
         $routes->get('export', 'AttendanceAdminController::exportCsv');
+        $routes->get('pdf', 'AttendanceAdminController::exportPdf');
     });
 
     // Pengaturan Satker & Aplikasi — hanya admin (permission ini tidak diberikan ke role lain secara default).

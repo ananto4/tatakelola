@@ -554,6 +554,76 @@ class AttendanceAdminController extends Controller
             ->setBody("\xEF\xBB\xBF" . $csv);
     }
 
+    public function exportPdf()
+    {
+        helper(['url']);
+
+        $from  = trim((string) ($this->request->getGet('from') ?? date('Y-m-01')));
+        $to    = trim((string) ($this->request->getGet('to') ?? date('Y-m-d')));
+        $kind  = trim((string) ($this->request->getGet('kind') ?? ''));
+        $empId = (int) ($this->request->getGet('employee_id') ?? 0);
+
+        if ($from === '' || ! strtotime($from)) {
+            $from = date('Y-m-01');
+        }
+        if ($to === '' || ! strtotime($to)) {
+            $to = date('Y-m-d');
+        }
+
+        $rows = $this->reportRows($from, $to, $kind, $empId);
+
+        $kindLabel = 'Semua Jenis';
+        if ($kind !== '' && isset(AttendanceScheduleModel::kindLabels()[$kind])) {
+            $kindLabel = AttendanceScheduleModel::kindLabels()[$kind];
+        }
+
+        $employeeLabel = 'Semua Pegawai';
+        if ($empId > 0) {
+            foreach ($this->activeEmployees() as $emp) {
+                if ((int) $emp['id'] === $empId) {
+                    $employeeLabel = (string) ($emp['display_name'] ?? ('Pegawai #' . $empId));
+                    break;
+                }
+            }
+        }
+
+        // Identitas satker dari Pengaturan Satker (fallback aman bila kosong).
+        $institutionName = 'Tata Kelola';
+        $institutionAddress = '';
+        try {
+            if (function_exists('institution')) {
+                $inst = institution();
+                $n = trim((string) ($inst['institution_name'] ?? ''));
+                if ($n !== '') {
+                    $institutionName = $n;
+                }
+                $institutionAddress = trim((string) ($inst['address'] ?? ''));
+            }
+        } catch (Throwable) {
+            // Tetap lanjut dengan fallback.
+        }
+
+        $pdf = new \App\Libraries\AttendanceReportPdf();
+        $bytes = $pdf->render($rows, [
+            'from' => $from,
+            'to' => $to,
+            'kindLabel' => $kindLabel,
+            'employeeLabel' => $employeeLabel,
+        ], [
+            'institutionName' => $institutionName,
+            'institutionAddress' => $institutionAddress,
+            'generatedAt' => date('d-m-Y H:i:s'),
+            'paper' => 'A4 landscape',
+        ]);
+
+        $filename = 'laporan-absensi-' . $from . '-sd-' . $to . '.pdf';
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->setBody($bytes);
+    }
+
     /* ------------------------------------------------------------------
      | Helper detail
      * ------------------------------------------------------------------ */
