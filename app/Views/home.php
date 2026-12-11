@@ -6,7 +6,7 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Tata Kelola — Sistem Kepegawaian, Struktur Organisasi &amp; Cuti ASN</title>
+    <title><?= esc(app_name()) ?> — Sistem Kepegawaian, Struktur Organisasi &amp; Cuti ASN</title>
     <link rel="stylesheet" href="<?= base_url('assets/css/tatakelola.css') ?>">
 </head>
 <body>
@@ -14,8 +14,13 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
 <header class="navbar">
     <div class="container navbar-inner">
         <a class="brand" href="<?= site_url('/') ?>">
-            <span class="brand-mark">TK</span>
-            <span>Tata Kelola</span>
+            <?php $logoUrl = institution_logo_url(); ?>
+            <?php if ($logoUrl !== ''): ?>
+                <img src="<?= esc($logoUrl) ?>" alt="" style="width:38px; height:38px; object-fit:contain;" aria-hidden="true">
+            <?php else: ?>
+                <span class="brand-mark"><?= esc(app_short_name()) ?></span>
+            <?php endif; ?>
+            <span><?= esc(app_name()) ?></span>
         </a>
 
         <nav class="nav-links" aria-label="Navigasi Utama">
@@ -39,7 +44,7 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
     <section class="hero">
         <div class="container hero-grid">
             <div>
-                <span class="badge badge-primary">Sistem Tata Kelola Kepegawaian ASN</span>
+                <span class="badge badge-primary">Sistem <?= esc(app_name()) ?> Kepegawaian ASN</span>
                 <h1 class="hero-title">Administrasi Cuti, Struktur Jabatan &amp; Surat Izin Terverifikasi</h1>
                 <p class="hero-desc">
                     Platform internal untuk pengelolaan struktur organisasi, pelimpahan wewenang Plt/Plh,
@@ -85,7 +90,7 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
         <div class="container">
             <div class="section-head">
                 <span class="badge badge-primary">Arsitektur Terintegrasi</span>
-                <h2>Enam Modul Tata Kelola Kepegawaian</h2>
+                <h2>Enam Modul <?= esc(app_name()) ?> Kepegawaian</h2>
                 <p>Dirancang mengikuti ketentuan regulasi kepegawaian ASN dengan jejak persetujuan dan snapshot pejabat yang konsisten.</p>
             </div>
 
@@ -149,7 +154,7 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
 
 <footer class="footer">
     <div class="container flex-between wrap gap-2">
-        <span>&copy; <?= date('Y') ?> Aplikasi Tata Kelola Kepegawaian.</span>
+        <span>&copy; <?= date('Y') ?> Aplikasi <?= esc(app_name()) ?> Kepegawaian.</span>
         <span>CodeIgniter 4 &bull; Build #<?= esc((string) ($local['build'] ?? 1)) ?></span>
     </div>
 </footer>

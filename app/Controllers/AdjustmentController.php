@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\LeaveCalculator;
+use App\Libraries\LeavePermitService;
 use App\Models\EmployeeModel;
 use App\Models\LeaveAdjustmentModel;
 use App\Models\LeaveRequestModel;
@@ -155,6 +156,12 @@ class AdjustmentController extends Controller
                         'completed_at' => $now,
                     ]);
                     $refunded = $calc->refundPartial($request, (int) $adj['original_days']);
+
+                    // Cuti dibatalkan pasca-persetujuan: cabut Surat Izin Cuti agar QR tidak lagi valid.
+                    (new LeavePermitService())->revokeForRequest(
+                        (int) $request['id'],
+                        'Pengajuan cuti dibatalkan melalui penyesuaian yang disetujui SDM.'
+                    );
                 } else {
                     $reqModel->update((int) $request['id'], [
                         'end_date'           => $adj['actual_end_date'],

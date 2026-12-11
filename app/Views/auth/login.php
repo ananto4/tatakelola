@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Masuk — Tata Kelola</title>
+    <title>Masuk — <?= esc(app_name()) ?></title>
     <link rel="stylesheet" href="<?= base_url('assets/css/tatakelola.css') ?>">
 </head>
 <body class="auth-page">
@@ -11,8 +11,13 @@
 <main class="auth-card">
     <div style="margin-bottom: 1.5rem;">
         <a class="brand" href="<?= site_url('/') ?>" style="margin-bottom: 0.85rem;">
-            <span class="brand-mark">TK</span>
-            <span>Tata Kelola</span>
+            <?php $logoUrl = institution_logo_url(); ?>
+            <?php if ($logoUrl !== ''): ?>
+                <img src="<?= esc($logoUrl) ?>" alt="" style="width:38px; height:38px; object-fit:contain;" aria-hidden="true">
+            <?php else: ?>
+                <span class="brand-mark"><?= esc(app_short_name()) ?></span>
+            <?php endif; ?>
+            <span><?= esc(app_name()) ?></span>
         </a>
         <h1 style="margin: 0 0 0.25rem; font-size: 1.4rem;">Masuk ke Portal</h1>
         <p style="margin: 0; color: var(--text-muted); font-size: 0.9rem;">Gunakan NIP atau nama pengguna yang terdaftar.</p>

@@ -23,7 +23,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#102b46">
-    <title><?= esc($title ?? 'Panel — Tata Kelola') ?></title>
+    <title><?= esc($title ?? ('Panel — ' . app_name())) ?></title>
     <link rel="stylesheet" href="<?= base_url('assets/css/tatakelola.css') ?>">
     <style>
         /* Komponen khusus shell panel */
@@ -179,10 +179,15 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
     <div class="panel-layout">
         <aside class="panel-sidebar" aria-label="Navigasi aplikasi">
             <a class="sidebar-brand" href="<?= site_url('panel') ?>">
-                <span class="brand-mark" aria-hidden="true">TK</span>
+                <?php $logoUrl = institution_logo_url(); ?>
+                <?php if ($logoUrl !== ''): ?>
+                    <img src="<?= esc($logoUrl) ?>" alt="" style="width:38px; height:38px; object-fit:contain; border-radius:8px; background:#fff; padding:2px;" aria-hidden="true">
+                <?php else: ?>
+                    <span class="brand-mark" aria-hidden="true"><?= esc(app_short_name()) ?></span>
+                <?php endif; ?>
                 <span>
-                    <span style="display:block; line-height:1.2;">Tata Kelola</span>
-                    <small style="display:block; margin-top:.2rem; font-size:.68rem; font-weight:500; opacity:.65;">Sistem Manajemen Kepegawaian</small>
+                    <span style="display:block; line-height:1.2;"><?= esc(app_name()) ?></span>
+                    <small style="display:block; margin-top:.2rem; font-size:.68rem; font-weight:500; opacity:.65;"><?= esc(app_tagline()) ?></small>
                 </span>
             </a>
 
@@ -226,7 +231,33 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                 </div>
             </div>
 
-            <?php if (can('employee.manage', 'organization.manage', 'leave.type.manage', 'leave.balance.manage', 'leave.adjust.decide')): ?>
+            <?php if (can('attendance.checkin', 'attendance.schedule.manage', 'attendance.session.manage', 'attendance.report.view')): ?>
+                <?php
+                $attKeys = ['attendance_mine', 'attendance_schedules', 'attendance_report'];
+                $attOpen = $hasActiveChild($attKeys);
+                ?>
+                <div class="nav-dropdown <?= $attOpen ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $attOpen ? 'true' : 'false' ?>">
+                        <span class="sidebar-group" style="margin:0; padding:0;">Absensi</span>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu Absensi">
+                            <?php if (can('attendance.checkin')): ?>
+                                <?= $menuLink('attendance_mine', site_url('panel/absensi'), 'Absensi Saya') ?>
+                            <?php endif; ?>
+                            <?php if (can('attendance.schedule.manage')): ?>
+                                <?= $menuLink('attendance_schedules', site_url('panel/absensi/jadwal'), 'Jadwal &amp; Sesi') ?>
+                            <?php endif; ?>
+                            <?php if (can('attendance.report.view')): ?>
+                                <?= $menuLink('attendance_report', site_url('panel/absensi/rekap'), 'Rekap Absensi') ?>
+                            <?php endif; ?>
+                        </nav>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <?php if (can('employee.manage', 'organization.manage', 'delegation.manage', 'leave.type.manage', 'leave.balance.manage', 'leave.adjust.decide')): ?>
                 <?php
                 $empKeys = ['employees', 'leave_types', 'org', 'delegations', 'leave_balances', 'adjustments'];
                 $empOpen = $hasActiveChild($empKeys);
@@ -247,7 +278,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                             <?php if (can('organization.manage')): ?>
                                 <?= $menuLink('org', site_url('panel/organisasi'), 'Unit & Jabatan') ?>
                             <?php endif; ?>
-                            <?php if (can('employee.manage')): ?>
+                            <?php if (can('delegation.manage')): ?>
                                 <?= $menuLink('delegations', site_url('panel/delegasi'), 'Plt / Plh & PPK') ?>
                             <?php endif; ?>
                             <?php if (can('leave.balance.manage')): ?>
@@ -261,9 +292,9 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                 </div>
             <?php endif; ?>
 
-            <?php if (can('user.manage', 'role.manage', 'audit.view', 'system.update')): ?>
+            <?php if (can('user.manage', 'role.manage', 'audit.view', 'system.update', 'institution.manage')): ?>
                 <?php
-                $sysKeys = ['users', 'roles', 'audit', 'updater'];
+                $sysKeys = ['users', 'roles', 'audit', 'updater', 'institution'];
                 $sysOpen = $hasActiveChild($sysKeys);
                 ?>
                 <div class="nav-dropdown <?= $sysOpen ? 'is-open has-active' : '' ?>">
@@ -284,6 +315,9 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                             <?php endif; ?>
                             <?php if (can('system.update')): ?>
                                 <?= $menuLink('updater', site_url('updater'), 'Pembaruan Sistem') ?>
+                            <?php endif; ?>
+                            <?php if (can('institution.manage')): ?>
+                                <?= $menuLink('institution', site_url('panel/pengaturan'), 'Pengaturan Satker') ?>
                             <?php endif; ?>
                         </nav>
                     </div>

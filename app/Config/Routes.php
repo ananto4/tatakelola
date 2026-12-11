@@ -16,6 +16,13 @@ $routes->get('login', 'Auth::loginForm');
 $routes->post('login', 'Auth::login');
 $routes->post('logout', 'Auth::logout');
 
+// Logo satker: publik (tampil juga di halaman login), file dari writable/branding.
+$routes->get('pengaturan/logo', 'InstitutionController::logo');
+
+// Verifikasi publik Surat Izin Cuti via QR/token (tanpa login; setiap akses tercatat).
+$routes->get('verify-leave/([a-f0-9-]{36})', 'LeaveVerifyController::verify/$1');
+$routes->get('verify-leave', 'LeaveVerifyController::verify/');
+
 $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
     $routes->get('/', 'Dashboard::index');
 
@@ -56,6 +63,17 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('jabatan/(:num)/hapus', 'PositionController::delete/$1');
     });
 
+    // Plt / Plh & delegasi wewenang
+    $routes->group('delegasi', ['filter' => 'permission:delegation.manage'], static function ($routes) {
+        $routes->get('/', 'DelegationController::index');
+        $routes->get('tambah', 'DelegationController::create');
+        $routes->post('simpan', 'DelegationController::store');
+        $routes->get('(:num)/edit', 'DelegationController::edit/$1');
+        $routes->post('(:num)/update', 'DelegationController::update/$1');
+        $routes->post('(:num)/nonaktifkan', 'DelegationController::deactivate/$1');
+        $routes->post('(:num)/hapus', 'DelegationController::delete/$1');
+    });
+
     $routes->group('peran', ['filter' => 'permission:role.manage'], static function ($routes) {
         $routes->get('/', 'RoleController::index');
         $routes->get('tambah', 'RoleController::create');
@@ -70,12 +88,15 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
     });
 
     // Cuti
-    $routes->group('cuti', ['filter' => 'permission:leave.request,leave.view.all'], static function ($routes) {
+    $routes->group('cuti', ['filter' => 'permission:leave.request,leave.view.all,leave.permit.issue'], static function ($routes) {
         $routes->get('/', 'LeaveController::index');
         $routes->get('ajukan', 'LeaveController::create');
         $routes->post('simpan', 'LeaveController::store');
         $routes->get('(:num)', 'LeaveController::show/$1');
         $routes->get('(:num)/word', 'LeaveController::wordForm/$1');
+        $routes->get('(:num)/surat', 'LeavePermitController::show/$1');
+        $routes->post('(:num)/surat/terbitkan', 'LeavePermitController::issue/$1');
+        $routes->get('(:num)/surat/pdf', 'LeavePermitController::pdf/$1');
         $routes->post('(:num)/batal', 'LeaveController::cancel/$1');
         $routes->post('(:num)/penyesuaian', 'LeaveController::requestAdjustment/$1');
     });
@@ -109,5 +130,44 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('(:num)/edit', 'AnnualLeaveBalanceController::edit/$1');
         $routes->post('(:num)/update', 'AnnualLeaveBalanceController::update/$1');
         $routes->post('(:num)/hapus', 'AnnualLeaveBalanceController::delete/$1');
+    });
+
+    // Absensi — pegawai: absensi saya, scan QR, check-in/out
+    $routes->group('absensi', ['filter' => 'permission:attendance.checkin'], static function ($routes) {
+        $routes->get('/', 'AttendanceController::index');
+        $routes->get('pindai/(:num)', 'AttendanceController::pindai/$1');
+        $routes->get('scan/(:num)/(:segment)', 'AttendanceController::scan/$1/$2');
+        $routes->post('masuk/(:num)', 'AttendanceController::checkin/$1');
+        $routes->post('keluar/(:num)', 'AttendanceController::checkout/$1');
+    });
+
+    // Absensi — admin/PJ: jadwal, sesi, rekap
+    $routes->group('absensi/jadwal', ['filter' => 'permission:attendance.schedule.manage'], static function ($routes) {
+        $routes->get('/', 'AttendanceAdminController::schedules');
+        $routes->get('tambah', 'AttendanceAdminController::scheduleCreate');
+        $routes->post('simpan', 'AttendanceAdminController::scheduleStore');
+        $routes->get('(:num)/edit', 'AttendanceAdminController::scheduleEdit/$1');
+        $routes->post('(:num)/update', 'AttendanceAdminController::scheduleUpdate/$1');
+        $routes->post('(:num)/hapus', 'AttendanceAdminController::scheduleDelete/$1');
+    });
+
+    $routes->group('absensi/sesi', ['filter' => 'permission:attendance.session.manage,attendance.schedule.manage'], static function ($routes) {
+        $routes->get('(:num)', 'AttendanceAdminController::sessionShow/$1');
+        $routes->post('(:num)/buka', 'AttendanceAdminController::sessionOpen/$1');
+        $routes->post('(:num)/tutup', 'AttendanceAdminController::sessionClose/$1');
+        $routes->post('(:num)/qr', 'AttendanceAdminController::sessionQr/$1');
+        $routes->get('(:num)/peserta', 'AttendanceAdminController::sessionParticipants/$1');
+        $routes->post('(:num)/manual', 'AttendanceAdminController::sessionManual/$1');
+    });
+
+    $routes->group('absensi/rekap', ['filter' => 'permission:attendance.report.view'], static function ($routes) {
+        $routes->get('/', 'AttendanceAdminController::report');
+        $routes->get('export', 'AttendanceAdminController::exportCsv');
+    });
+
+    // Pengaturan Satker & Aplikasi — hanya admin (permission ini tidak diberikan ke role lain secara default).
+    $routes->group('pengaturan', ['filter' => 'permission:institution.manage'], static function ($routes) {
+        $routes->get('/', 'InstitutionController::index');
+        $routes->post('simpan', 'InstitutionController::update');
     });
 });

@@ -30,6 +30,8 @@ class Permissions extends BaseConfig
         'leave.request'            => ['module' => 'Cuti', 'label' => 'Mengajukan dan melihat cuti sendiri', 'roles' => ['employee', 'hr_verifier', 'approver']],
         'leave.list.all'           => ['module' => 'Cuti', 'label' => 'Melihat daftar seluruh pengajuan cuti di menu Pengajuan Cuti', 'roles' => ['hr_verifier']],
         'leave.view.all'           => ['module' => 'Cuti', 'label' => 'Membuka detail dan mengunduh formulir pengajuan cuti pegawai lain', 'roles' => ['hr_verifier', 'approver']],
+        'leave.permit.view'        => ['module' => 'Cuti', 'label' => 'Membuka Surat Izin Cuti resmi (halaman cetak) untuk cuti sendiri yang disetujui', 'roles' => ['employee', 'hr_verifier', 'approver']],
+        'leave.permit.issue'       => ['module' => 'Cuti', 'label' => 'Menerbitkan Surat Izin Cuti manual (mengisi nomor surat; terkunci setelah terbit)', 'roles' => ['approver']],
         'leave.approval.access'    => ['module' => 'Cuti', 'label' => 'Membuka antrean persetujuan cuti', 'roles' => ['hr_verifier', 'approver']],
         'leave.approve.supervisor' => ['module' => 'Cuti', 'label' => 'Memberi pertimbangan atasan langsung untuk semua pengajuan', 'roles' => ['hr_verifier']],
         'leave.verify'             => ['module' => 'Cuti', 'label' => 'Verifikasi SDM atas pengajuan cuti', 'roles' => ['hr_verifier']],
@@ -38,12 +40,20 @@ class Permissions extends BaseConfig
         'leave.balance.manage'     => ['module' => 'Cuti', 'label' => 'Mengelola saldo cuti tahunan', 'roles' => ['hr_verifier']],
         'leave.type.manage'        => ['module' => 'Cuti', 'label' => 'Mengelola jenis cuti', 'roles' => ['hr_verifier']],
 
+        // ---- Absensi
+        'attendance.checkin'       => ['module' => 'Absensi', 'label' => 'Melakukan absen masuk/keluar, rapat, dan apel', 'roles' => ['employee', 'hr_verifier', 'approver']],
+        'attendance.schedule.manage' => ['module' => 'Absensi', 'label' => 'Mengelola jadwal absensi (rapat, masuk/keluar, apel)', 'roles' => ['hr_verifier']],
+        'attendance.session.manage'  => ['module' => 'Absensi', 'label' => 'Membuka/menutup sesi, menampilkan QR, dan mencatat manual sebagai PJ', 'roles' => ['hr_verifier', 'approver']],
+        'attendance.report.view'     => ['module' => 'Absensi', 'label' => 'Melihat rekap dan mengunduh laporan absensi', 'roles' => ['hr_verifier']],
+
         // ---- Kepegawaian
+        'delegation.manage'        => ['module' => 'Kepegawaian', 'label' => 'Mengelola penunjukan Plt/Plh dan delegasi wewenang (PPK)', 'roles' => ['hr_verifier']],
         'organization.manage'      => ['module' => 'Kepegawaian', 'label' => 'Mengelola unit kerja dan jabatan', 'roles' => ['hr_verifier']],
         'employee.manage'          => ['module' => 'Kepegawaian', 'label' => 'Mengelola data pegawai', 'roles' => ['hr_verifier']],
 
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],
+        'institution.manage'       => ['module' => 'Sistem', 'label' => 'Mengubah nama aplikasi, identitas satker, PPK, dan logo (admin saja)', 'roles' => []],
         'audit.view'               => ['module' => 'Sistem', 'label' => 'Melihat log audit perubahan hak akses', 'roles' => []],
         'role.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola peran dan permission', 'roles' => []],
         'system.update'            => ['module' => 'Sistem', 'label' => 'Memperbarui aplikasi', 'roles' => []],

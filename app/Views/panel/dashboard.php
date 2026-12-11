@@ -8,6 +8,19 @@
     </div>
 <?php endif; ?>
 
+<section class="card" style="margin-bottom: 1.25rem; padding: 1rem 1.25rem;" aria-label="Jam Server">
+    <div class="flex-between wrap gap-2" style="align-items:center;">
+        <div>
+            <div style="font-size:.72rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--text-muted);">Jam Sekarang (Server)</div>
+            <div id="clock-now" style="font-size:1.6rem; font-weight:800; line-height:1.15; font-variant-numeric: tabular-nums;"><?= esc(substr((string) ($serverNow ?? date('Y-m-d H:i:s')), 11, 8)) ?> WITA</div>
+        </div>
+        <div style="text-align:right;">
+            <div id="clock-date" style="font-weight:700;"><?= esc(date('d/m/Y', strtotime((string) ($serverNow ?? date('Y-m-d'))))) ?></div>
+            <div style="font-size:.8rem; color:var(--text-muted);"><?= esc((string) ($serverTimezone ?? 'Asia/Makassar')) ?> &bull; <?= esc(date('l', strtotime((string) ($serverNow ?? date('Y-m-d'))))) ?></div>
+        </div>
+    </div>
+</section>
+
 <?php if (session()->getFlashdata('success')): ?>
     <div class="alert alert-success" role="alert">
         <?= esc((string) session()->getFlashdata('success')) ?>
@@ -114,5 +127,33 @@
         </table>
     </div>
 </section>
+<script>
+(function () {
+    var el = document.getElementById('clock-now');
+    var dateEl = document.getElementById('clock-date');
+    var baseTs = <?= (int) ($serverTimestamp ?? time()) ?>;
+    var basePerf = performance.now();
+    var tz = '<?= esc((string) ($serverTimezone ?? 'Asia/Makassar'), 'js') ?>';
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function tick() {
+        var now = new Date((baseTs * 1000) + (performance.now() - basePerf));
+        var parts = {};
+        try {
+            new Intl.DateTimeFormat('id-ID', { timeZone: tz, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                .formatToParts(now).forEach(function (p) { parts[p.type] = p.value; });
+        } catch (e) { parts = null; }
+        if (parts && parts.hour) {
+            if (el) { el.textContent = parts.hour + ':' + parts.minute + ':' + parts.second + ' WITA'; }
+            if (dateEl) { dateEl.textContent = parts.day + '/' + parts.month + '/' + parts.year; }
+        } else {
+            if (el) { el.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + ' WITA'; }
+            if (dateEl) { dateEl.textContent = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear(); }
+        }
+    }
+    tick();
+    setInterval(tick, 1000);
+})();
+</script>
 
 <?= $this->endSection() ?>
+

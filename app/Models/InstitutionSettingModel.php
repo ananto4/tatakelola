@@ -14,6 +14,14 @@ class InstitutionSettingModel extends Model
 
     protected $allowedFields = [
         'institution_name',
+        'app_name',
+        'app_short_name',
+        'app_tagline',
+        'address',
+        'city',
+        'phone',
+        'email',
+        'logo_path',
         'ppk_employee_id',
         'decree_number',
         'effective_from',
@@ -23,7 +31,7 @@ class InstitutionSettingModel extends Model
 
     protected array $casts = [
         'id'              => 'integer',
-        'ppk_employee_id' => 'integer',
+        'ppk_employee_id' => '?integer',
         'is_active'       => 'boolean',
     ];
 }

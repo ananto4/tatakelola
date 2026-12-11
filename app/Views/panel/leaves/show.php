@@ -28,6 +28,9 @@
         <div class="flex gap-1">
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/cuti') ?>">&larr; Kembali</a>
             <a class="btn btn-primary btn-sm" href="<?= site_url('panel/cuti/' . (int) $request['id'] . '/word') ?>">Unduh Formulir (Word)</a>
+            <?php if (($request['status'] ?? '') === 'approved'): ?>
+                <a class="btn btn-primary btn-sm" href="<?= site_url('panel/cuti/' . (int) $request['id'] . '/surat') ?>">Surat Izin Cuti</a>
+            <?php endif; ?>
             <?php if (! empty($canCancel)): ?>
                 <form method="post" action="<?= site_url('panel/cuti/' . (int) $request['id'] . '/batal') ?>" onsubmit="return confirm('Batalkan pengajuan cuti ini?');">
                     <?= csrf_field() ?>

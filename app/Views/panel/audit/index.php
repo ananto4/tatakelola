@@ -15,6 +15,10 @@ $labels = [
     'org.position.create' => 'Jabatan dibuat',
     'org.position.update' => 'Jabatan diubah',
     'org.position.delete' => 'Jabatan dihapus',
+    'delegation.create' => 'Penunjukan Plt/Plh/delegasi dibuat',
+    'delegation.update' => 'Penunjukan Plt/Plh/delegasi diubah',
+    'delegation.deactivate' => 'Penunjukan Plt/Plh/delegasi dinonaktifkan',
+    'delegation.delete' => 'Penunjukan Plt/Plh/delegasi dihapus',
     'user.denied' => 'Percobaan ditolak (di luar hak akses)',
 ];
 $query = static fn (int $p): string => site_url('panel/audit') . '?' . http_build_query(['action' => $action, 'page' => $p]);
@@ -38,6 +42,7 @@ $query = static fn (int $p): string => site_url('panel/audit') . '?' . http_buil
                 <option value="role." <?= $action === 'role.' ? 'selected' : '' ?>>Peran</option>
                 <option value="user." <?= $action === 'user.' ? 'selected' : '' ?>>Akun pengguna</option>
                 <option value="org." <?= $action === 'org.' ? 'selected' : '' ?>>Organisasi (unit & jabatan)</option>
+                <option value="delegation." <?= $action === 'delegation.' ? 'selected' : '' ?>>Plt / Plh & delegasi</option>
             </select>
         </div>
         <button class="btn btn-primary btn-sm" type="submit">Terapkan</button>
