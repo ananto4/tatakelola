@@ -287,6 +287,19 @@ class InstallController extends Controller
     /** @param array<string,mixed> $data */
     private function json(array $data, int $status = 200): ResponseInterface
     {
+        // CSRF di aplikasi ini regenerate=true: setiap POST yang lolos
+        // mengganti token. Sertakan token baru di header agar halaman
+        // dapat memperbarui field tersembunyi — tanpa ini klik
+        // "Tes Koneksi" membuat submit utama selalu 403
+        // ("The action you requested is not allowed.").
+        try {
+            $security = service('security');
+            $this->response->setHeader($security->getHeaderName(), $security->getHash());
+            $this->response->setHeader('X-CSRF-TOKEN-NAME', $security->getTokenName());
+        } catch (Throwable) {
+            // Header token tidak krusial; abaikan kegagalan kecil ini.
+        }
+
         return $this->response->setStatusCode($status)
             ->setHeader('Content-Type', 'application/json')
             ->setBody(json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}');

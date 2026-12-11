@@ -1,6 +1,6 @@
 {
-    "build": 17,
-    "name": "1.0.16",
+    "build": 18,
+    "name": "1.0.17",
     "files": {
         ".gitignore": "dc13a690a397fa8a11178ca606d6898ad5d7a8ce5c5fd048bd0b43c5a9f602c1",
         "INSTALASI-CPANEL.md": "03bb927b720908f90f7e3a3e66d8554202263b66115c6b89a2e75abf56f0f02e",
@@ -67,7 +67,7 @@
         "app/Controllers/DelegationController.php": "5214fd8e36c21af30092cd6e4c7789fc3df2b468ecf650b6ec0cb2a8bc061aa8",
         "app/Controllers/EmployeeController.php": "f1c5e6000f314944e85b8f61205b142a1614f0c842ee3f80561d28e1fc75f6e0",
         "app/Controllers/Home.php": "0e01c4ad98c834a6366b283a92c559873eb5fbce6c5cf902412eb5d8e54c92a9",
-        "app/Controllers/InstallController.php": "89e56a2c496accaac27531ec189a3cd1df86e5b2357b46eb749f6e85f6f93489",
+        "app/Controllers/InstallController.php": "15318f042249daf374010a61bd70a0144b54d908b3334995fe2765833e947967",
         "app/Controllers/InstitutionController.php": "65cafa2ef2c43590bd796b60710e796d49e2d4fa13b04ba34f4b891f688cf2a3",
         "app/Controllers/LeaveController.php": "b0a9d288532045e39fdde30ee1d00915c70a3f73f7f6153e09f255b5cc2d4f21",
         "app/Controllers/LeavePermitController.php": "0d798d21979ff9003c6630c29909494023b497f215e6bdd7f97f4fc0a6f58076",
@@ -177,7 +177,7 @@
         "app/Views/home.php": "c1226bd24611fc5afe08da1135e3eb3ed9ffcffdfe66fbe320e53153e5c1f764",
         "app/Views/install/done.php": "dd677ae8dac750ba13d127cc724567a46e4dc98aeeaf66289346526cb2cb1a6b",
         "app/Views/install/finish.php": "89676fb8458e63afa87c79e910097f8498d6920e2300d5607659811d5c5fed12",
-        "app/Views/install/form.php": "aba82a078e1ca6473033857598905370f9df220883e084ec401c7ba2d4fa9005",
+        "app/Views/install/form.php": "d443ead4c696687368b8c0daf47203cef340c7bfa0d30f8cefe16bc2e2ef7cac",
         "app/Views/install/requirements.php": "8dcd2cd49ad9435d89dba14064d3d6c2f2b047bb14a6aa58b9d5095ce3b79af4",
         "app/Views/layouts/install.php": "2e05186afe6f00aaac617ce5845b3e1050723756deefb601ca5cc08ba8b6b6a0",
         "app/Views/layouts/panel.php": "7ca9485f0455fd38dd85d466a824f39e5f88cf3dd51c0e4f389d325d33695a56",

@@ -1,7 +1,17 @@
 {
-    "build": 17,
-    "name": "1.0.16",
+    "build": 18,
+    "name": "1.0.17",
     "releases": [
+        {
+            "build": 18,
+            "name": "1.0.17",
+            "version": "2026-12-11",
+            "notes": "Perbaikan token CSRF wizard instalasi",
+            "files": [
+                "app/Controllers/InstallController.php",
+                "app/Views/install/form.php"
+            ]
+        },
         {
             "build": 17,
             "name": "1.0.16",

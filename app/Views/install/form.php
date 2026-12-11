@@ -186,7 +186,17 @@ $err = static function (string $key) use ($errors): string {
             method: 'POST',
             body: fd,
             headers: { 'X-Requested-With': 'XMLHttpRequest' }
-        }).then(function (r) { return r.json(); }).then(function (data) {
+        }).then(function (r) {
+            // Token CSRF diregenerasi setiap POST: ambil yang baru dari
+            // header respons agar submit utama tidak ditolak 403.
+            var fresh = r.headers.get('X-CSRF-TOKEN');
+            var tname = r.headers.get('X-CSRF-TOKEN-NAME') || 'csrf_test_name';
+            if (fresh) {
+                var hidden = form.querySelector('input[name="' + tname + '"]');
+                if (hidden) { hidden.value = fresh; }
+            }
+            return r.json();
+        }).then(function (data) {
             out.textContent = data.message || (data.ok ? 'Berhasil.' : 'Gagal.');
             out.style.color = data.ok ? '#137333' : '#b3261e';
         }).catch(function () {
