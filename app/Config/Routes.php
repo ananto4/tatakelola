@@ -6,6 +6,17 @@ use CodeIgniter\Router\RouteCollection;
 
 $routes->get('/', 'Home::index');
 
+// Wizard instalasi pertama: hanya hidup sebelum writable/installed.lock ada
+// (InstallGateFilter menutup route ini setelah terpasang). Tanpa auth.
+$routes->group('install', static function ($routes) {
+    $routes->get('/', 'InstallController::index');
+    $routes->get('form', 'InstallController::form');
+    $routes->post('tes-db', 'InstallController::testDatabase');
+    $routes->post('run', 'InstallController::run');
+    $routes->get('finish', 'InstallController::finish');
+    $routes->get('selesai', 'InstallController::done');
+});
+
 // Updater: hanya pemegang permission system.update (admin otomatis)
 $routes->group('updater', ['filter' => 'permission:system.update'], static function ($routes) {
     $routes->get('/', 'UpdaterController::index');

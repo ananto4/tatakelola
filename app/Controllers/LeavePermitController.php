@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\LeaveCalculator;
 use App\Libraries\LeaveFormDocx;
 use App\Libraries\LeavePermitPdf;
 use App\Libraries\LeavePermitService;
@@ -62,6 +63,7 @@ class LeavePermitController extends Controller
         $displayName   = (new EmployeeModel())->formatDisplayName($request);
         $signatoryName = $signatoryData['name'];
         $hasPdf        = ! empty($permit['pdf_file_path']);
+        $wordData      = $this->wordData($request, $signatoryData);
 
         return view('panel/leaves/permit', [
             'title'           => 'Surat Izin Cuti ' . (string) $permit['permit_number'] . ' — ' . app_name(),
@@ -77,6 +79,10 @@ class LeavePermitController extends Controller
             'institutionName' => institution('institution_name', app_name()),
             'institutionCity' => institution_city(),
             'hasPdf'          => $hasPdf,
+            'tenure'          => $wordData['tenure'],
+            'balances'        => $wordData['balances'],
+            'supervisor'      => $wordData['supervisor'],
+            'approver'        => $wordData['approver'],
             'formatDate'      => static fn (?string $d): string => LeaveFormDocx::formatDate($d),
         ]);
     }
@@ -147,15 +153,16 @@ class LeavePermitController extends Controller
                 ->with('error', 'Surat izin cuti belum terbit untuk pengajuan ini.');
         }
 
-        $pdf = new LeavePermitPdf();
-        $path = $pdf->storedPath($permit);
-        if ($path === null) {
-            try {
-                $result = $this->generatePdf($permit, $request);
-                $path = $result['path'];
-            } catch (Throwable $e) {
-                log_message('error', 'LeavePermit PDF generate error: ' . $e->getMessage());
-
+        // Selalu generate ulang agar desain/isi PDF mengikuti data terkini
+        // (mis. setelah perubahan format); hash SHA-256 di database ikut
+        // diperbarui mengikuti file hasil generate. Bila generate gagal,
+        // pakai file tersimpan terakhir bila ada.
+        try {
+            $path = $this->generatePdf($permit, $request)['path'];
+        } catch (Throwable $e) {
+            log_message('error', 'LeavePermit PDF generate error: ' . $e->getMessage());
+            $path = (new LeavePermitPdf())->storedPath($permit);
+            if ($path === null) {
                 return redirect()->to(site_url('panel/cuti/' . $id . '/surat'))
                     ->with('error', 'Gagal membuat PDF surat izin cuti. Coba lagi beberapa saat.');
             }
@@ -184,6 +191,7 @@ class LeavePermitController extends Controller
     private function generatePdf(array $permit, array $request): array
     {
         $signatory = $this->signatoryData($permit);
+        $request   = array_merge($request, $this->wordData($request, $signatory));
         $request['display_name'] = (new EmployeeModel())->formatDisplayName($request);
         $request['nip_select'] = $request['nip'] ?? '';
 
@@ -210,7 +218,7 @@ class LeavePermitController extends Controller
     {
         $db      = Database::connect();
         $request = $db->table('leave_requests lr')
-            ->select('lr.*, lt.name AS leave_type_name, lt.code AS leave_type_code, e.nip, e.full_name, e.front_title, e.back_title')
+            ->select('lr.*, lt.name AS leave_type_name, lt.code AS leave_type_code, e.nip, e.full_name, e.front_title, e.back_title, e.appointment_date')
             ->join('leave_types lt', 'lt.id = lr.leave_type_id', 'left')
             ->join('employees e', 'e.id = lr.employee_id', 'left')
             ->where('lr.id', $id)
@@ -222,6 +230,79 @@ class LeavePermitController extends Controller
         }
 
         return $request;
+    }
+
+    /**
+     * Data turunan untuk tampilan formulir gaya Word: masa kerja pegawai,
+     * sisa cuti per tahun, serta keputusan atasan langsung & pejabat
+     * berwenang (keputusan terakhir per tahap). Logika sama dengan
+     * LeaveController::wordForm() agar Surat Izin Cuti konsisten
+     * dengan Formulir Word yang diunduh pegawai.
+     *
+     * @param array<string,mixed>              $request
+     * @param array{name:?string,nip:?string} $signatory
+     * @return array{tenure:string,balances:list<array{label:string,sisa:string,ket:string}>,supervisor:array{decision:string,notes:string,name:string,nip:string},approver:array{decision:string,notes:string,name:string,nip:string}}
+     */
+    private function wordData(array $request, array $signatory = []): array
+    {
+        $refDate = substr((string) ($request['submitted_at'] ?? $request['created_at'] ?? date('Y-m-d')), 0, 10);
+        $tenure  = '';
+        if (! empty($request['appointment_date'])) {
+            try {
+                $diff   = (new \DateTimeImmutable((string) $request['appointment_date']))->diff(new \DateTimeImmutable($refDate));
+                $tenure = $diff->y . ' tahun ' . $diff->m . ' bulan';
+            } catch (Throwable) {
+                $tenure = '';
+            }
+        }
+
+        $leaveYear = (int) ($request['leave_year'] ?: substr((string) ($request['start_date'] ?? date('Y-m-d')), 0, 4));
+        $avail     = (new LeaveCalculator())->getAvailableAnnualBalance((int) $request['employee_id'], $leaveYear);
+        $balances  = [];
+        foreach ([
+            [$leaveYear - 2, 'rem_n2', 'deducted_two_years_ago'],
+            [$leaveYear - 1, 'rem_n1', 'deducted_previous_year'],
+            [$leaveYear,     'rem_n',  'deducted_current_year'],
+        ] as [$yr, $remKey, $dedKey]) {
+            $taken       = (int) ($request[$dedKey] ?? 0);
+            $balances[]  = [
+                'label' => (string) $yr,
+                'sisa'  => $avail['found'] ? (string) ((int) $avail[$remKey] + $taken) : '',
+                'ket'   => $taken > 0 ? 'diambil ' . $taken . ' hari' : '',
+            ];
+        }
+
+        $decisionMap = ['APPROVED' => 'approved', 'REVISION_NEEDED' => 'change', 'POSTPONED' => 'postponed', 'REJECTED' => 'rejected'];
+        $latest      = static function (array $rows, string $stage) use ($decisionMap): array {
+            foreach ($rows as $r) {
+                if (($r['stage'] ?? '') === $stage) {
+                    return ['decision' => $decisionMap[(string) ($r['decision'] ?? '')] ?? '', 'notes' => (string) ($r['notes'] ?? '')];
+                }
+            }
+
+            return ['decision' => '', 'notes' => ''];
+        };
+        $approvals = Database::connect()->table('leave_approvals')
+            ->where('leave_request_id', (int) $request['id'])
+            ->orderBy('id', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        $supervisor = $latest($approvals, 'SUPERVISOR') + [
+            'name' => (string) ($request['snapshot_supervisor_name'] ?? ''),
+            'nip'  => (string) ($request['snapshot_supervisor_nip'] ?? ''),
+        ];
+        $approver = $latest($approvals, 'FINAL_APPROVER') + [
+            'name' => (string) ($signatory['name'] ?? $request['snapshot_approver_name'] ?? ''),
+            'nip'  => (string) ($signatory['nip'] ?? $request['snapshot_approver_nip'] ?? ''),
+        ];
+
+        return [
+            'tenure'     => $tenure,
+            'balances'   => $balances,
+            'supervisor' => $supervisor,
+            'approver'   => $approver,
+        ];
     }
 
     /**

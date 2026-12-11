@@ -42,9 +42,7 @@ class LeavePermitPdf
     public function renderAndStore(array $permit, array $request, array $signatory, array $institution, string $verifyUrl): array
     {
         $qrDataUri = $this->qrDataUri($verifyUrl);
-        $logoDataUri = $this->logoDataUri((string) ($institution['logo_path'] ?? ''));
-
-        $html = $this->html($permit, $request, $signatory, $institution, $qrDataUri, $logoDataUri, $verifyUrl);
+        $html = $this->html($permit, $request, $signatory, $institution, $qrDataUri, $verifyUrl);
 
         $paper = strtoupper((string) env('leave.formPaper', 'A4'));
         if (! in_array($paper, ['A4', 'F4'], true)) {
@@ -177,7 +175,7 @@ class LeavePermitPdf
      * @param array<string,mixed> $signatory
      * @param array<string,mixed> $institution
      */
-    private function html(array $permit, array $request, array $signatory, array $institution, string $qrDataUri, string $logoDataUri, string $verifyUrl): string
+    private function html(array $permit, array $request, array $signatory, array $institution, string $qrDataUri, string $verifyUrl): string
     {
         $fmt = static fn (?string $d): string => LeaveFormDocx::formatDate($d);
         $esc = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
@@ -194,7 +192,7 @@ class LeavePermitPdf
         $employeeNip = (string) ($request['nip'] ?? '-');
         $position = trim((string) ($request['snapshot_position_name'] ?? ''));
         $unit = trim((string) ($request['snapshot_work_unit_name'] ?? ''));
-        $leaveType = (string) ($request['leave_type_name'] ?? '-');
+        $tenure = trim((string) ($request['tenure'] ?? ''));
         $startText = $fmt((string) ($request['start_date'] ?? '')) ?: '-';
         $endText = $fmt((string) ($request['end_date'] ?? '')) ?: '-';
         $days = (string) ($request['working_days_count'] ?? '-');
@@ -208,10 +206,6 @@ class LeavePermitPdf
 
         $status = (string) ($permit['document_status'] ?? 'ACTIVE');
 
-        $logoHtml = $logoDataUri !== ''
-            ? '<img class="logo" src="' . $esc($logoDataUri) . '" alt="">'
-            : '';
-
         $qrHtml = $qrDataUri !== ''
             ? '<img class="qr" src="' . $esc($qrDataUri) . '" alt="QR Verifikasi">'
             : '<div class="qr-missing">QR tidak tersedia</div>';
@@ -221,41 +215,86 @@ class LeavePermitPdf
             $revokedHtml = '<div class="revoked">SURAT INI TELAH DICABUT — TIDAK BERLAKU</div>';
         }
 
+        // ---- Seksi II: jenis cuti (centang mengikuti kode Word) ----
+        $typeNo = ['CT' => 1, 'CB' => 2, 'CS' => 3, 'CM' => 4, 'CAP' => 5, 'CLTN' => 6];
+        $selType = $typeNo[strtoupper((string) ($request['leave_type_code'] ?? ''))] ?? 0;
+        $typeLabels = [
+            1 => 'Cuti Tahunan', 2 => 'Cuti Besar', 3 => 'Cuti Sakit',
+            4 => 'Cuti Melahirkan', 5 => 'Cuti Karena Alasan Penting', 6 => 'Cuti di Luar Tanggungan Negara',
+        ];
+        $check = static fn (bool $on): string => $on ? 'X' : '';
+        $ln = static fn (string $v): string => trim($v) !== '' ? $esc($v) : '…………………………';
+
+        // ---- Seksi V: catatan cuti ----
+        $bal = $request['balances'] ?? [];
+        $balRow = static function (int $i) use ($bal, $esc): string {
+            $b = $bal[$i] ?? ['label' => '', 'sisa' => '', 'ket' => ''];
+
+            return '<tr><td>' . $esc((string) ($b['label'] ?? '')) . '</td><td style="text-align:center;">'
+                . $esc((string) ($b['sisa'] ?? '')) . '</td><td>' . $esc((string) ($b['ket'] ?? '')) . '</td></tr>';
+        };
+
+        // ---- Seksi VII & VIII: keputusan ----
+        $decisionCell = static function (array $s, string $key) use ($check): string {
+            return '<td class="chk">' . $check(($s['decision'] ?? '') === $key) . '</td>';
+        };
+        $sigCell = static function (string $name, string $nip, string $notes = '') use ($esc): string {
+            $o = '<td class="sigcell">';
+            if ($notes !== '') {
+                $o .= '<div class="sig-notes"><em>Alasan / catatan:</em><br>' . $esc($notes) . '</div>';
+            }
+            $o .= '<div class="sig-space"></div>'
+                . '<div class="sig-name">(' . $esc($name !== '' ? $name : '………………………………..…………') . ')</div>'
+                . '<div class="sig-nip">NIP. ' . $esc($nip !== '' ? $nip : '…………………………') . '</div></td>';
+
+            return $o;
+        };
+
+        $supervisor = $request['supervisor'] ?? [];
+        $approver = $request['approver'] ?? [];
+
+        $headBlock = '<div class="head-block">'
+            . '<div>' . $esc($cityLine) . ', ' . $esc($issuedText) . '</div>'
+            . '<div>Kepada</div><div>Yth. ' . $esc($sigPos) . '</div><div>di</div><div class="head-place">Tempat</div>'
+            . '</div>';
+
         return <<<HTML
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8">
 <style>
-  @page { margin: 2cm 2cm 1.8cm 2cm; }
-  body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: #111; margin: 0; }
-  .kop { text-align: center; border-bottom: 3px double #111; padding-bottom: 10px; margin-bottom: 14px; }
-  .kop .logo { width: 64px; height: 64px; }
-  .kop .inst { font-size: 14pt; font-weight: bold; text-transform: uppercase; margin-top: 4px; }
-  .kop .addr { font-size: 9pt; color: #333; margin-top: 2px; }
-  .title { text-align: center; margin: 16px 0 6px 0; }
-  .title h1 { font-size: 13pt; text-decoration: underline; text-transform: uppercase; margin: 0; }
-  .title .no { margin-top: 4px; font-size: 11pt; }
-  .revoked { border: 2px solid #b91c1c; color: #b91c1c; font-weight: bold; text-align: center; padding: 6px; margin: 10px 0; }
-  p { line-height: 1.6; text-align: justify; margin: 6px 0; }
-  table.data { width: 100%; border-collapse: collapse; margin: 10px 0; }
-  table.data td { padding: 4px 6px; vertical-align: top; }
-  table.data td.k { width: 170px; }
-  .sign { width: 100%; margin-top: 28px; }
-  .sign td { vertical-align: top; }
-  .qr-box { text-align: center; width: 150px; }
-  .qr { width: 110px; height: 110px; border: 1px solid #999; padding: 4px; background: #fff; }
-  .qr-missing { border: 1px dashed #999; padding: 10px; font-size: 8pt; color: #666; }
-  .qr-caption { font-size: 8pt; color: #444; margin-top: 4px; }
-  .sig-space { height: 64px; }
-  .sig-name { font-weight: bold; text-decoration: underline; }
-  .sig-nip { margin-top: 2px; }
-  .footer-note { font-size: 8pt; color: #555; margin-top: 18px; text-align: center; }
+  @page { margin: 1.1cm 1.8cm 1cm 1.8cm; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; color: #111; margin: 0; }
+  .head-block { margin-left: 55%; font-size: 10.5pt; line-height: 1.45; margin-bottom: 4px; }
+  .head-place { padding-left: 2.2em; }
+  .title { text-align: center; margin: 12px 0 8px 0; }
+  .title h1 { font-size: 12.5pt; text-transform: uppercase; margin: 0; }
+  .title .no { margin-top: 3px; font-size: 10.5pt; }
+  .revoked { border: 2px solid #b91c1c; color: #b91c1c; font-weight: bold; text-align: center; padding: 6px; margin: 8px 0; }
+  table.form { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  table.form td { border: 1px solid #111; padding: 3px 6px; vertical-align: middle; font-size: 10pt; }
+  tr.sect td { font-weight: bold; padding: 4px 6px 4px 18px; }
+  .chk { text-align: center; font-size: 13pt; width: 44px; }
+  .small { font-size: 8.5pt; }
+  .strike { text-decoration: line-through; }
+  .tall td { height: 26px; }
+  .sigcell { vertical-align: top; }
+  .sigcell .sig-space { height: 38px; }
+  .sigcell .sig-name, .sigcell .sig-nip { text-align: center; }
+  .sigcell .sig-name { font-weight: bold; }
+  .sig-notes { font-size: 9pt; margin-bottom: 4px; }
+  .notes { font-size: 7.5pt; margin-top: 8px; line-height: 1.5; }
+  .notes .nrow { margin-left: 3.5em; text-indent: -3.5em; }
+  .verify { width: 100%; margin-top: 12px; border-top: 1px solid #999; padding-top: 8px; }
+  .verify td { vertical-align: top; }
+  .qr-box { width: 150px; text-align: center; }
+  .qr { width: 96px; height: 96px; border: 1px solid #999; padding: 3px; background: #fff; }
+  .qr-missing { border: 1px dashed #999; padding: 8px; font-size: 8pt; color: #666; }
+  .qr-caption { font-size: 7.5pt; color: #444; margin-top: 3px; }
+  .verify .vtext { font-size: 8pt; color: #444; line-height: 1.5; }
+  .vurl { word-wrap: break-word; font-size: 7.5pt; }
 </style>
 </head><body>
-  <div class="kop">
-    $logoHtml
-    <div class="inst">{$esc($instName)}</div>
-    <div class="addr">{$esc($instAddr)}</div>
-  </div>
+  $headBlock
 
   <div class="title">
     <h1>Surat Izin Cuti</h1>
@@ -264,42 +303,147 @@ class LeavePermitPdf
 
   $revokedHtml
 
-  <p>Berdasarkan pengajuan cuti nomor <strong>{$esc($requestNumber)}</strong>, dengan ini diberikan
-  izin cuti kepada pegawai berikut:</p>
+  <table class="form">
+    <tr class="sect"><td colspan="12">I.&emsp;DATA&nbsp;&nbsp;PEGAWAI</td></tr>
+    <tr>
+      <td colspan="2">Nama</td><td colspan="5">{$ln($employeeName)}</td>
+      <td colspan="2">NIP</td><td colspan="3">{$ln($employeeNip)}</td>
+    </tr>
+    <tr>
+      <td colspan="2">Jabatan</td><td colspan="5">{$ln($position)}</td>
+      <td colspan="2">Masa Kerja</td><td colspan="3">{$ln($tenure)}</td>
+    </tr>
+    <tr><td colspan="2">Unit Kerja</td><td colspan="10">{$ln($unit)}</td></tr>
 
-  <table class="data">
-    <tr><td class="k">Nama</td><td>: {$esc($employeeName)}</td></tr>
-    <tr><td class="k">NIP</td><td>: {$esc($employeeNip)}</td></tr>
-    <tr><td class="k">Jabatan</td><td>: {$esc($position !== '' ? $position : '-')}</td></tr>
-    <tr><td class="k">Unit Kerja</td><td>: {$esc($unit !== '' ? $unit : '-')}</td></tr>
-    <tr><td class="k">Jenis Cuti</td><td>: {$esc($leaveType)}</td></tr>
-    <tr><td class="k">Masa Cuti</td><td>: {$esc($startText)} s.d. {$esc($endText)} ({$esc($days)} hari kerja)</td></tr>
-    <tr><td class="k">Alasan Cuti</td><td>: {$esc($reason)}</td></tr>
-    <tr><td class="k">Alamat Selama Cuti</td><td>: {$esc($address)}</td></tr>
-    <tr><td class="k">Telepon</td><td>: {$esc($phone)}</td></tr>
-    <tr><td class="k">Tanggal Terbit</td><td>: {$esc($issuedText)}</td></tr>
+    <tr class="sect"><td colspan="12">II.&emsp;JENIS CUTI YANG DIAMBIL **</td></tr>
+    <tr>
+      <td colspan="5">1.&emsp;Cuti Tahunan</td><td class="chk">{$check($selType === 1)}</td>
+      <td colspan="5">2.&emsp;Cuti Besar</td><td class="chk">{$check($selType === 2)}</td>
+    </tr>
+    <tr>
+      <td colspan="5">3.&emsp;Cuti Sakit</td><td class="chk">{$check($selType === 3)}</td>
+      <td colspan="5">4.&emsp;Cuti Melahirkan</td><td class="chk">{$check($selType === 4)}</td>
+    </tr>
+    <tr>
+      <td colspan="5">5.&emsp;Cuti Karena Alasan Penting</td><td class="chk">{$check($selType === 5)}</td>
+      <td colspan="5">6.&emsp;Cuti di Luar Tanggungan Negara</td><td class="chk">{$check($selType === 6)}</td>
+    </tr>
+
+    <tr class="sect"><td colspan="12">III.&emsp;ALASAN CUTI</td></tr>
+    <tr class="tall"><td colspan="12">{$esc($reason)}</td></tr>
+
+    <tr class="sect"><td colspan="12">IV.&emsp;LAMANYA CUTI</td></tr>
+    <tr>
+      <td colspan="2" class="small">Selama</td>
+      <td colspan="3" class="small">{$esc($days)} (hari/bulan/tahun)*</td>
+      <td colspan="2" class="small">Mulai Tanggal</td>
+      <td colspan="2" class="small">{$esc($startText)}</td>
+      <td class="small" style="text-align:center;">s/d</td>
+      <td colspan="2" class="small">{$esc($endText)}</td>
+    </tr>
+
+    <tr class="sect"><td colspan="12">V.&emsp;CATATAN&nbsp;&nbsp;CUTI ***</td></tr>
+    <tr>
+      <td colspan="5">1.&emsp;CUTI TAHUNAN</td>
+      <td colspan="6">2.&emsp;CUTI BESAR</td><td></td>
+    </tr>
+    <tr>
+      <td>Tahun</td><td>Sisa</td><td colspan="3">Keterangan</td>
+      <td colspan="6"><span class="small">3.&emsp;CUTI SAKIT</span></td><td></td>
+    </tr>
+    <tr>
+      <td>{$esc((string) ($bal[0]['label'] ?? ''))}</td><td style="text-align:center;">{$esc((string) ($bal[0]['sisa'] ?? ''))}</td><td colspan="3" class="small">{$esc((string) ($bal[0]['ket'] ?? ''))}</td>
+      <td colspan="6"><span class="small">4.&emsp;CUTI MELAHIRKAN</span></td><td></td>
+    </tr>
+    <tr>
+      <td>{$esc((string) ($bal[1]['label'] ?? ''))}</td><td style="text-align:center;">{$esc((string) ($bal[1]['sisa'] ?? ''))}</td><td colspan="3" class="small">{$esc((string) ($bal[1]['ket'] ?? ''))}</td>
+      <td colspan="6"><span class="small">5.&emsp;CUTI KARENA ALASAN PENTING</span></td><td></td>
+    </tr>
+    <tr>
+      <td>{$esc((string) ($bal[2]['label'] ?? ''))}</td><td style="text-align:center;">{$esc((string) ($bal[2]['sisa'] ?? ''))}</td><td colspan="3" class="small">{$esc((string) ($bal[2]['ket'] ?? ''))}</td>
+      <td colspan="6"><span class="small">6.&emsp;CUTI DI LUAR TANGGUNGAN NEGARA</span></td><td></td>
+    </tr>
+
+    <tr class="sect"><td colspan="12">VI.&emsp;ALAMAT SELAMA MENJALANKAN CUTI</td></tr>
+    <tr class="tall">
+      <td colspan="6" rowspan="2" style="vertical-align:top;">{$esc($address)}</td>
+      <td colspan="2">TELP</td><td colspan="4">{$ln($phone)}</td>
+    </tr>
+    <tr>
+      <td colspan="6" class="sigcell" style="border-left:1px solid #111;">
+        <div style="text-align:center;">Hormat Saya,</div>
+        <div class="sig-space"></div>
+        <div class="sig-name">({$ln($employeeName)})</div>
+        <div class="sig-nip">NIP. {$ln($employeeNip)}</div>
+      </td>
+    </tr>
+
+    <tr class="sect"><td colspan="12">VII.&emsp;PERTIMBANGAN ATASAN LANGSUNG **</td></tr>
+    <tr>
+      <td colspan="3" style="text-align:center;" class="small"><strong>DISETUJUI</strong></td>
+      <td colspan="3" style="text-align:center;" class="small"><strong>PERUBAHAN ****</strong></td>
+      <td colspan="3" style="text-align:center;" class="small"><strong>DITANGGUHKAN ****</strong></td>
+      <td colspan="3" style="text-align:center;" class="small"><strong>TIDAK DISETUJUI ****</strong></td>
+    </tr>
+    <tr><td colspan="3" class="chk">{$check(($supervisor['decision'] ?? '') === 'approved')}</td><td colspan="3" class="chk">{$check(($supervisor['decision'] ?? '') === 'change')}</td><td colspan="3" class="chk">{$check(($supervisor['decision'] ?? '') === 'postponed')}</td><td colspan="3" class="chk">{$check(($supervisor['decision'] ?? '') === 'rejected')}</td></tr>
+    <tr>
+      <td colspan="6" class="sigcell">
+        <div class="sig-notes"><em>Alasan / catatan:</em><br>{$esc((string) ($supervisor['notes'] ?? ''))}</div>
+        <div class="sig-space"></div>
+        <div class="sig-name">({$ln((string) ($supervisor['name'] ?? ''))})</div>
+        <div class="sig-nip">NIP. {$ln((string) ($supervisor['nip'] ?? ''))}</div>
+      </td>
+      <td colspan="6" class="sigcell">
+        <div class="sig-space"></div>
+        <div class="sig-name" style="color:#fff;">.</div>
+      </td>
+    </tr>
+
+    <tr class="sect"><td colspan="12">VIII.&emsp;KEPUTUSAN PEJABAT YANG BERWENANG MEMBERIKAN CUTI **</td></tr>
+    <tr>
+      <td colspan="3" style="text-align:center;" class="small"><strong>DISETUJUI</strong></td>
+      <td colspan="3" style="text-align:center;" class="small"><strong>PERUBAHAN ****</strong></td>
+      <td colspan="3" style="text-align:center;" class="small"><strong>DITANGGUHKAN ****</strong></td>
+      <td colspan="3" style="text-align:center;" class="small"><strong>TIDAK DISETUJUI ****</strong></td>
+    </tr>
+    <tr><td colspan="3" class="chk">{$check(($approver['decision'] ?? '') === 'approved')}</td><td colspan="3" class="chk">{$check(($approver['decision'] ?? '') === 'change')}</td><td colspan="3" class="chk">{$check(($approver['decision'] ?? '') === 'postponed')}</td><td colspan="3" class="chk">{$check(($approver['decision'] ?? '') === 'rejected')}</td></tr>
+    <tr>
+      <td colspan="6" class="sigcell">
+        <div class="sig-notes"><em>Alasan / catatan:</em><br>{$esc((string) ($approver['notes'] ?? ''))}</div>
+        <div class="sig-space"></div>
+        <div class="sig-name">({$ln($sigName)})</div>
+        <div class="sig-nip">NIP. {$ln($sigNip)}</div>
+      </td>
+      <td colspan="6" class="sigcell">
+        <div class="sig-space"></div>
+        <div class="sig-name" style="color:#fff;">.</div>
+      </td>
+    </tr>
   </table>
 
-  <p>Selama menjalani cuti, yang bersangkutan agar menjaga nama baik instansi dan dapat dihubungi kembali
-  apabila diperlukan. Demikian surat izin ini diterbitkan untuk dipergunakan sebagaimana mestinya.</p>
+  <div class="notes">
+    <div>Catatan :</div>
+    <div class="nrow">*&emsp;Coret yang tidak perlu</div>
+    <div class="nrow">**&emsp;Pilih salah satu dengan memberi tanda centang (X)</div>
+    <div class="nrow">***&emsp;diisi oleh pejabat yang menangani bidang kepegawaian sebelum PNS mengajukan Cuti</div>
+    <div class="nrow">****&emsp;diberi tanda centang dan alasannya.</div>
+  </div>
 
-  <table class="sign">
+  <table class="verify">
     <tr>
       <td class="qr-box">
         $qrHtml
         <div class="qr-caption">Pindai untuk verifikasi keaslian surat</div>
       </td>
-      <td style="width: 260px;">
-        <div>{$esc($cityLine)}, {$esc($issuedText)}</div>
-        <div>{$esc($sigPos)},</div>
-        <div class="sig-space"></div>
-        <div class="sig-name">{$esc($sigName)}</div>
-        <div class="sig-nip">{$esc($sigNip !== '' ? 'NIP. ' . $sigNip : 'NIP. ........................')}</div>
+      <td class="vtext">
+        <strong>Surat Izin Cuti Nomor {$esc($permitNumber)}</strong><br>
+        Pengajuan cuti nomor {$esc($requestNumber)} — diterbitkan di {$esc($cityLine)}, {$esc($issuedText)}<br>
+        oleh {$esc($sigPos)} a.n. {$esc($instName)}.<br>
+        Verifikasi keaslian: <span class="vurl">{$esc($verifyUrl)}</span><br>
+        Dokumen elektronik sistem {$esc($instName)}. Setiap akses verifikasi tercatat di sistem.
       </td>
     </tr>
   </table>
-
-  <div class="footer-note">Dokumen elektronik sistem {$esc($instName)}. Verifikasi: {$esc($verifyUrl)}</div>
 </body></html>
 HTML;
     }

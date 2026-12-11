@@ -111,3 +111,6 @@ vendor/
 
 # Visual Studio Code
 .vscode/
+/writable/installed.lock
+/writable/install.token
+/.env.tmp

@@ -1,7 +1,29 @@
 {
-    "build": 13,
-    "name": "1.0.12",
+    "build": 14,
+    "name": "1.0.13",
     "releases": [
+        {
+            "build": 14,
+            "name": "1.0.13",
+            "version": "2026-12-11",
+            "notes": "Penambahan fitur installasi",
+            "files": [
+                "app/Config/Filters.php",
+                "app/Config/Routes.php",
+                "app/Controllers/InstallController.php",
+                "app/Controllers/LeavePermitController.php",
+                "app/Database/Seeds/InstallSeeder.php",
+                "app/Filters/InstallGateFilter.php",
+                "app/Libraries/InstallerService.php",
+                "app/Libraries/LeavePermitPdf.php",
+                "app/Views/install/done.php",
+                "app/Views/install/finish.php",
+                "app/Views/install/form.php",
+                "app/Views/install/requirements.php",
+                "app/Views/layouts/install.php",
+                "app/Views/panel/leaves/permit.php"
+            ]
+        },
         {
             "build": 13,
             "name": "1.0.12",
