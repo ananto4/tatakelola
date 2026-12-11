@@ -1,6 +1,6 @@
 {
-    "build": 23,
-    "name": "1.0.22",
+    "build": 24,
+    "name": "1.0.23",
     "files": {
         ".gitignore": "dc13a690a397fa8a11178ca606d6898ad5d7a8ce5c5fd048bd0b43c5a9f602c1",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -183,7 +183,7 @@
         "app/Views/install/form.php": "d443ead4c696687368b8c0daf47203cef340c7bfa0d30f8cefe16bc2e2ef7cac",
         "app/Views/install/requirements.php": "8dcd2cd49ad9435d89dba14064d3d6c2f2b047bb14a6aa58b9d5095ce3b79af4",
         "app/Views/layouts/install.php": "2e05186afe6f00aaac617ce5845b3e1050723756deefb601ca5cc08ba8b6b6a0",
-        "app/Views/layouts/panel.php": "7ca9485f0455fd38dd85d466a824f39e5f88cf3dd51c0e4f389d325d33695a56",
+        "app/Views/layouts/panel.php": "636a9dd1750315dbe6c1dae2161c970cf10cf21bf2215b6af2075a113db9489a",
         "app/Views/panel/adjustments/detail.php": "46086bc3ec0231cbf2b99bd732c6c7c2b5b3ff428efa77f045adaf60b2539b56",
         "app/Views/panel/adjustments/index.php": "a083ae9a9a5c7e29aa57d9e0a4bd8fde4f0dedcd2b379347676c69091679005d",
         "app/Views/panel/approvals/detail.php": "9ce5d40fb450d1932f5c888e238566e4d85a8b8bf06569bc9664d0fdbd8cfce6",
@@ -236,7 +236,7 @@
         "phpunit.dist.xml": "51cef7a70342d84e8b5fb60dce6795eee63d22f1c328059874bc046bcf57c91d",
         "preload.php": "6d0dd87d4dabf7bb32f98980a95d2b068ef85961b0e6fcba109b441a17ef3050",
         "public/.htaccess": "328c42a9958cc7a952686723af19e685977080d1129aa229c4e295744a10c493",
-        "public/assets/css/tatakelola.css": "9b2dc4721f97c993918986efc843187ebb9fc42618e5bd14172800e5fa0e35c3",
+        "public/assets/css/tatakelola.css": "1ba7a9b5d8d291dca7629303619e1b2f01a1327f1bc8cbb53aee01595c7a40f2",
         "public/assets/js/jsQR.min.js": "32214c74ee92d37de6d88276987690d996ce757668e82ca1709dba5e0be9fcce",
         "public/assets/js/qrcode.min.js": "c541ef06327885a8415bca8df6071e14189b4855336def4f36db54bde8484f36",
         "public/favicon.ico": "1dfc58ffbcb07c761f79eb6b46f50b3789bd21e41a0b4cb1aca82b1dd8020fcc",

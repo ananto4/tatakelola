@@ -170,7 +170,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             .topbar-account { gap: .4rem; }
             .account-meta { display: none; }
             .account-avatar { width: 34px; height: 34px; flex-basis: 34px; }
-            .logout-button { min-height: 36px; padding: .5rem .65rem; font-size: .78rem; }
+            .logout-button { min-height: 44px; padding: .5rem .65rem; font-size: .78rem; }
         }
     </style>
 </head>
@@ -461,6 +461,44 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                 });
             }
         })();
-    </script>
+        /* Label sel tabel untuk tampilan kartu di HP (CSS <=600px membaca
+       atribut data-label dari <thead>). Baris hasil refresh AJAX
+       (daftar peserta sesi) ikut terlabel lewat MutationObserver.
+       Baris colspan (keadaan kosong) dilewati. */
+    (function () {
+        function labelTable(table) {
+            var heads = table.querySelectorAll('thead th');
+            if (!heads.length) { return; }
+            var labels = [];
+            heads.forEach(function (th) { labels.push(th.textContent.trim()); });
+            table.querySelectorAll('tbody tr').forEach(function (row) {
+                var cells = row.querySelectorAll(':scope > td');
+                if (cells.length !== labels.length) { return; }
+                cells.forEach(function (td, i) {
+                    if (labels[i] && !td.hasAttribute('data-label')) {
+                        td.setAttribute('data-label', labels[i]);
+                    }
+                });
+            });
+        }
+        function labelAll(root) {
+            (root || document).querySelectorAll('.data-table').forEach(labelTable);
+        }
+        labelAll(document);
+        var observer = new MutationObserver(function (mutations) {
+            mutations.forEach(function (m) {
+                m.addedNodes.forEach(function (node) {
+                    if (node.nodeType !== 1) { return; }
+                    if (node.classList && node.classList.contains('data-table')) {
+                        labelTable(node);
+                    } else if (node.querySelectorAll) {
+                        labelAll(node);
+                    }
+                });
+            });
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+    })();
+</script>
 </body>
 </html>

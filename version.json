@@ -1,7 +1,17 @@
 {
-    "build": 23,
-    "name": "1.0.22",
+    "build": 24,
+    "name": "1.0.23",
     "releases": [
+        {
+            "build": 24,
+            "name": "1.0.23",
+            "version": "2026-12-11",
+            "notes": "Perbaikan responsif HP: tabel kartu, target sentuh 44px",
+            "files": [
+                "app/Views/layouts/panel.php",
+                "public/assets/css/tatakelola.css"
+            ]
+        },
         {
             "build": 23,
             "name": "1.0.22",

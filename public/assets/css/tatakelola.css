@@ -1204,6 +1204,53 @@ button:disabled {
         border-radius: 11px;
     }
 
+    /* Tabel menjadi kartu bertumpuk di HP (v1.0.23): tanpa geser horizontal.
+       Label sel disuntikkan JS panel.php dari <thead> ke atribut data-label.
+       Hanya untuk media layar — kertas/print tetap tabel normal. */
+    @media screen {
+        .table-wrap {
+            overflow-x: visible;
+        }
+
+        .data-table,
+        .data-table tbody,
+        .data-table tr,
+        .data-table td {
+            display: block;
+            width: 100%;
+            min-width: 0;
+        }
+
+        .data-table thead {
+            display: none;
+        }
+
+        .data-table tr {
+            padding: .35rem 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .data-table tbody tr:last-child {
+            border-bottom: 0;
+        }
+
+        /* Baris keadaan kosong (colspan penuh): pertahankan sebagai satu blok */
+        .data-table td[colspan] {
+            text-align: center;
+        }
+
+        .data-table td[data-label]::before {
+            content: attr(data-label);
+            display: block;
+            margin-bottom: .15rem;
+            font-size: .72rem;
+            font-weight: 700;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+        }
+    }
+
     .data-table {
         font-size: .82rem;
     }
@@ -1213,12 +1260,13 @@ button:disabled {
         padding: .7rem .75rem;
     }
 
-    .btn {
+    .btn,
+    .btn-sm {
         min-height: 44px;
     }
 
-    .btn-sm {
-        min-height: 36px;
+    .sidebar-link {
+        min-height: 44px;
     }
 }
 
