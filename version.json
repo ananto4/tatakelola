@@ -1,7 +1,16 @@
 {
-    "build": 18,
-    "name": "1.0.17",
+    "build": 19,
+    "name": "1.0.18",
     "releases": [
+        {
+            "build": 19,
+            "name": "1.0.18",
+            "version": "2026-12-11",
+            "notes": "URL bersih tanpa index.php",
+            "files": [
+                "app/Config/App.php"
+            ]
+        },
         {
             "build": 18,
             "name": "1.0.17",
