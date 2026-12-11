@@ -89,6 +89,28 @@ if (! function_exists('institution_logo_url')) {
     }
 }
 
+if (! function_exists('institution_location')) {
+    /**
+     * Titik kantor tersimpan (latitude/longitude/location_name).
+     * Dipakai sebagai default lokasi Jadwal Absensi.
+     *
+     * @return array{latitude:?float,longitude:?float,location_name:string}
+     */
+    function institution_location(): array
+    {
+        $row = institution_setting();
+
+        $lat = $row['latitude'] ?? null;
+        $lng = $row['longitude'] ?? null;
+
+        return [
+            'latitude'      => ($lat === null || $lat === '') ? null : (float) $lat,
+            'longitude'     => ($lng === null || $lng === '') ? null : (float) $lng,
+            'location_name' => trim((string) ($row['location_name'] ?? '')),
+        ];
+    }
+}
+
 if (! function_exists('institution_city')) {
     /**
      * Kota untuk kop dokumen. Prioritas: setting admin, lalu .env lama.

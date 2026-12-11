@@ -44,6 +44,9 @@ class InstitutionController extends Controller
                 'phone'            => '',
                 'email'            => '',
                 'logo_path'        => null,
+                'latitude'         => null,
+                'longitude'        => null,
+                'location_name'    => '',
                 'ppk_employee_id'  => null,
                 'decree_number'    => '',
                 'effective_from'   => date('Y-m-d'),
@@ -77,6 +80,9 @@ class InstitutionController extends Controller
             'address'          => 'permit_empty|max_length[1000]',
             'city'             => 'permit_empty|max_length[100]',
             'phone'            => 'permit_empty|max_length[50]',
+            'latitude'         => 'permit_empty|decimal',
+            'longitude'        => 'permit_empty|decimal',
+            'location_name'    => 'permit_empty|max_length[255]',
             'email'            => 'permit_empty|valid_email|max_length[150]',
             'ppk_employee_id'  => 'permit_empty|is_natural_no_zero',
             'decree_number'    => 'permit_empty|max_length[150]',
@@ -106,6 +112,24 @@ class InstitutionController extends Controller
             'effective_to'     => trim((string) $r->getPost('effective_to')) ?: null,
             'is_active'        => 1,
         ];
+
+        // Koordinat kantor: keduanya terisi atau keduanya kosong,
+        // dalam rentang geografis sah.
+        $latRaw = trim((string) $r->getPost('latitude'));
+        $lngRaw = trim((string) $r->getPost('longitude'));
+        if (($latRaw === '') !== ($lngRaw === '')) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Latitude dan longitude titik kantor harus diisi keduanya (atau dikosongkan keduanya).');
+        }
+        $data['latitude']  = $latRaw === '' ? null : (float) $latRaw;
+        $data['longitude'] = $lngRaw === '' ? null : (float) $lngRaw;
+        if ($data['latitude'] !== null && ($data['latitude'] < -90 || $data['latitude'] > 90)) {
+            return redirect()->back()->withInput()->with('error', 'Latitude harus antara -90 dan 90.');
+        }
+        if ($data['longitude'] !== null && ($data['longitude'] < -180 || $data['longitude'] > 180)) {
+            return redirect()->back()->withInput()->with('error', 'Longitude harus antara -180 dan 180.');
+        }
+        $data['location_name'] = trim((string) $r->getPost('location_name')) ?: null;
 
         if ($data['effective_to'] !== null && $data['effective_to'] < $data['effective_from']) {
             return redirect()->back()->withInput()
@@ -166,6 +190,9 @@ class InstitutionController extends Controller
             'app_name'         => $data['app_name'],
             'city'             => $data['city'],
             'logo'             => $data['logo_path'] !== null,
+            'latitude'         => $data['latitude'],
+            'longitude'        => $data['longitude'],
+            'location_name'    => $data['location_name'],
         ]);
 
         return redirect()->to(site_url('panel/pengaturan'))

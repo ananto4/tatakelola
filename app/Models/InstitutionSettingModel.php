@@ -22,6 +22,9 @@ class InstitutionSettingModel extends Model
         'phone',
         'email',
         'logo_path',
+        'latitude',
+        'longitude',
+        'location_name',
         'ppk_employee_id',
         'decree_number',
         'effective_from',
@@ -32,6 +35,8 @@ class InstitutionSettingModel extends Model
     protected array $casts = [
         'id'              => 'integer',
         'ppk_employee_id' => '?integer',
+        'latitude'        => '?float',
+        'longitude'       => '?float',
         'is_active'       => 'boolean',
     ];
 }

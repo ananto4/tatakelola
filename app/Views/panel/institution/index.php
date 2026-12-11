@@ -105,6 +105,46 @@ $selPpk = (string) (old('ppk_employee_id') ?? ($sch['ppk_employee_id'] ?? ''));
     </section>
 
     <section class="card" style="margin-bottom: 1.25rem;">
+        <h3 style="margin: 0 0 1rem; font-size: 1rem;">Lokasi Kantor (Titik Absensi)</h3>
+        <p style="margin: 0 0 1rem; font-size: .86rem; color: var(--text-muted);">
+            Titik ini menjadi <strong>default lokasi Jadwal Absensi</strong> (latitude/longitude + radius dihitung dari titik ini).
+            Jadwal tetap bisa memakai lokasi lain per jadwal. Kosongkan keduanya bila belum ditentukan.
+        </p>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
+            <div class="form-group">
+                <label class="form-label" for="latitude">Latitude Kantor</label>
+                <input class="form-control" id="latitude" name="latitude" type="text" inputmode="decimal" value="<?= $val('latitude') ?>" placeholder="Contoh: -4.1352000">
+                <small style="color: var(--text-muted);">Antara -90 dan 90.</small>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="longitude">Longitude Kantor</label>
+                <input class="form-control" id="longitude" name="longitude" type="text" inputmode="decimal" value="<?= $val('longitude') ?>" placeholder="Contoh: 120.3201000">
+                <small style="color: var(--text-muted);">Antara -180 dan 180.</small>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="location_name">Nama Lokasi Kantor</label>
+                <input class="form-control" id="location_name" name="location_name" type="text" maxlength="255" value="<?= $val('location_name') ?>" placeholder="Contoh: Kantor Pengadilan Agama Sengkang">
+            </div>
+        </div>
+
+        <div class="flex gap-2 wrap" style="align-items: center; margin-top: .25rem;">
+            <a class="btn btn-outline btn-sm" href="https://www.google.com/maps" target="_blank" rel="noopener">Buka Google Maps ↗</a>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-use-office-gps">Gunakan Lokasi Saya Sekarang (GPS)</button>
+            <span id="office-loc-status" style="font-size: .84rem; color: var(--text-muted);"></span>
+        </div>
+        <div class="form-group" style="margin-top: .75rem;">
+            <label class="form-label" for="maps_paste">Atau tempel tautan / koordinat dari Google Maps</label>
+            <input class="form-control" id="maps_paste" type="text" placeholder="Contoh: https://www.google.com/maps/@-4.1352,120.3201,17z atau -4.1352, 120.3201">
+            <small style="color: var(--text-muted);">Di Google Maps: klik kanan pada titik kantor → koordinat tersalin. Tempel di sini — latitude/longitude terisi otomatis.</small>
+        </div>
+        <div id="office-map-wrap" style="margin-top: .75rem; display: none;">
+            <iframe id="office-map-frame" title="Peta lokasi kantor" width="100%" height="300" style="border: 1px solid var(--border); border-radius: 10px;" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+            <small style="color: var(--text-muted);">Pratinjau titik kantor (Google Maps embed tanpa API key).</small>
+        </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 1.25rem;">
         <h3 style="margin: 0 0 1rem; font-size: 1rem;">Pejabat Pembina Kepegawaian (PPK)</h3>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
@@ -140,5 +180,71 @@ $selPpk = (string) (old('ppk_employee_id') ?? ($sch['ppk_employee_id'] ?? ''));
         <a class="btn btn-outline" href="<?= site_url('panel') ?>">Kembali ke Dashboard</a>
     </div>
 </form>
+
+<script>
+(function () {
+    var latEl = document.getElementById('latitude');
+    var lngEl = document.getElementById('longitude');
+    var pasteEl = document.getElementById('maps_paste');
+    var wrap = document.getElementById('office-map-wrap');
+    var frame = document.getElementById('office-map-frame');
+    var statusEl = document.getElementById('office-loc-status');
+    var gpsBtn = document.getElementById('btn-use-office-gps');
+    if (!latEl || !lngEl) { return; }
+
+    function renderMap() {
+        var lat = parseFloat(latEl.value), lng = parseFloat(lngEl.value);
+        if (isFinite(lat) && isFinite(lng) && wrap && frame) {
+            wrap.style.display = '';
+            frame.src = 'https://www.google.com/maps?q=' + encodeURIComponent(lat + ',' + lng) + '&z=17&output=embed';
+        } else if (wrap) {
+            wrap.style.display = 'none';
+            frame.removeAttribute('src');
+        }
+    }
+
+    function fromPaste(text) {
+        if (!text) { return false; }
+        // Koordinat polos: -4.1352, 120.3201
+        var m = String(text).match(/(-?\d{1,3}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/);
+        if (m) {
+            latEl.value = m[1];
+            lngEl.value = m[2];
+            renderMap();
+            if (statusEl) { statusEl.textContent = 'Koordinat terisi dari tempelan.'; }
+            return true;
+        }
+        return false;
+    }
+
+    if (pasteEl) {
+        pasteEl.addEventListener('change', function () { fromPaste(pasteEl.value); });
+        pasteEl.addEventListener('input', function () { fromPaste(pasteEl.value); });
+    }
+
+    latEl.addEventListener('input', renderMap);
+    lngEl.addEventListener('input', renderMap);
+
+    if (gpsBtn) {
+        gpsBtn.addEventListener('click', function () {
+            if (!navigator.geolocation) {
+                if (statusEl) { statusEl.textContent = 'Browser tidak mendukung geolokasi.'; }
+                return;
+            }
+            if (statusEl) { statusEl.textContent = 'Mengambil lokasi GPS...'; }
+            navigator.geolocation.getCurrentPosition(function (pos) {
+                latEl.value = pos.coords.latitude.toFixed(7);
+                lngEl.value = pos.coords.longitude.toFixed(7);
+                renderMap();
+                if (statusEl) { statusEl.textContent = 'Lokasi GPS terisi. Periksa titiknya di peta sebelum menyimpan.'; }
+            }, function () {
+                if (statusEl) { statusEl.textContent = 'Gagal mengambil lokasi. Izinkan akses lokasi atau isi manual dari Google Maps.'; }
+            }, { enableHighAccuracy: true, timeout: 15000 });
+        });
+    }
+
+    renderMap();
+})();
+</script>
 
 <?= $this->endSection() ?>

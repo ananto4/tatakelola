@@ -1,7 +1,21 @@
 {
-    "build": 22,
-    "name": "1.0.21",
+    "build": 23,
+    "name": "1.0.22",
     "releases": [
+        {
+            "build": 23,
+            "name": "1.0.22",
+            "version": "2026-12-11",
+            "notes": "Titik lokasi kantor di Pengaturan Satker",
+            "files": [
+                "app/Controllers/AttendanceAdminController.php",
+                "app/Controllers/InstitutionController.php",
+                "app/Database/Migrations/2026-12-11-000028_AddOfficeLocationToInstitutionSettings.php",
+                "app/Helpers/institution_helper.php",
+                "app/Models/InstitutionSettingModel.php",
+                "app/Views/panel/institution/index.php"
+            ]
+        },
         {
             "build": 22,
             "name": "1.0.21",

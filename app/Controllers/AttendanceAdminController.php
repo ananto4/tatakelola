@@ -87,12 +87,20 @@ class AttendanceAdminController extends Controller
     {
         helper(['url', 'form']);
 
+        // Titik kantor dari Pengaturan Satker menjadi default lokasi
+        // jadwal baru (tetap bisa diubah per jadwal di form).
+        $office = function_exists('institution_location') ? institution_location() : ['latitude' => null, 'longitude' => null, 'location_name' => ''];
+
         return view('panel/attendance/schedule_form', [
             'title'       => 'Buat Jadwal Absensi — Tata Kelola',
             'pageHeading' => 'Buat Jadwal Absensi',
             'activeMenu'  => 'attendance_schedules',
             'mode'        => 'create',
-            'schedule'    => null,
+            'schedule'    => ($office['latitude'] !== null && $office['longitude'] !== null) ? [
+                'latitude'      => $office['latitude'],
+                'longitude'     => $office['longitude'],
+                'location_name' => $office['location_name'],
+            ] : null,
             'employees'   => $this->activeEmployees(),
             'workUnits'   => $this->workUnits(),
             'kindLabels'  => AttendanceScheduleModel::kindLabels(),
