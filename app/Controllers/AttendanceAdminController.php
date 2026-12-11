@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Libraries\AttendanceService;
 use App\Libraries\AuditLog;
+use App\Libraries\Notifier;
 use App\Models\AttendanceParticipantModel;
 use App\Models\AttendanceRecordModel;
 use App\Models\AttendanceScheduleModel;
@@ -340,6 +341,13 @@ class AttendanceAdminController extends Controller
 
         AuditLog::record('attendance.session.open', 'attendance_session', $sessionId, []);
 
+        // Beri tahu peserta sesi yang sudah dibuka (inbox; push bila opt-in).
+        try {
+            $this->notifySessionOpened($sessionId);
+        } catch (Throwable $e) {
+            log_message('warning', 'Notifikasi sesi dibuka gagal: ' . $e->getMessage());
+        }
+
         return redirect()->to(site_url('panel/absensi/sesi/' . $sessionId))
             ->with('success', 'Sesi absensi dibuka' . ($token ? '.' : ' (tanpa QR).'));
     }
@@ -366,6 +374,46 @@ class AttendanceAdminController extends Controller
 
         return redirect()->to(site_url('panel/absensi/sesi/' . $sessionId))
             ->with('success', 'Sesi absensi ditutup.');
+    }
+
+    /**
+     * Notifikasi "sesi dibuka" ke peserta sesi ini (inbox per akun).
+     * Pegawai tanpa akun login dilewati oleh Notifier.
+     */
+    private function notifySessionOpened(int $sessionId): void
+    {
+        $session  = (new AttendanceSessionModel())->find($sessionId);
+        if (! $session) {
+            return;
+        }
+
+        $schedule = (new AttendanceScheduleModel())->find((int) $session['schedule_id']);
+        $title    = trim((string) ($schedule['name'] ?? 'Sesi Absensi'));
+        $date     = (string) ($session['session_date'] ?? date('Y-m-d'));
+        $close    = (string) ($session['close_at'] ?? '');
+        $closeTxt = $close !== '' ? ' sampai ' . substr($close, 11, 5) : '';
+        $dateTxt  = $date !== '' ? date('d/m/Y', strtotime($date)) : '';
+
+        $participants = (new AttendanceParticipantModel())
+            ->where('session_id', $sessionId)
+            ->findAll();
+        $employeeIds = array_map(static fn ($p) => (int) $p['employee_id'], $participants);
+
+        if ($employeeIds === []) {
+            return;
+        }
+
+        $actorId = session()->get('user_id') ? (int) session()->get('user_id') : null;
+        Notifier::notifyEmployees(
+            $employeeIds,
+            'attendance.session_opened',
+            'Absensi dibuka: ' . $title,
+            'Sesi absensi ' . $title . ($dateTxt !== '' ? ' (' . $dateTxt . ')' : '') . ' telah dibuka dan dapat diikuti'
+                . $closeTxt . '. Silakan melakukan absensi.',
+            Notifier::relativePath(site_url('panel/absensi')),
+            $actorId,
+            ['attendance_session_id' => (int) $sessionId]
+        );
     }
 
     /**

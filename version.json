@@ -1,7 +1,30 @@
 {
-    "build": 25,
-    "name": "1.0.24",
+    "build": 26,
+    "name": "1.0.25",
     "releases": [
+        {
+            "build": 26,
+            "name": "1.0.25",
+            "version": "2026-12-11",
+            "notes": "Inbox notifikasi + badge + OneSignal opsional",
+            "files": [
+                "app/Config/Autoload.php",
+                "app/Config/Routes.php",
+                "app/Controllers/AdjustmentController.php",
+                "app/Controllers/ApprovalController.php",
+                "app/Controllers/AttendanceAdminController.php",
+                "app/Controllers/LeaveController.php",
+                "app/Controllers/NotificationController.php",
+                "app/Database/Migrations/2026-12-11-000029_CreateNotificationsTable.php",
+                "app/Helpers/notification_helper.php",
+                "app/Libraries/Notifier.php",
+                "app/Libraries/OneSignalClient.php",
+                "app/Models/NotificationModel.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/notifications/index.php",
+                "public/OneSignalSDKWorker.js"
+            ]
+        },
         {
             "build": 25,
             "name": "1.0.24",

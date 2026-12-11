@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Libraries\LeaveCalculator;
 use App\Libraries\LeavePermitService;
+use App\Libraries\Notifier;
 use App\Models\EmployeeModel;
 use App\Models\LeaveAdjustmentModel;
 use App\Models\LeaveRequestModel;
@@ -187,6 +188,29 @@ class AdjustmentController extends Controller
             log_message('error', 'Adjustment decide error: ' . $e->getMessage());
 
             return $back->with('error', 'Gagal memproses keputusan: ' . $e->getMessage());
+        }
+
+        try {
+            $actorId  = session()->get('user_id') ? (int) session()->get('user_id') : null;
+            $ownerEmp = (int) ($adj['employee_id'] ?? 0);
+            if ($ownerEmp > 0) {
+                $isApproved = $decision === 'approved';
+                Notifier::notifyEmployees(
+                    [$ownerEmp],
+                    $isApproved ? 'adjustment.approved' : 'adjustment.rejected',
+                    'Permohonan penyesuaian cuti ' . ($isApproved ? 'disetujui' : 'ditolak'),
+                    $isApproved
+                        ? 'Permohonan ' . ($adj['type'] === 'cancel' ? 'pembatalan' : 'pemendekan')
+                            . ' cuti Anda disetujui dan saldo telah disesuaikan.'
+                        : 'Permohonan penyesuaian cuti Anda ditolak.'
+                            . ($notes !== '' ? ' Catatan: ' . mb_substr($notes, 0, 200) : ''),
+                    Notifier::relativePath(site_url('panel/cuti/' . (int) $adj['leave_request_id'])),
+                    $actorId,
+                    ['leave_request_id' => (int) $adj['leave_request_id'], 'adjustment_id' => (int) $id]
+                );
+            }
+        } catch (Throwable $e) {
+            log_message('warning', 'Notifikasi adjustment.decided gagal: ' . $e->getMessage());
         }
 
         return redirect()->to(site_url('panel/penyesuaian-cuti'))

@@ -164,6 +164,47 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
         }
         .logout-form { display: inline-flex; margin: 0; }
         .logout-button { min-height: 38px; }
+        /* Lonceng notifikasi + badge jumlah belum dibaca (v1.0.25) */
+        .notif-bell {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 38px; height: 38px; flex: 0 0 38px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+            text-decoration: none;
+            font-size: 1.05rem;
+            line-height: 1;
+        }
+        .notif-bell:hover { background: var(--bg-subtle); }
+        .notif-badge {
+            position: absolute;
+            top: -6px; right: -6px;
+            min-width: 18px; height: 18px;
+            padding: 0 4px;
+            border-radius: 999px;
+            background: #d92d20;
+            color: #fff;
+            font-size: .68rem;
+            font-weight: 800;
+            line-height: 18px;
+            text-align: center;
+        }
+        .sidebar-notif-count {
+            margin-left: auto;
+            min-width: 20px; height: 20px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: #d92d20;
+            color: #fff;
+            font-size: .72rem;
+            font-weight: 800;
+            line-height: 20px;
+            text-align: center;
+        }
         /* Tombol ☰ drawer: desktop selalu sembunyi (aturan di luar media
            query pun kalah oleh aturan ini karena style inline lebih akhir
            dari CSS eksternal); dibuka JS hanya pada lebar <=900px. */
@@ -219,8 +260,9 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             </form>
 
             <?php
-            $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals'];
+            $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals', 'notifications'];
             $mainOpen = $hasActiveChild($mainKeys);
+            $notifUnreadMenu = unread_notifications_count();
             ?>
             <div class="nav-dropdown <?= $mainOpen ? 'is-open has-active' : '' ?>">
                 <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $mainOpen ? 'true' : 'false' ?>">
@@ -235,6 +277,16 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                         <?php if (can('leave.approval.access')): ?>
                             <?= $menuLink('approvals', site_url('panel/persetujuan'), 'Persetujuan Cuti') ?>
                         <?php endif; ?>
+                        <a class="sidebar-link<?= $activeMenu === 'notifications' ? ' active' : '' ?>"
+                           href="<?= esc(site_url('panel/notifikasi')) ?>"
+                           data-menu-item data-menu-label="notifikasi"
+                           <?= $activeMenu === 'notifications' ? 'aria-current="page"' : '' ?>>
+                            <span class="nav-indicator" aria-hidden="true"></span>
+                            <span>Notifikasi</span>
+                            <?php if ($notifUnreadMenu > 0): ?>
+                                <span class="sidebar-notif-count" aria-label="<?= (int) $notifUnreadMenu ?> belum dibaca"><?= $notifUnreadMenu > 99 ? '99+' : (int) $notifUnreadMenu ?></span>
+                            <?php endif; ?>
+                        </a>
                     </nav>
                 </div>
             </div>
@@ -346,6 +398,15 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             </div>
 
             <div class="topbar-account">
+                <?php $notifUnreadTop = unread_notifications_count(); ?>
+                <a class="notif-bell" href="<?= esc(site_url('panel/notifikasi')) ?>"
+                   aria-label="Notifikasi<?= $notifUnreadTop > 0 ? ' (' . (int) $notifUnreadTop . ' belum dibaca)' : '' ?>"
+                   title="Notifikasi">
+                    <span aria-hidden="true">&#128276;</span>
+                    <?php if ($notifUnreadTop > 0): ?>
+                        <span class="notif-badge"><?= $notifUnreadTop > 99 ? '99+' : (int) $notifUnreadTop ?></span>
+                    <?php endif; ?>
+                </a>
                 <div class="account-meta">
                     <span class="account-name"><?= esc($userName) ?></span>
                     <span class="account-roles" aria-label="Peran pengguna">

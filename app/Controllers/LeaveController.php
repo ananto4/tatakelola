@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Libraries\Delegations;
 use App\Libraries\LeaveCalculator;
 use App\Libraries\LeaveFormDocx;
+use App\Libraries\Notifier;
 use App\Models\EmployeeModel;
 use App\Models\LeaveAdjustmentModel;
 use App\Models\LeaveAttachmentModel;
@@ -234,6 +235,41 @@ class LeaveController extends Controller
 
             return redirect()->back()->withInput()
                 ->with('error', 'Gagal menyimpan pengajuan cuti.');
+        }
+
+        // Notifikasi inbox: hanya untuk pengajuan yang benar-benar dikirim
+        // (bukan draft). Kegagalan notifikasi tidak menggagalkan pengajuan.
+        if ($submitAction === 'submit' && isset($reqId) && $reqId) {
+            try {
+                $nama      = trim((string) (session()->get('user_name') ?? 'Pegawai'));
+                $actorId   = session()->get('user_id') ? (int) session()->get('user_id') : null;
+                $url       = Notifier::relativePath(site_url('panel/persetujuan/' . (int) $reqId));
+
+                if (! empty($snapshots['supervisor_employee_id'])) {
+                    Notifier::notifyEmployees(
+                        [(int) $snapshots['supervisor_employee_id']],
+                        'leave.submitted',
+                        'Pengajuan cuti baru menunggu pertimbangan',
+                        $nama . ' mengajukan cuti (' . ($leaveType['name'] ?? 'Cuti') . ', ' . $workingDays . ' hari kerja). Mohon pertimbangan Anda.',
+                        $url,
+                        $actorId,
+                        ['leave_request_id' => (int) $reqId]
+                    );
+                } else {
+                    // Tanpa atasan langsung terpetakan: teruskan ke SDM.
+                    Notifier::notifyPermissionHolders(
+                        'leave.verify',
+                        'leave.submitted',
+                        'Pengajuan cuti baru menunggu verifikasi',
+                        $nama . ' mengajukan cuti (' . ($leaveType['name'] ?? 'Cuti') . ', ' . $workingDays . ' hari kerja).',
+                        $url,
+                        $actorId,
+                        ['leave_request_id' => (int) $reqId]
+                    );
+                }
+            } catch (Throwable $e) {
+                log_message('warning', 'Notifikasi leave.submitted gagal: ' . $e->getMessage());
+            }
         }
 
         $msg = $submitAction === 'draft'
@@ -535,6 +571,21 @@ class LeaveController extends Controller
             'reason'            => $reason,
             'status'            => 'pending',
         ]);
+
+        try {
+            $actorId = session()->get('user_id') ? (int) session()->get('user_id') : null;
+            Notifier::notifyPermissionHolders(
+                'leave.adjust.decide',
+                'adjustment.requested',
+                'Permohonan penyesuaian cuti baru',
+                'Ada permohonan ' . ($type === 'cancel' ? 'pembatalan' : 'pemendekan') . ' cuti yang menunggu keputusan SDM.',
+                Notifier::relativePath(site_url('panel/penyesuaian-cuti')),
+                $actorId,
+                ['leave_request_id' => (int) $id]
+            );
+        } catch (Throwable $e) {
+            log_message('warning', 'Notifikasi adjustment.requested gagal: ' . $e->getMessage());
+        }
 
         return $back->with('success', 'Permohonan terkirim dan menunggu keputusan verifikator SDM.');
     }

@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Libraries\Delegations;
 use App\Libraries\LeaveCalculator;
+use App\Libraries\Notifier;
 use App\Models\EmployeeModel;
 use App\Models\LeaveApprovalModel;
 use App\Models\LeaveRequestModel;
@@ -240,6 +241,84 @@ class ApprovalController extends Controller
 
             return redirect()->back()->withInput()
                 ->with('error', 'Terjadi kesalahan saat menyimpan keputusan persetujuan.');
+        }
+
+        // Notifikasi inbox pasca-keputusan (v1.0.25). Kegagalan tidak
+        // menggagalkan keputusan yang sudah tersimpan.
+        try {
+            $actorUserId  = session()->get('user_id') ? (int) session()->get('user_id') : null;
+            $reqNumber    = (string) ($request['request_number'] ?? ('#' . $id));
+            $detailUrl    = Notifier::relativePath(site_url('panel/persetujuan/' . $id));
+            $ownerUrl     = Notifier::relativePath(site_url('panel/cuti/' . $id));
+            $typeMap      = [
+                'approved'        => 'Disetujui',
+                'rejected'        => 'Ditolak',
+                'revision_needed' => 'Perlu revisi',
+                'postponed'       => 'Ditangguhkan',
+            ];
+            $label        = $typeMap[$decision] ?? 'Diproses';
+            $stageLabel   = [
+                'supervisor'  => 'atasan langsung',
+                'hr_verifier' => 'verifikator SDM',
+                'approver'    => 'pejabat berwenang',
+            ][$stage] ?? 'petugas';
+            $data         = ['leave_request_id' => (int) $id];
+
+            if ($nextStatus === 'pending_hr' && $decision === 'approved') {
+                Notifier::notifyPermissionHolders(
+                    'leave.verify',
+                    'leave.forwarded_hr',
+                    'Pengajuan cuti menunggu verifikasi SDM',
+                    $reqNumber . ' telah mendapat pertimbangan atasan langsung dan kini menunggu verifikasi SDM.',
+                    $detailUrl,
+                    $actorUserId,
+                    $data
+                );
+            } elseif ($nextStatus === 'pending_approver' && $decision === 'approved') {
+                $approverEmpId = (int) ($request['snapshot_approver_employee_id'] ?? 0);
+                if ($approverEmpId > 0) {
+                    Notifier::notifyEmployees(
+                        [$approverEmpId],
+                        'leave.forwarded_approver',
+                        'Pengajuan cuti menunggu keputusan Anda',
+                        $reqNumber . ' telah lolos verifikasi SDM dan menunggu keputusan pejabat berwenang.',
+                        $detailUrl,
+                        $actorUserId,
+                        $data
+                    );
+                } else {
+                    Notifier::notifyPermissionHolders(
+                        'leave.approve.final',
+                        'leave.forwarded_approver',
+                        'Pengajuan cuti menunggu keputusan pejabat berwenang',
+                        $reqNumber . ' telah lolos verifikasi SDM dan menunggu keputusan pejabat berwenang.',
+                        $detailUrl,
+                        $actorUserId,
+                        $data
+                    );
+                }
+            }
+
+            // Pemohon selalu diberi tahu perubahan status apa pun.
+            $ownerEmpId = (int) ($request['employee_id'] ?? 0);
+            if ($ownerEmpId > 0) {
+                $body = $decision === 'approved'
+                    ? 'Pengajuan cuti ' . $reqNumber . ' (' . $label . ') oleh ' . $stageLabel . '. Status terkini: ' . $nextStatus . '.'
+                    : 'Pengajuan cuti ' . $reqNumber . ' ' . mb_strtolower($label) . ' oleh ' . $stageLabel
+                        . ($notes !== '' ? '. Catatan: ' . mb_substr($notes, 0, 200) : '.') . ' Status: ' . $nextStatus . '.';
+                $isFinal = in_array($nextStatus, ['approved', 'rejected', 'revision_needed', 'postponed'], true);
+                Notifier::notifyEmployees(
+                    [$ownerEmpId],
+                    $isFinal ? 'leave.decided_final' : 'leave.progress',
+                    'Pembaruan pengajuan cuti ' . $reqNumber . ': ' . $label,
+                    $body,
+                    $ownerUrl,
+                    $actorUserId,
+                    $data
+                );
+            }
+        } catch (Throwable $e) {
+            log_message('warning', 'Notifikasi approval gagal: ' . $e->getMessage());
         }
 
         return redirect()->to(site_url('panel/persetujuan/' . $id))

@@ -182,4 +182,14 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('/', 'InstitutionController::index');
         $routes->post('simpan', 'InstitutionController::update');
     });
+
+    // Inbox notifikasi pengguna yang login (semua role yang login; data per user).
+    $routes->group('notifikasi', static function ($routes) {
+        $routes->get('/', 'NotificationController::index');
+        $routes->post('baca/(:num)', 'NotificationController::read/$1');
+        $routes->get('(:num)/baca', 'NotificationController::read/$1');
+        $routes->post('baca-semua', 'NotificationController::readAll');
+        $routes->post('perangkat-daftar', 'NotificationController::registerDevice');
+        $routes->post('perangkat-hapus', 'NotificationController::unregisterDevice');
+    });
 });
