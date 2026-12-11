@@ -1,7 +1,17 @@
 {
-    "build": 24,
-    "name": "1.0.23",
+    "build": 25,
+    "name": "1.0.24",
     "releases": [
+        {
+            "build": 25,
+            "name": "1.0.24",
+            "version": "2026-12-11",
+            "notes": "Menu HP drawer off-canvas dengan tombol hamburger",
+            "files": [
+                "app/Views/layouts/panel.php",
+                "public/assets/css/tatakelola.css"
+            ]
+        },
         {
             "build": 24,
             "name": "1.0.23",

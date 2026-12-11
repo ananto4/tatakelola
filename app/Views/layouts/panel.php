@@ -164,6 +164,13 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
         }
         .logout-form { display: inline-flex; margin: 0; }
         .logout-button { min-height: 38px; }
+        /* Tombol ☰ drawer: desktop selalu sembunyi (aturan di luar media
+           query pun kalah oleh aturan ini karena style inline lebih akhir
+           dari CSS eksternal); dibuka JS hanya pada lebar <=900px. */
+        .mobile-nav-toggle { display: none; }
+        @media (max-width: 900px) {
+            .mobile-nav-toggle:not([hidden]) { display: inline-flex; }
+        }
         @media (max-width: 600px) {
             .panel-topbar { align-items: center; }
             .topbar-heading strong { max-width: 38vw; font-size: .9rem; }
@@ -176,8 +183,9 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
 </head>
 
 <body>
+    <div class="mobile-nav-backdrop" id="mobileNavBackdrop" aria-hidden="true"></div>
     <div class="panel-layout">
-        <aside class="panel-sidebar" aria-label="Navigasi aplikasi">
+        <aside class="panel-sidebar" id="panelSidebar" aria-label="Navigasi aplikasi">
             <a class="sidebar-brand" href="<?= site_url('panel') ?>">
                 <?php $logoUrl = institution_logo_url(); ?>
                 <?php if ($logoUrl !== ''): ?>
@@ -330,6 +338,9 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
         </aside>
 
         <header class="panel-topbar">
+            <button class="mobile-nav-toggle" id="mobileNavToggle" type="button"
+                    aria-controls="panelSidebar" aria-expanded="false"
+                    aria-label="Buka menu navigasi" title="Menu" hidden>&#9776;</button>
             <div class="topbar-heading">
                 <strong><?= esc($pageHeading ?? 'Dashboard') ?></strong>
             </div>
@@ -460,6 +471,48 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                     searchInput.focus();
                 });
             }
+        })();
+        /* Drawer navigasi mobile (v1.0.24): tombol ☰ hanya hidup pada
+           lebar <=900px; dibuka/ditutup body.nav-open + sidebar.is-open.
+           Hard guard lebar + listener resize menutup drawer bila layar
+           melebar (rotasi/resize) agar state class tidak mengunci. */
+        (function () {
+            var toggle = document.getElementById('mobileNavToggle');
+            var sidebar = document.getElementById('panelSidebar');
+            var backdrop = document.getElementById('mobileNavBackdrop');
+            if (!toggle || !sidebar) { return; }
+
+            function isMobileNav() { return window.innerWidth <= 900; }
+
+            function setOpen(open) {
+                document.body.classList.toggle('nav-open', open);
+                sidebar.classList.toggle('is-open', open);
+                toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+                toggle.setAttribute('aria-label', open ? 'Tutup menu navigasi' : 'Buka menu navigasi');
+            }
+
+            function isOpen() { return document.body.classList.contains('nav-open'); }
+
+            toggle.addEventListener('click', function () { setOpen(!isOpen()); });
+            if (backdrop) {
+                backdrop.addEventListener('click', function () { setOpen(false); });
+            }
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && isOpen()) { setOpen(false); }
+            });
+            sidebar.addEventListener('click', function (e) {
+                if (e.target.closest('a.sidebar-link')) { setOpen(false); }
+            });
+            window.addEventListener('resize', function () {
+                if (!isMobileNav() && isOpen()) { setOpen(false); }
+            });
+
+            function sync() {
+                toggle.hidden = !isMobileNav();
+                if (!isMobileNav() && isOpen()) { setOpen(false); }
+            }
+            sync();
+            window.addEventListener('resize', sync);
         })();
         /* Label sel tabel untuk tampilan kartu di HP (CSS <=600px membaca
        atribut data-label dari <thead>). Baris hasil refresh AJAX
