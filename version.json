@@ -1,7 +1,17 @@
 {
-    "build": 15,
-    "name": "1.0.14",
+    "build": 16,
+    "name": "1.0.15",
     "releases": [
+        {
+            "build": 16,
+            "name": "1.0.15",
+            "version": "2026-12-11",
+            "notes": "Tutorial instalasi cPanel",
+            "files": [
+                "INSTALASI-CPANEL.md",
+                "README.md"
+            ]
+        },
         {
             "build": 15,
             "name": "1.0.14",

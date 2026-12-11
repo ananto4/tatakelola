@@ -57,6 +57,8 @@ Grup route `panel` dilindungi filter `auth` + `permission:` dan CSRF global. URL
 
 Instalasi pertama cukup dilakukan lewat **wizard instalasi** di browser — tidak perlu menyalin `.env` secara manual. Cara CLI manual tersedia sebagai alternatif.
 
+> **Shared hosting cPanel?** Ikuti tutorial khusus **[INSTALASI-CPANEL.md](INSTALASI-CPANEL.md)** (ZIP via File Manager, MySQL Database Wizard, MultiPHP, document root ke `public/`, verifikasi & update tanpa SSH).
+
 ### 1. Ambil kode sumber
 
 ```bash

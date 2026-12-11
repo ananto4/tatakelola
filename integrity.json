@@ -1,10 +1,11 @@
 {
-    "build": 15,
-    "name": "1.0.14",
+    "build": 16,
+    "name": "1.0.15",
     "files": {
         ".gitignore": "dc13a690a397fa8a11178ca606d6898ad5d7a8ce5c5fd048bd0b43c5a9f602c1",
+        "INSTALASI-CPANEL.md": "8f298ee623bd9baad75dae1d5acd7b612664c953883d7e31b655aba8adfafbd3",
         "LICENSE": "2e56fe45695ea24d5e3dda4c9d358d3fe01bdef037923d69555b9bbbadee3995",
-        "README.md": "b6b24819dd651ea134c4ae2229589898febc45694cfa17020d55d26b12999162",
+        "README.md": "e316d63748f8130dadd1e113fd670f9ccce82de17180fbdf71a36c28e2b46212",
         "app/.htaccess": "66d7bf6151b5085af019d2473254f2827360b94b3c37a73d7837e89d435acdb6",
         "app/Commands/PermissionsSync.php": "587533de812fa2f98201a42e0d61855a906e5cfb66c8aec53bb1e32c36671368",
         "app/Common.php": "6dce94fb27734bb1826cd56dab9124f0436d7286d3e306bfc5862d8f200c85fd",
