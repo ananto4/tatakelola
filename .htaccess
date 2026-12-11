@@ -1,0 +1,43 @@
+# Tata Kelola — .htaccess ROOT (opsional, hanya untuk pola docroot = folder proyek)
+#
+# File ini HANYA dipakai bila Document Root domain/subdomain di cPanel
+# diarahkan ke FOLDER PROYEK (mis. /home/userku/tela-kelola/), bukan ke
+# folder public/. Semua request diteruskan ke public/ (front controller),
+# sedangkan folder privat diblokir keras.
+#
+# Pola yang DIREKOMENDASIKAN tetap: Document Root langsung ke
+# /home/userku/tela-kelola/public — file ini kemudian tidak terpakai dan
+# tidak berbahaya dibiarkan (Apache tidak membacanya karena Request_URI
+# tidak pernah berada di folder proyek).
+#
+# Perhatian: pola docroot = folder proyek berarti .env, app/, vendor/,
+# writable/ berada DI DALAM web root secara fisik. Blokir di bawah adalah
+# lapis pertama; jangan pernah mengandalkan ini saja — bila ragu, pakai
+# pola docroot -> public/ (Langkah 4 INSTALASI-CPANEL.md).
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    Options +FollowSymlinks
+    RewriteEngine On
+
+    # --- Blokir folder & berkas privat (sebelum rewrite lain) ---
+    RewriteRule ^\.env(\..*)?$ - [F,L]
+    RewriteRule ^(app|system|tests|writable|vendor|deploy)(/|$) - [F,L]
+    RewriteRule ^(composer\.(json|lock)|spark|preload\.php|phpunit.*)$ - [F,L]
+
+    # --- Teruskan semua request ke front controller di public/ ---
+    # File/dir fisik yang benar-benar ada di public/ (aset, index.php)
+    # dilayani langsung; sisanya diteruskan dengan path asli utuh.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)$ public/index.php/$1 [L,QSA]
+
+    # Request tepat ke / diteruskan ke public/index.php.
+    RewriteRule ^$ public/index.php [L,QSA]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    # Tanpa mod_rewrite pola docroot=root proyek TIDAK aman/didukung:
+    # .env dan folder privat bisa terakses. Pakai docroot -> public/.
+</IfModule>

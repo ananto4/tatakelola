@@ -1,7 +1,18 @@
 {
-    "build": 19,
-    "name": "1.0.18",
+    "build": 20,
+    "name": "1.0.19",
     "releases": [
+        {
+            "build": 20,
+            "name": "1.0.19",
+            "version": "2026-12-11",
+            "notes": "Dua pola Document Root cPanel (root .htaccess)",
+            "files": [
+                ".htaccess",
+                "INSTALASI-CPANEL.md",
+                "app/Config/App.php"
+            ]
+        },
         {
             "build": 19,
             "name": "1.0.18",

@@ -48,10 +48,10 @@ Dua cara — pilih salah satu:
 
 **A. ZIP via File Manager (paling mudah)**
 
-1. Buat ZIP berisi **isi** folder proyek: `app/`, `public/`, `writable/`, `vendor/`, `spark`, `composer.json`, `env`, `version.json`, `integrity.json`, `version.sig`, `README.md` ini — **tanpa** `.env`, tanpa `writable/installed.lock`, tanpa `writable/install.token` (file-file itu hasil instalasi di server, jangan ikut terunggah dari server lain).
+1. Buat ZIP berisi **isi** folder proyek: `app/`, `public/`, `writable/`, `vendor/`, `spark`, `composer.json`, `env`, `version.json`, `integrity.json`, `version.sig`, `.htaccess` (root, untuk Pola B), `README.md` ini — **tanpa** `.env`, tanpa `writable/installed.lock`, tanpa `writable/install.token` (file-file itu hasil instalasi di server, jangan ikut terunggah dari server lain).
 2. cPanel → **File Manager** → folder tujuan:
-   - Domain utama: `public_html/` — tapi aplikasi **tidak boleh** ditaruh langsung sebagai document root. Unggah ke folder **di luar webroot**, mis. `tela-kelola/` di bawah home akun (`/home/userku/tela-kelola/`), lalu arahkan domain/subdomain ke folder `public/`-nya (Langkah 4).
-   - Subdomain (disarankan untuk uji pertama): buat subdomain `tela.domainmu.com` yang document-root-nya menunjuk ke `~/tela-kelola/public`.
+   - Subdomain (disarankan): buat subdomain `tela.domainmu.com` → *Document Root* = `~/tela-kelola/public` (pola A Langkah 4).
+   - Domain utama / add-on domain yang document root-nya folder proyek: unggah ke `~/tela-kelola/` lalu arahkan document root ke folder itu sendiri (pola B Langkah 4, memakai `.htaccess` root yang sudah ada di repo).
 3. Unggah ZIP → *Extract* → pastikan struktur hasilnya:
    ```text
    tela-kelola/
@@ -65,16 +65,28 @@ cPanel → **Git Version Control** → *Create* → clone `https://github.com/an
 
 > **Jangan** unggah/lupa menyertakan: `.env` lama dari server lain, `writable/installed.lock`, `writable/install.token`, dan file PDF hasil generate (`writable/uploads/permits/*.pdf`). `.env` dan lock akan dibuat wizard di server ini. Sertakan `.htaccess` di `public/` — tanpa file itu URL bersih (`/panel`, `/login`) tidak bekerja.
 
-> **Pola domain utama di `public_html` TIDAK disarankan.** Bila document root terpaksa `public_html`, isinya harus **hanya** berkas dari folder `public/` (index.php, .htaccess, assets…) dan `app/`, `vendor/`, `writable/` tetap di level atasnya (`~/tela-kelola/`). Pola ini berisiko (salah konfigurasi = `.env` terakses langsung dari web). **Sangat disarankan subdomain** dengan document root langsung ke `public/`.
+> **Dua pola document root didukung — pilih satu, jangan dicampur:**
+>
+> - **Pola A (direkomendasikan):** Document Root → `~/tela-kelola/public`. Aplikasi tinggal di satu level atasnya (`~/tela-kelola/`), di luar web root.
+> - **Pola B:** Document Root → `~/tela-kelola/` (folder proyek itu sendiri, domain utama/`public_html`). Aplikasi bekerja karena `.htaccess` **root** meneruskan semua request ke `public/` dan memblokir `.env`, `app/`, `writable/`, `vendor/`. Pola B menaruh folder privat di dalam web root secara fisik — masih berisiko bila blokir terlewat, jadi A tetap pilihan utama bila panel domain Anda mengizinkannya.
 
-## Langkah 4 — Arahkan Domain ke Folder `public/`
+## Langkah 4 — Arahkan Document Root Domain
 
-Aplikasi hanya aman bila document root web server menunjuk ke `public/`. Isi `app/`, `writable/`, `.env`, dan `vendor/` berada **satu level di atasnya** dan tidak dapat diakses langsung dari browser.
+Uji URL adalah `https://domainmu.com/` dan `https://domainmu.com/login` — keduanya harus `200`. Beda pola A/B adalah **path direktori fisik** Document Root, bukan tampilannya:
 
-- **Subdomain**: cPanel → *Domains* → subdomain → *Document Root* = `/home/userku/tela-kelola/public`.
-- **Domain utama**: pola `public_html` berisiko (lihat catatan Langkah 3) — sangat disarankan subdomain dengan document root langsung ke `public/`.
+**Pola A — Document Root ke `public/` (direkomendasikan).**
 
-Verifikasi cepat: buka `https://domainmu.com/` → harus mengarah ke halaman aplikasi/wizard, dan `https://domainmu.com/env` / `.../.env` / `.../writable/logs/` harus **403/404**, bukan berisi teks.
+- cPanel → *Domains* → subdomain/domain → *Document Root* = `/home/userku/tela-kelola/public`.
+- `app/`, `writable/`, `.env`, `vendor/` berada satu level di atas web root dan tidak dapat diakses browser sama sekali.
+- `.htaccess` root proyek tidak terpakai pada pola ini (tidak berbahaya dibiarkan).
+
+**Pola B — Document Root ke folder proyek (domain utama / `public_html`).**
+
+- cPanel → *Domains* → *Document Root* = `/home/userku/tela-kelola` (folder isi proyek), atau untuk domain utama isinya dipindah ke `public_html/` **dengan struktur proyek yang sama** (termasuk `.htaccess` root).
+- `.htaccess` **root** (sudah ada di repo) meneruskan semua request ke `public/index.php/…` dan memblokir `.env`, `app/`, `system/`, `tests/`, `writable/`, `vendor/`, `deploy/`, `composer.*`, `spark`. Tanpa file root ini pola B **tidak** bekerja — jangan dihapus.
+- Deteksi `baseURL` pra-instalasi menganggap docroot `public/` dan docroot root sebagai lokasi aplikasi yang sama (`/`), jadi hasil wizard tidak terkunci ke path `/public/`.
+
+Verifikasi wajib untuk kedua pola: buka `https://domainmu.com/` → aplikasi/wizard, dan `https://domainmu.com/.env`, `https://domainmu.com/app/`, `https://domainmu.com/writable/logs/`, `https://domainmu.com/vendor/` harus **403/404**, bukan berisi teks.
 
 File `public/.htaccess` sudah berisi aturan rewrite CI4 standar (tanpa `index.php` pada URL bila `mod_rewrite` aktif). Jangan dihapus.
 

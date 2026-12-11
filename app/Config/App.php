@@ -153,15 +153,27 @@ class App extends BaseConfig
             $portSuffix = ':' . $port;
         }
 
-        // Path subfolder dari SCRIPT_NAME (mis. /satker/public/index.php
-        // -> /satker/public/). Strip '/public' dari pola .htaccess root
-        // tidak dilakukan: pola itu tidak diadopsi di Tata Kelola.
+        // Path aplikasi dari SCRIPT_NAME. Ekuivalensi pola docroot:
+        //   docroot -> public/                 SCRIPT_NAME=/index.php      -> '/'
+        //   docroot -> root proyek + root .htaccess
+        //                                        SCRIPT_NAME=/public/index.php -> '/'
+        //   aplikasi di subfolder + docroot public/  /satker/index.php     -> '/satker/'
+        //   subfolder + docroot root proyek    /satker/public/index.php   -> '/satker/'
+        // Tanpa normalisasi ini, pola root akan terkunci ke baseURL berisi
+        // '/public/' di .env hasil wizard dan semua site_url() ikut /public.
         $scriptName = (string) ($_SERVER['SCRIPT_NAME'] ?? '');
         $path       = '';
         if ($scriptName !== '') {
             $dir = dirname(str_replace('\\', '/', $scriptName));
             if ($dir !== '' && $dir !== '/' && $dir !== '.') {
-                $path = '/' . trim($dir, '/') . '/';
+                $dir  = '/' . trim($dir, '/');
+                $path = (str_ends_with($dir, '/public') ? substr($dir, 0, -strlen('/public')) : $dir) . '/';
+                if ($path === '//') {
+                    $path = '/';
+                }
+                if (substr($path, 0, 2) === '//') {
+                    $path = substr($path, 1);
+                }
             }
         }
 
