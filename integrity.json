@@ -1,6 +1,6 @@
 {
-    "build": 33,
-    "name": "1.0.32",
+    "build": 34,
+    "name": "1.0.33",
     "files": {
         ".gitignore": "635d28bfec994f49f48ab0e17aa7f8ba0f66fb2626d872812ceb98a492e6f19f",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -74,7 +74,7 @@
         "app/Controllers/LeavePermitController.php": "0d798d21979ff9003c6630c29909494023b497f215e6bdd7f97f4fc0a6f58076",
         "app/Controllers/LeaveTypeController.php": "5b3c2e2a4f7c005c142e7a481efab050c4768edee2747bae9a84b459ce43c9a5",
         "app/Controllers/LeaveVerifyController.php": "f24b8f18914de79a486e89d4826ec1a53879c255c6ed3640cd6c80e359215e2b",
-        "app/Controllers/NotificationController.php": "f3b06aac315af2c10d74f3b231ff18466826eadfee66b4d7a3138ac95403ec14",
+        "app/Controllers/NotificationController.php": "11bb59fc0992b4c8c4cc4fa964ee3d3059fda24a05a6586a016c3f73a2dc7d2a",
         "app/Controllers/PositionController.php": "fd4925cfa05345f82b4c64a2ea89155d73e8d5cbebf39291383ec00734866e87",
         "app/Controllers/ProfileController.php": "0d32f392d6adc12a39a63c2ed87ea6c9e420d1b74902d49adf4a4768bd07e3f8",
         "app/Controllers/RoleController.php": "06032b0dc8b7e288beb07f65817e926118fe7ffebb970cd7e2e9d27dbba7520b",
@@ -137,7 +137,7 @@
         "app/Libraries/AttendanceService.php": "539760bd60dfaeded34efd1f2b10fffc862b9e7a627595308e08cc002bce5145",
         "app/Libraries/AuditLog.php": "a8144f33003ec8ecb289e877ffa947cc52a05cb3b8bf8a869de69c4711ec87b2",
         "app/Libraries/Delegations.php": "246270c8fa94e5ef8f9bc84d77a47ada8f52411accaab349b4cd1f753551bed8",
-        "app/Libraries/FcmClient.php": "b56022913c19146434dbfb649a41bfbaee7b4040ab4a3100bce5e45e4f5ece06",
+        "app/Libraries/FcmClient.php": "60602e4dd572ea258b67303137b0aee689b067c01736c63235c1ae395e8ab79c",
         "app/Libraries/InstallerService.php": "25146f7eab832ec4fe423e778d1f9051064d7bb9e86cf2553066ccd931f3b063",
         "app/Libraries/Integrity.php": "40a914cb424da1380d9783605c273fc86b78a1e00cce9a8f821e508279f00517",
         "app/Libraries/LeaveCalculator.php": "603d3ef9a10b894f293ee6ba46702fb5d34710355a0c1d4156f8fe132d5d38b8",

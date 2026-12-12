@@ -1,7 +1,17 @@
 {
-    "build": 33,
-    "name": "1.0.32",
+    "build": 34,
+    "name": "1.0.33",
     "releases": [
+        {
+            "build": 34,
+            "name": "1.0.33",
+            "version": "2026-12-12",
+            "notes": "Perbaiki FCM Web: pesan data-only agar tidak tampil ganda di perangkat",
+            "files": [
+                "app/Controllers/NotificationController.php",
+                "app/Libraries/FcmClient.php"
+            ]
+        },
         {
             "build": 33,
             "name": "1.0.32",

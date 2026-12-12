@@ -105,14 +105,26 @@ class FcmClient
                 $webpush['fcm_options'] = ['link' => $url];
             }
 
+            // PENTING: jangan sertakan blok "notification" di sini.
+            // Pada Web Push, bila payload membawa "notification", FCM
+            // menampilkan notifikasi otomatis DAN onBackgroundMessage()
+            // di service worker juga dipanggil — hasilnya SATU pesan
+            // kiriman dapat tampil DUA kali di perangkat. Karena
+            // service worker sudah menampilkan notifikasi sendiri
+            // (NotificationController::firebaseWorker), pesan dikirim
+            // data-only: title/body/url hanya lewat "data", dan
+            // service worker yang membacanya untuk showNotification().
+            // $stringData adalah array<string,string> — biarkan;
+            // 'title'/'body'/'url' di dalamnya adalah data kustom yang
+            // aman (tidak memicu tampilan otomatis FCM).
             $payload = [
                 'message' => [
-                    'token'        => $token,
-                    'notification' => [
+                    'token'   => $token,
+                    'data'    => array_merge($stringData, [
                         'title' => mb_substr($title, 0, 120),
                         'body'  => mb_substr($body, 0, 300),
-                    ],
-                    'data'    => $stringData,
+                        'url'   => $url,
+                    ]),
                     'webpush' => $webpush,
                 ],
             ];
