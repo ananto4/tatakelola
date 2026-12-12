@@ -30,6 +30,10 @@ $routes->post('logout', 'Auth::logout');
 // Logo satker: publik (tampil juga di halaman login), file dari writable/branding.
 $routes->get('pengaturan/logo', 'InstitutionController::logo');
 
+// Service worker FCM di scope root origin (publik, di-inject dari .env).
+// Wajib tanpa auth agar browser bisa mendaftarkannya.
+$routes->get('firebase-messaging-sw.js', 'NotificationController::firebaseWorker');
+
 // Verifikasi publik Surat Izin Cuti via QR/token (tanpa login; setiap akses tercatat).
 $routes->get('verify-leave/([a-f0-9-]{36})', 'LeaveVerifyController::verify/$1');
 $routes->get('verify-leave', 'LeaveVerifyController::verify/');
@@ -191,6 +195,8 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('baca-semua', 'NotificationController::readAll');
         $routes->post('perangkat-daftar', 'NotificationController::registerDevice');
         $routes->post('perangkat-hapus', 'NotificationController::unregisterDevice');
+        $routes->post('fcm-daftar', 'NotificationController::registerFcmDevice');
+        $routes->post('fcm-hapus', 'NotificationController::unregisterFcmDevice');
     });
 
     // Profil pengguna yang login (data milik sendiri; termasuk onesignal_id & ganti sandi).

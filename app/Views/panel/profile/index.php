@@ -226,7 +226,37 @@ $avatarText = mb_strtoupper(mb_substr(trim((string) ($displayName ?? 'P')) ?: 'P
             </thead>
             <tbody>
                 <tr>
-                    <td>Status Push Perangkat</td>
+                    <td>Status Push FCM (Utama)</td>
+                    <td>
+                        <?php if (($fcmTokenMask ?? '') !== ''): ?>
+                            <span class="badge badge-success">Terdaftar</span>
+                        <?php else: ?>
+                            <span class="badge badge-warning">Belum Terdaftar</span>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+                <tr>
+                    <td><code>fcm_token</code> (ter-sensor)</td>
+                    <td>
+                        <?php if (($fcmTokenMask ?? '') !== ''): ?>
+                            <code style="overflow-wrap:anywhere;"><?= esc((string) $fcmTokenMask) ?></code>
+                        <?php else: ?>
+                            - <small style="color:var(--text-muted);">(belum ada perangkat yang opt-in FCM)</small>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+                <tr>
+                    <td>Konfigurasi Server FCM</td>
+                    <td>
+                        <?php if (! empty($fcmReady)): ?>
+                            <span class="badge badge-success">Aktif</span>
+                        <?php else: ?>
+                            <span class="badge badge-secondary">Belum Dikonfigurasi</span>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+                <tr>
+                    <td>Status Push OneSignal (Cadangan)</td>
                     <td>
                         <?php if ($onesignalId !== ''): ?>
                             <span class="badge badge-success">Terdaftar</span>
@@ -266,9 +296,12 @@ $avatarText = mb_strtoupper(mb_substr(trim((string) ($displayName ?? 'P')) ?: 'P
         </table>
     </div>
     <p style="margin:.85rem 0 0; font-size:.88rem; color:var(--text-muted);">
-        <code>onesignal_id</code> adalah Player ID perangkat terakhir yang menekan
-        <strong>Aktifkan Notifikasi Push</strong> pada halaman Notifikasi. Nilai ini hanya milik akun Anda dan
-        hanya tampil di profil Anda sendiri. Pendaftaran dan penghapusan perangkat dilakukan di
+        Urutan pengiriman push sekarang: <strong>FCM dulu</strong>, lalu OneSignal sebagai cadangan server.
+        <code>fcm_token</code> adalah token Firebase perangkat terakhir yang menekan
+        <strong>Aktifkan Push FCM</strong> pada halaman Notifikasi — ditampilkan ter-sensor karena
+        merupakan kredensial perangkat. <code>onesignal_id</code> adalah Player ID cadangan.
+        Nilai-nilai ini hanya milik akun Anda dan hanya tampil di profil Anda sendiri.
+        Pendaftaran dan penghapusan perangkat dilakukan di
         <a href="<?= site_url('panel/notifikasi') ?>">halaman Notifikasi</a>; push hanya bekerja bila situs dibuka lewat HTTPS dan izin notifikasi browser diberikan.
     </p>
 </section>

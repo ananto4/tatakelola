@@ -32,6 +32,26 @@
 </section>
 
 <?php if ($onesignalEnabled): ?>
+<?php if (! empty($fcmEnabled)): ?>
+<section class="card" style="margin-bottom: 1.25rem;" aria-label="Notifikasi push FCM perangkat">
+    <h3 style="margin:0 0 .4rem; font-size:1rem;">Notifikasi Push Firebase (FCM) di Perangkat Ini</h3>
+    <p style="margin:0 0 .75rem; font-size:.88rem; color:var(--text-muted);">
+        Metode pengiriman utama sekarang Firebase Cloud Messaging. Aktifkan bila ingin menerima
+        pemberitahuan di perangkat ini lewat FCM; tombol OneSignal di bawah tetap berfungsi sebagai cadangan.
+        <?= ! empty($fcmServerReady) ? '' : 'Catatan: pengiriman dari server (service account) belum dikonfigurasi administrator — token akan tersimpan, push mulai terkirim setelah itu selesai.' ?>
+    </p>
+    <div class="flex-between wrap gap-2" style="align-items:center;">
+        <span id="fcmStatus" style="font-size:.9rem;">
+            <?= ! empty($fcmSubscribed) ? 'Perangkat ini sudah terdaftar untuk push FCM.' : 'Perangkat ini belum terdaftar untuk push FCM.' ?>
+        </span>
+        <span class="flex gap-2">
+            <button class="btn btn-primary btn-sm" type="button" id="fcmEnable">Aktifkan Push FCM</button>
+            <button class="btn btn-outline btn-sm" type="button" id="fcmDisable">Nonaktifkan FCM di Perangkat Ini</button>
+        </span>
+    </div>
+    <p id="fcmMsg" style="margin:.6rem 0 0; font-size:.85rem; color:var(--text-muted);"></p>
+</section>
+<?php endif; ?>
 <section class="card" style="margin-bottom: 1.25rem;" aria-label="Notifikasi push perangkat">
     <h3 style="margin:0 0 .4rem; font-size:1rem;">Notifikasi Push di Perangkat Ini</h3>
     <p style="margin:0 0 .75rem; font-size:.88rem; color:var(--text-muted);">
@@ -253,6 +273,120 @@ window.OneSignalDeferred = window.OneSignalDeferred || [];
                 })
                 .catch(function () { setMsg('Gagal menghubungi server.', false); });
         });
+    }
+})();
+</script>
+<?php endif; ?>
+
+<?php if (! empty($fcmEnabled)): ?>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>
+<script>
+(function () {
+    var fmsg = document.getElementById('fcmMsg');
+    var fstatus = document.getElementById('fcmStatus');
+    var enableBtn = document.getElementById('fcmEnable');
+    var disableBtn = document.getElementById('fcmDisable');
+    function setFcmMsg(text, ok) {
+        if (!fmsg) return;
+        fmsg.textContent = text;
+        fmsg.style.color = ok ? 'var(--success, #137333)' : 'var(--danger, #b3261e)';
+    }
+    function fcsrf() {
+        var el = document.querySelector('input[name="csrf_test_name"]');
+        return { inputName: el ? el.name : 'csrf_test_name', token: el ? el.value : '' };
+    }
+    function refreshFcmCsrf(res) {
+        var t = res.headers.get('X-CSRF-TOKEN');
+        var el = document.querySelector('input[name="csrf_test_name"]');
+        if (t && el) el.value = t;
+    }
+    function postFcm(url, token) {
+        var c = fcsrf();
+        var body = new URLSearchParams();
+        if (c.inputName) body.set(c.inputName, c.token);
+        if (token !== undefined) body.set('fcm_token', token);
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+            body: body.toString()
+        });
+    }
+    function saveFcmToken(token) {
+        return postFcm('<?= site_url('panel/notifikasi/fcm-daftar') ?>', token)
+            .then(function (r) { refreshFcmCsrf(r); return r.json(); })
+            .then(function (j) {
+                if (j && j.ok) {
+                    if (fstatus) fstatus.textContent = 'Perangkat ini sudah terdaftar untuk push FCM.';
+                    return true;
+                }
+                return false;
+            });
+    }
+    function messaging() {
+        var config = {
+            apiKey: <?= json_encode((string) env('fcm.api_key')) ?>,
+            authDomain: <?= json_encode((string) env('fcm.auth_domain')) ?>,
+            projectId: <?= json_encode((string) ($fcmProjectId ?? '')) ?>,
+            storageBucket: <?= json_encode((string) env('fcm.storage_bucket')) ?>,
+            messagingSenderId: <?= json_encode((string) env('fcm.messaging_sender_id')) ?>,
+            appId: <?= json_encode((string) env('fcm.web_app_id')) ?>
+        };
+        if (!window.firebase) throw new Error('SDK Firebase belum termuat.');
+        if (!firebase.apps.length) firebase.initializeApp(config);
+        return firebase.messaging();
+    }
+    if (enableBtn) {
+        enableBtn.addEventListener('click', function () {
+            var m;
+            try { m = messaging(); }
+            catch (e) { setFcmMsg('SDK Firebase belum termuat. Periksa koneksi internet.', false); return; }
+            Notification.requestPermission()
+                .then(function (perm) {
+                    if (perm !== 'granted') {
+                        setFcmMsg('Izin notifikasi belum diberikan atau ditolak di browser.', false);
+                        return null;
+                    }
+                    return navigator.serviceWorker.register('<?= esc(base_url('firebase-messaging-sw.js')) ?>', { scope: '/' })
+                        .then(function (reg) {
+                            return m.getToken({
+                                vapidKey: <?= json_encode((string) ($fcmVapidKey ?? '')) ?>,
+                                serviceWorkerRegistration: reg
+                            });
+                        });
+                })
+                .then(function (token) {
+                    if (!token) return null;
+                    return saveFcmToken(token).then(function (ok) {
+                        setFcmMsg(ok ? 'Push FCM aktif di perangkat ini.' : 'Gagal mendaftarkan perangkat ke server.', ok);
+                    });
+                })
+                .catch(function () {
+                    setFcmMsg('Tidak dapat mengaktifkan push FCM. Pastikan situs dibuka lewat HTTPS dan izin browser diizinkan.', false);
+                });
+        });
+    }
+    if (disableBtn) {
+        disableBtn.addEventListener('click', function () {
+            postFcm('<?= site_url('panel/notifikasi/fcm-hapus') ?>')
+                .then(function (r) { refreshFcmCsrf(r); return r.json(); })
+                .then(function (j) {
+                    if (j && j.ok) {
+                        setFcmMsg('Token FCM dinonaktifkan di server untuk perangkat ini.', true);
+                        if (fstatus) fstatus.textContent = 'Perangkat ini belum terdaftar untuk push FCM.';
+                    } else {
+                        setFcmMsg('Gagal menonaktifkan token FCM di server.', false);
+                    }
+                })
+                .catch(function () { setFcmMsg('Gagal menghubungi server.', false); });
+        });
+    }
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistration('/')
+            .then(function (reg) { return reg ? messaging().getToken({ vapidKey: <?= json_encode((string) ($fcmVapidKey ?? '')) ?>, serviceWorkerRegistration: reg }) : null; })
+            .then(function (token) { if (token) return saveFcmToken(token); })
+            .catch(function () { });
     }
 })();
 </script>

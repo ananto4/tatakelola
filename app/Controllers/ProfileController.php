@@ -48,7 +48,7 @@ class ProfileController extends Controller
 
         $user = $db->table('users u')
             ->select('u.id, u.employee_id, u.username, u.email, u.role, u.is_active,
-                      u.must_change_password, u.onesignal_id, u.last_login_at, u.last_login_ip,
+                      u.must_change_password, u.onesignal_id, u.fcm_token, u.last_login_at, u.last_login_ip,
                       u.created_at, u.updated_at')
             ->where('u.id', $userId)
             ->get()
@@ -91,6 +91,13 @@ class ProfileController extends Controller
         }
 
         $onesignalId = trim((string) ($user['onesignal_id'] ?? ''));
+        $fcmToken    = trim((string) ($user['fcm_token'] ?? ''));
+        // Token FCM adalah kredensial perangkat — tampilkan ter-sensor
+        // (12 karakter awal + …) agar tidak mudah disalahgunakan bila
+        // screenshot profil tersebar; nilai penuh tetap di DB.
+        $fcmTokenMask = $fcmToken !== ''
+            ? mb_substr($fcmToken, 0, 12) . '… (' . strlen($fcmToken) . ' karakter)'
+            : '';
 
         return view('panel/profile/index', [
             'title'           => 'Profil Saya — Tata Kelola',
@@ -104,6 +111,8 @@ class ProfileController extends Controller
             'primaryRole'     => UserModel::primaryRole($roles),
             'onesignalId'     => $onesignalId,
             'onesignalReady'  => \App\Libraries\OneSignalClient::configured(),
+            'fcmTokenMask'    => $fcmTokenMask,
+            'fcmReady'        => \App\Libraries\FcmClient::configured(),
             'unreadCount'     => $unread,
             'mustChangePw'    => (bool) ($user['must_change_password'] ?? false),
             'isActive'        => (bool) ($user['is_active'] ?? false),

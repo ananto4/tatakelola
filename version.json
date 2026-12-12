@@ -1,7 +1,23 @@
 {
-    "build": 29,
-    "name": "1.0.28",
+    "build": 30,
+    "name": "1.0.29",
     "releases": [
+        {
+            "build": 30,
+            "name": "1.0.29",
+            "version": "2026-12-12",
+            "notes": "Migrasi push ke FCM (utama) + OneSignal fallback, migrasi 000030",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/NotificationController.php",
+                "app/Controllers/ProfileController.php",
+                "app/Database/Migrations/2026-12-11-000030_AddFcmTokenToUsers.php",
+                "app/Libraries/FcmClient.php",
+                "app/Libraries/Notifier.php",
+                "app/Views/panel/notifications/index.php",
+                "app/Views/panel/profile/index.php"
+            ]
+        },
         {
             "build": 29,
             "name": "1.0.28",

@@ -8,7 +8,14 @@ use Config\Database;
 use Throwable;
 
 /**
- * Pusat pembuatan notifikasi inbox + dispatch OneSignal opsional.
+ * Pusat pembuatan notifikasi inbox + dispatch push opsional.
+ *
+ * Urutan dispatch (fail-silent, tidak pernah menggagalkan transaksi):
+ *  1. FCM (bila user punya users.fcm_token dan FcmClient siap) —
+ *     token ditolak FCM (invalid_token) dibersihkan dari DB.
+ *  2. OneSignal (fallback server) bila user punya onesignal_id —
+ *     tetap dikirim sampai kolom itu di-null-kan manual (migrasi
+ *     bertahap; FCM dan OneSignal boleh aktif bersamaan).
  *
  * Kontrak:
  *  - Penerima selalu user_id (bukan employee_id). Helper di bawah
@@ -231,29 +238,48 @@ class Notifier
     }
 
     /**
-     * Push OneSignal bila user punya onesignal_id dan kredensial siap.
-     * URL relatif diubah ke URL absolut memakai baseURL .env.
+     * Dispatch push bila kredensial siap. URL relatif diubah ke URL
+     * absolut memakai baseURL .env. Urutan: FCM dulu (dengan pembersihan
+     * token invalid), lalu OneSignal sebagai fallback server.
      */
     private static function pushIfConfigured(int $userId, string $title, string $body, string $url, array $data): void
     {
         try {
-            if (! OneSignalClient::configured()) {
+            if (! FcmClient::configured() && ! OneSignalClient::configured()) {
                 return;
             }
 
-            $user = (new UserModel())->find($userId);
-            $subId = trim((string) ($user['onesignal_id'] ?? ''));
-            if ($subId === '') {
-                return;
-            }
-
+            $user   = (new UserModel())->find($userId);
             $absUrl = $url;
             if ($url !== '' && ! preg_match('#^https?://#i', $url)) {
                 helper('url');
                 $absUrl = site_url(ltrim($url, '/'));
             }
 
-            OneSignalClient::sendToSubscription($subId, $title, $body, $absUrl, $data);
+            $sentViaFcm = false;
+            if (FcmClient::configured()) {
+                $fcmToken = trim((string) ($user['fcm_token'] ?? ''));
+                if ($fcmToken !== '') {
+                    $status = FcmClient::sendToToken($fcmToken, $title, $body, $absUrl, $data);
+                    if ($status === 'sent') {
+                        $sentViaFcm = true;
+                    } elseif ($status === 'invalid_token') {
+                        // Token perangkat sudah tidak valid — bersihkan
+                        // agar tidak dicoba terus. Kegagalan bersih-bersih
+                        // tidak menggagalkan notifikasi (inbox sudah dibuat).
+                        Database::connect()->table('users')
+                            ->where('id', $userId)
+                            ->update(['fcm_token' => null, 'updated_at' => date('Y-m-d H:i:s')]);
+                    }
+                }
+            }
+
+            if (! $sentViaFcm && OneSignalClient::configured()) {
+                $subId = trim((string) ($user['onesignal_id'] ?? ''));
+                if ($subId !== '') {
+                    OneSignalClient::sendToSubscription($subId, $title, $body, $absUrl, $data);
+                }
+            }
         } catch (Throwable $e) {
             log_message('warning', 'Notifier push gagal user ' . $userId . ': ' . $e->getMessage());
         }
