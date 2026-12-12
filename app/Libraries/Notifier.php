@@ -238,6 +238,51 @@ class Notifier
     }
 
     /**
+     * Kirim push uji FCM eksplisit ke satu user dan kembalikan statusnya:
+     * 'sent' | 'invalid_token' | 'no_token' | 'not_configured' | 'failed'.
+     * Berbeda dengan notifyUser(): tidak membuat baris inbox, hanya push,
+     * agar tombol uji di Profil/Akun Pengguna melaporkan hasil kirim nyata.
+     * Token invalid dibersihkan dari DB seperti dispatch biasa.
+     */
+    public static function sendFcmTest(int $userId): string
+    {
+        if ($userId <= 0) {
+            return 'failed';
+        }
+        if (! FcmClient::configured()) {
+            return 'not_configured';
+        }
+
+        try {
+            $user  = (new UserModel())->find($userId);
+            $token = trim((string) ($user['fcm_token'] ?? ''));
+            if (! $user || $token === '') {
+                return 'no_token';
+            }
+
+            helper('url');
+            $status = FcmClient::sendToToken(
+                $token,
+                'Uji Notifikasi FCM',
+                'Ini pesan uji dari Tata Kelola (' . date('d/m/Y H:i') . '). Abaikan bila tidak melakukan pengujian.',
+                site_url('panel/notifikasi'),
+                ['type' => 'fcm_test', 'test' => '1']
+            );
+
+            if ($status === 'invalid_token') {
+                Database::connect()->table('users')
+                    ->where('id', $userId)
+                    ->update(['fcm_token' => null, 'updated_at' => date('Y-m-d H:i:s')]);
+            }
+
+            return $status;
+        } catch (Throwable $e) {
+            log_message('warning', 'Notifier uji FCM gagal user ' . $userId . ': ' . $e->getMessage());
+            return 'failed';
+        }
+    }
+
+    /**
      * Dispatch push bila kredensial siap. URL relatif diubah ke URL
      * absolut memakai baseURL .env. Urutan: FCM dulu (dengan pembersihan
      * token invalid), lalu OneSignal sebagai fallback server.

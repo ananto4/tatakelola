@@ -180,6 +180,38 @@ class ProfileController extends Controller
         return $back->with('success', 'Kata sandi berhasil diubah.');
     }
 
+    /**
+     * Kirim push uji FCM ke perangkat sendiri (hanya bila sudah opt-in).
+     * Siapa pun yang login boleh menguji perangkatnya sendiri; target
+     * selalu dari sesi — tidak ada parameter ID di URL (anti-IDOR).
+     */
+    public function testFcm()
+    {
+        helper(['url', 'form']);
+
+        $userId = (int) (session()->get('user_id') ?? 0);
+        if ($userId <= 0) {
+            return redirect()->to(site_url('login'));
+        }
+
+        $back   = redirect()->to(site_url('panel/profil'));
+        $status = \App\Libraries\Notifier::sendFcmTest($userId);
+
+        try {
+            AuditLog::record('profile.fcm_test', 'user', $userId, ['hasil' => $status]);
+        } catch (Throwable $e) {
+            log_message('warning', 'Audit uji FCM profil gagal: ' . $e->getMessage());
+        }
+
+        return match ($status) {
+            'sent'          => $back->with('success', 'Uji notifikasi FCM terkirim ke perangkat ini. Bila tidak muncul, pastikan panel/browser tidak memblokir notifikasi lalu coba lagi.'),
+            'invalid_token' => $back->with('error', 'Token FCM perangkat ini sudah tidak valid dan telah dihapus dari akun. Aktifkan ulang push FCM dari halaman Notifikasi.'),
+            'no_token'      => $back->with('error', 'Perangkat ini belum terdaftar untuk push FCM. Aktifkan dulu dari halaman Notifikasi.'),
+            'not_configured' => $back->with('error', 'Pengiriman FCM dari server belum dikonfigurasi administrator.'),
+            default         => $back->with('error', 'Uji notifikasi FCM gagal dikirim. Coba lagi beberapa saat atau hubungi administrator.'),
+        };
+    }
+
     private function employeePhotoUrl(?array $employee): string
     {
         $path = trim((string) ($employee['photo_path'] ?? ''));

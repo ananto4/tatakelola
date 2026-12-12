@@ -24,7 +24,7 @@ class UserController extends Controller
         $status  = trim((string) ($this->request->getGet('status') ?? ''));
 
         $builder = $db->table('users u')
-            ->select('u.id, u.employee_id, u.username, u.email, u.role, u.is_active, u.must_change_password, u.failed_login_attempts, u.locked_until, u.last_login_at, u.last_login_ip, e.nip, e.full_name, e.front_title, e.back_title')
+            ->select('u.id, u.employee_id, u.username, u.email, u.role, u.is_active, u.must_change_password, u.failed_login_attempts, u.locked_until, u.last_login_at, u.last_login_ip, u.fcm_token, e.nip, e.full_name, e.front_title, e.back_title')
             ->join('employees e', 'e.id = u.employee_id', 'left')
             ->orderBy('u.is_active', 'DESC')
             ->orderBy('u.username', 'ASC');
@@ -368,6 +368,48 @@ class UserController extends Controller
 
         return redirect()->to(site_url('panel/users'))
             ->with('success', 'Akun pengguna berhasil dihapus.');
+    }
+
+    /**
+     * Kirim push uji FCM ke akun target (hanya di grup permission user.manage
+     * + AccessGuard::canManageUser). Tombol hanya tampil bila target sudah
+     * punya fcm_token.
+     */
+    public function testFcm(int $id)
+    {
+        helper(['url', 'form']);
+
+        $userModel = new UserModel();
+        $existing  = $userModel->find($id);
+
+        if (! $existing) {
+            throw PageNotFoundException::forPageNotFound('Akun pengguna tidak ditemukan.');
+        }
+
+        if (! AccessGuard::canManageUser($id)) {
+            AccessGuard::denied('fcm_test', $id);
+
+            return redirect()->to(site_url('panel/users'))
+                ->with('error', 'Akun ini memiliki peran di luar hak akses Anda. Hanya Administrator yang dapat mengelolanya.');
+        }
+
+        $status = \App\Libraries\Notifier::sendFcmTest($id);
+
+        try {
+            AuditLog::record('user.fcm_test', 'user', $id, ['hasil' => $status]);
+        } catch (Throwable $e) {
+            log_message('warning', 'Audit uji FCM akun gagal: ' . $e->getMessage());
+        }
+
+        $back = redirect()->to(site_url('panel/users'));
+
+        return match ($status) {
+            'sent'          => $back->with('success', 'Uji notifikasi FCM terkirim ke perangkat akun ' . (string) ($existing['username'] ?? $id) . '.'),
+            'invalid_token' => $back->with('error', 'Token FCM akun ' . (string) ($existing['username'] ?? $id) . ' sudah tidak valid dan telah dihapus. Minta pengguna mengaktifkan ulang push FCM.'),
+            'no_token'      => $back->with('error', 'Akun ini belum terdaftar untuk push FCM.'),
+            'not_configured' => $back->with('error', 'Pengiriman FCM dari server belum dikonfigurasi administrator.'),
+            default         => $back->with('error', 'Uji notifikasi FCM gagal dikirim. Coba lagi beberapa saat.'),
+        };
     }
 
     private function getAvailableEmployees(?int $includeEmployeeId = null): array

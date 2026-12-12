@@ -1,7 +1,21 @@
 {
-    "build": 30,
-    "name": "1.0.29",
+    "build": 31,
+    "name": "1.0.30",
     "releases": [
+        {
+            "build": 31,
+            "name": "1.0.30",
+            "version": "2026-12-12",
+            "notes": "Tombol uji notifikasi FCM di profil dan akun pengguna + blokir kredensial SA di gitignore",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/ProfileController.php",
+                "app/Controllers/UserController.php",
+                "app/Libraries/Notifier.php",
+                "app/Views/panel/profile/index.php",
+                "app/Views/panel/users/index.php"
+            ]
+        },
         {
             "build": 30,
             "name": "1.0.29",

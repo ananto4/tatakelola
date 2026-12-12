@@ -59,6 +59,7 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('(:num)/edit', 'UserController::edit/$1');
         $routes->post('(:num)/update', 'UserController::update/$1');
         $routes->post('(:num)/hapus', 'UserController::delete/$1');
+        $routes->post('(:num)/uji-fcm', 'UserController::testFcm/$1');
     });
 
     // Organisasi: unit kerja & jabatan
@@ -203,5 +204,6 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
     $routes->group('profil', static function ($routes) {
         $routes->get('/', 'ProfileController::index');
         $routes->post('ganti-sandi', 'ProfileController::changePassword');
+        $routes->post('uji-fcm', 'ProfileController::testFcm');
     });
 });

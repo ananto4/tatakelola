@@ -295,6 +295,15 @@ $avatarText = mb_strtoupper(mb_substr(trim((string) ($displayName ?? 'P')) ?: 'P
             </tbody>
         </table>
     </div>
+    <?php if (($fcmTokenMask ?? '') !== ''): ?>
+    <div style="margin-top: 1rem;">
+        <form method="post" action="<?= site_url('panel/profil/uji-fcm') ?>" style="display: inline;">
+            <?= csrf_field() ?>
+            <button class="btn btn-primary btn-sm" type="submit">Kirim Uji Notifikasi FCM ke Perangkat Ini</button>
+        </form>
+        <span style="font-size: 0.85rem; color: var(--text-muted);">Push uji dikirim ke token FCM perangkat terakhir Anda.</span>
+    </div>
+    <?php endif; ?>
     <p style="margin:.85rem 0 0; font-size:.88rem; color:var(--text-muted);">
         Urutan pengiriman push sekarang: <strong>FCM dulu</strong>, lalu OneSignal sebagai cadangan server.
         <code>fcm_token</code> adalah token Firebase perangkat terakhir yang menekan
