@@ -1,7 +1,17 @@
 {
-    "build": 34,
-    "name": "1.0.33",
+    "build": 35,
+    "name": "1.0.34",
     "releases": [
+        {
+            "build": 35,
+            "name": "1.0.34",
+            "version": "2026-12-12",
+            "notes": "Urutan jabatan hierarki dari jabatan tanpa induk",
+            "files": [
+                "app/Controllers/PositionController.php",
+                "app/Views/panel/organization/positions_index.php"
+            ]
+        },
         {
             "build": 34,
             "name": "1.0.33",

@@ -47,10 +47,55 @@ class PositionController extends Controller
         }
 
         $total = (int) $builder->countAllResults(false);
-        $rows  = $builder->orderBy('wu.name', 'ASC')->orderBy('p.display_order', 'ASC')->orderBy('p.name', 'ASC')
-            ->limit(self::PER_PAGE, ($page - 1) * self::PER_PAGE)
-            ->get()
-            ->getResultArray();
+
+        // Urutan hierarki: jabatan tanpa induk (Ketua) pertama, lalu turunannya
+        // berjenjang. Daftar diflatten dari seluruh hasil filter, lalu dipotong
+        // sesuai halaman — pagination tetap benar terhadap urutan pohon.
+        $allRows = $builder->get()->getResultArray();
+
+        // Di dalam satu induk, saudara kandung mengikuti display_order lalu nama.
+        $childrenOf = [];
+        foreach ($allRows as $r) {
+            $p = ! empty($r['parent_position_id']) ? (int) $r['parent_position_id'] : 0;
+            $childrenOf[$p][] = $r;
+        }
+        foreach ($childrenOf as &$siblings) {
+            usort($siblings, static function (array $a, array $b): int {
+                $byOrder = (int) ($a['display_order'] ?? 0) <=> (int) ($b['display_order'] ?? 0);
+                return $byOrder !== 0 ? $byOrder : strcasecmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''));
+            });
+        }
+        unset($siblings);
+
+        $byId = [];
+        foreach ($allRows as $r) {
+            $byId[(int) $r['id']] = $r;
+        }
+
+        $ordered = [];
+        $walk    = static function (int $parentId, int $depth) use (&$walk, &$ordered, $childrenOf, $byId): void {
+            foreach ($childrenOf[$parentId] ?? [] as $child) {
+                $id        = (int) $child['id'];
+                $ordered[] = $byId[$id] + ['depth' => $depth];
+                $walk($id, $depth + 1);
+            }
+        };
+        $walk(0, 0);
+
+        // Node yang hanya terjangkau lewat siklus / induk terfilter: tampilkan
+        // di posisi akar relatif agar tidak hilang dari daftar.
+        $seen = [];
+        foreach ($ordered as $r) {
+            $seen[(int) $r['id']] = true;
+        }
+        foreach ($allRows as $r) {
+            if (! isset($seen[(int) $r['id']])) {
+                $ordered[] = $r + ['depth' => 0];
+                $seen[(int) $r['id']] = true;
+            }
+        }
+
+        $rows = array_slice($ordered, ($page - 1) * self::PER_PAGE, self::PER_PAGE);
 
         return view('panel/organization/positions_index', [
             'title'       => 'Jabatan — Tata Kelola',

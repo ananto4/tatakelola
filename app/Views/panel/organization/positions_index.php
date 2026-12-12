@@ -74,7 +74,7 @@
                     <tr>
                         <td><code><?= esc((string) $p['code']) ?></code></td>
                         <td>
-                            <div style="font-weight: 700;"><?= esc((string) $p['name']) ?></div>
+                            <div style="font-weight: 700; padding-left: <?= str_repeat('1.25rem', (int) ($p['depth'] ?? 0)) ?>;"><?= esc((string) $p['name']) ?></div>
                             <div style="font-size: 0.78rem; color: var(--text-muted);">
                                 <?= esc((string) ($p['echelon_level'] ?? '')) ?>
                                 <?php if ((int) $p['is_unit_head'] === 1): ?> &bull; Pimpinan unit<?php endif; ?>

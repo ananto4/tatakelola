@@ -1,6 +1,6 @@
 {
-    "build": 34,
-    "name": "1.0.33",
+    "build": 35,
+    "name": "1.0.34",
     "files": {
         ".gitignore": "3cd99d78c0b1266148e1f5b2ebb49e57b15860a346f27405050582da784edf3e",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -75,7 +75,7 @@
         "app/Controllers/LeaveTypeController.php": "5b3c2e2a4f7c005c142e7a481efab050c4768edee2747bae9a84b459ce43c9a5",
         "app/Controllers/LeaveVerifyController.php": "f24b8f18914de79a486e89d4826ec1a53879c255c6ed3640cd6c80e359215e2b",
         "app/Controllers/NotificationController.php": "11bb59fc0992b4c8c4cc4fa964ee3d3059fda24a05a6586a016c3f73a2dc7d2a",
-        "app/Controllers/PositionController.php": "fd4925cfa05345f82b4c64a2ea89155d73e8d5cbebf39291383ec00734866e87",
+        "app/Controllers/PositionController.php": "3517211d5c85a6a7cdf75f1fe58e39983312944da2cf10b0b0093ceefbd182d8",
         "app/Controllers/ProfileController.php": "0d32f392d6adc12a39a63c2ed87ea6c9e420d1b74902d49adf4a4768bd07e3f8",
         "app/Controllers/RoleController.php": "06032b0dc8b7e288beb07f65817e926118fe7ffebb970cd7e2e9d27dbba7520b",
         "app/Controllers/UpdaterController.php": "235569be61ae87f24173587b36f029bbc9408174de07088b27f760838f7cbe6f",
@@ -223,7 +223,7 @@
         "app/Views/panel/leaves/show.php": "ab67248f68d0f9f8c3e72c27ee4cdac06718250db0afed864dd180c38520213d",
         "app/Views/panel/notifications/index.php": "c1bccf1e85a216dde06daff65582893fc70bc8111d782b8cf9a94c32c0ef293b",
         "app/Views/panel/organization/position_form.php": "ea4ff7f2055148579f6126bce6a5a8ee0229096a0800d753dbc74c9b9d019883",
-        "app/Views/panel/organization/positions_index.php": "58ab7d6c2c1e0ffd25cb062b61aa75c397c94b8b913b0ca432c7f8bf36374ccf",
+        "app/Views/panel/organization/positions_index.php": "c73a5be6a627de80787739040019bc5467e591624b2fba40b17b69929a748d3b",
         "app/Views/panel/organization/tabs.php": "5a040fb7b3a0778f99da158bf6c0ba5816c23c3a2fc4d0e62ada94a89aa46b99",
         "app/Views/panel/organization/unit_form.php": "0d99d54f15d328c97dd3305e300af801ed8879dfe25b2e9bcf1bd886141baafc",
         "app/Views/panel/organization/units_index.php": "b2fd9cfb55e227b24a08dea99c82413032b4f6cc5c5781a79c42db48d160700a",
