@@ -1,7 +1,18 @@
 {
-    "build": 36,
-    "name": "1.0.35",
+    "build": 37,
+    "name": "1.0.36",
     "releases": [
+        {
+            "build": 37,
+            "name": "1.0.36",
+            "version": "2026-12-12",
+            "notes": "Badge jumlah antrean pada menu Persetujuan Cuti",
+            "files": [
+                "app/Config/Autoload.php",
+                "app/Helpers/approval_helper.php",
+                "app/Views/layouts/panel.php"
+            ]
+        },
         {
             "build": 36,
             "name": "1.0.35",

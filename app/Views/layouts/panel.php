@@ -205,6 +205,8 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             line-height: 20px;
             text-align: center;
         }
+        .sidebar-link { display: flex; align-items: center; gap: .5rem; }
+        .sidebar-link > span:last-child { flex: 1 1 auto; min-width: 0; }
         /* Tombol ☰ drawer: desktop selalu sembunyi (aturan di luar media
            query pun kalah oleh aturan ini karena style inline lebih akhir
            dari CSS eksternal); dibuka JS hanya pada lebar <=900px. */
@@ -263,6 +265,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals', 'notifications', 'profile'];
             $mainOpen = $hasActiveChild($mainKeys);
             $notifUnreadMenu = unread_notifications_count();
+            $pendingApprovalsMenu = can('leave.approval.access') ? pending_approvals_count() : 0;
             ?>
             <div class="nav-dropdown <?= $mainOpen ? 'is-open has-active' : '' ?>">
                 <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $mainOpen ? 'true' : 'false' ?>">
@@ -275,7 +278,16 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                         <?= $menuLink('leaves', site_url('panel/cuti'), 'Pengajuan Cuti') ?>
                         <?= $menuLink('leaves_create', site_url('panel/cuti/ajukan'), 'Ajukan Cuti Baru') ?>
                         <?php if (can('leave.approval.access')): ?>
-                            <?= $menuLink('approvals', site_url('panel/persetujuan'), 'Persetujuan Cuti') ?>
+                            <a class="sidebar-link<?= $activeMenu === 'approvals' ? ' active' : '' ?>"
+                               href="<?= esc(site_url('panel/persetujuan')) ?>"
+                               data-menu-item data-menu-label="persetujuan cuti"
+                               <?= $activeMenu === 'approvals' ? 'aria-current="page"' : '' ?>>
+                                <span class="nav-indicator" aria-hidden="true"></span>
+                                <span>Persetujuan Cuti</span>
+                                <?php if ($pendingApprovalsMenu > 0): ?>
+                                    <span class="sidebar-notif-count" title="<?= (int) $pendingApprovalsMenu ?> pengajuan menunggu tindakan Anda" aria-label="<?= (int) $pendingApprovalsMenu ?> pengajuan menunggu tindakan Anda"><?= $pendingApprovalsMenu > 99 ? '99+' : (int) $pendingApprovalsMenu ?></span>
+                                <?php endif; ?>
+                            </a>
                         <?php endif; ?>
                         <a class="sidebar-link<?= $activeMenu === 'notifications' ? ' active' : '' ?>"
                            href="<?= esc(site_url('panel/notifikasi')) ?>"
