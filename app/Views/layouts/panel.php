@@ -277,7 +277,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                         <?= $menuLink('dashboard', site_url('panel'), 'Dashboard') ?>
                         <?= $menuLink('leaves', site_url('panel/cuti'), 'Pengajuan Cuti') ?>
                         <?= $menuLink('leaves_create', site_url('panel/cuti/ajukan'), 'Ajukan Cuti Baru') ?>
-                        <?php if (can('leave.approval.access')): ?>
+                        <?php if (can('leave.approval.access', 'leave.permit.issue')): ?>
                             <a class="sidebar-link<?= $activeMenu === 'approvals' ? ' active' : '' ?>"
                                href="<?= esc(site_url('panel/persetujuan')) ?>"
                                data-menu-item data-menu-label="persetujuan cuti"

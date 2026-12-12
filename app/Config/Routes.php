@@ -126,7 +126,7 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('(:num)/hapus', 'LeaveTypeController::delete/$1');
     });
 
-    $routes->group('persetujuan', ['filter' => 'permission:leave.approval.access'], static function ($routes) {
+    $routes->group('persetujuan', ['filter' => 'permission:leave.approval.access,leave.permit.issue'], static function ($routes) {
         $routes->get('/', 'ApprovalController::index');
         $routes->get('(:num)', 'ApprovalController::detail/$1');
         $routes->post('(:num)/keputusan', 'ApprovalController::decide/$1');

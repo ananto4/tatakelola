@@ -23,6 +23,11 @@
             <a class="btn btn-sm <?= ($tab ?? 'queue') === 'queue' ? 'btn-primary' : 'btn-outline' ?>" href="<?= site_url('panel/persetujuan?tab=queue') ?>">
                 Antrean Aktif
             </a>
+            <?php if (! empty($canIssuePermit)): ?>
+                <a class="btn btn-sm <?= ($tab ?? 'queue') === 'approved' ? 'btn-primary' : 'btn-outline' ?>" href="<?= site_url('panel/persetujuan?tab=approved') ?>">
+                    Disetujui
+                </a>
+            <?php endif; ?>
             <a class="btn btn-sm <?= ($tab ?? 'queue') === 'history' ? 'btn-primary' : 'btn-outline' ?>" href="<?= site_url('panel/persetujuan?tab=history') ?>">
                 Riwayat Selesai
             </a>

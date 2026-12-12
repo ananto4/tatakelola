@@ -1,7 +1,19 @@
 {
-    "build": 37,
-    "name": "1.0.36",
+    "build": 38,
+    "name": "1.0.37",
     "releases": [
+        {
+            "build": 38,
+            "name": "1.0.37",
+            "version": "2026-12-12",
+            "notes": "Data approved untuk pemegang leave.permit.issue di Persetujuan Cuti",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/ApprovalController.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/approvals/index.php"
+            ]
+        },
         {
             "build": 37,
             "name": "1.0.36",

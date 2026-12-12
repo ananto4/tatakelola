@@ -31,6 +31,7 @@ class ApprovalController extends Controller
         $employeeId = $session->get('employee_id') ? (int) $session->get('employee_id') : null;
         $tab        = trim((string) ($this->request->getGet('tab') ?? 'queue'));
         $seesAll    = can('leave.verify');
+        $canIssue   = can('leave.permit.issue');
 
         $builder = $db->table('leave_requests lr')
             ->select('lr.*, lt.name AS leave_type_name, lt.code AS leave_type_code, e.nip, e.full_name, e.front_title, e.back_title,
@@ -41,17 +42,39 @@ class ApprovalController extends Controller
             ->orderBy('lr.submitted_at', 'ASC')
             ->orderBy('lr.id', 'DESC');
 
-        if ($tab === 'history') {
+        if ($tab === 'approved') {
+            // Daftar cuti yang sudah disetujui. Tab ini hanya untuk pemegang
+            // leave.permit.issue agar nomor surat bisa diinput dari menu
+            // Persetujuan Cuti; menampilkan SEMUA approved, bukan hanya
+            // snapshot pejabatnya. Pemegang leave.verify juga melihatnya
+            // karena $seesAll.
+            $builder->where('lr.status', 'approved');
+
+            if (! $seesAll && ! $canIssue) {
+                $builder->where('1 = 0', null, false);
+            }
+        } elseif ($tab === 'history') {
             $builder->whereIn('lr.status', ['approved', 'rejected', 'revision_needed', 'postponed', 'cancelled']);
             if (! $seesAll) {
                 if ($employeeId) {
                     $ids = $this->myOfficialIds($employeeId);
                     $builder->groupStart()
                         ->whereIn('lr.snapshot_approver_employee_id', $ids)
-                        ->orWhereIn('lr.snapshot_supervisor_employee_id', $ids)
-                        ->groupEnd();
+                        ->orWhereIn('lr.snapshot_supervisor_employee_id', $ids);
+                    // Pemegang leave.permit.issue juga melihat SEMUA cuti
+                    // approved di riwayat (untuk menerbitkan surat), bukan
+                    // hanya yang snapshot pejabatnya dirinya.
+                    if ($canIssue) {
+                        $builder->orWhere('lr.status', 'approved');
+                    }
+                    $builder->groupEnd();
                 } else {
-                    $builder->where('1 = 0', null, false);
+                    $builder->groupStart()
+                        ->where('1 = 0', null, false);
+                    if ($canIssue) {
+                        $builder->orWhere('lr.status', 'approved');
+                    }
+                    $builder->groupEnd();
                 }
             }
         } else {
@@ -94,7 +117,9 @@ class ApprovalController extends Controller
             'pageHeading' => 'Antrean & Riwayat Persetujuan Cuti',
             'activeMenu'  => 'approvals',
             'requests'    => $requests,
-            'tab'         => $tab === 'history' ? 'history' : 'queue',
+            'tab'         => in_array($tab, ['history', 'approved'], true) ? $tab : 'queue',
+            'canIssuePermit' => $canIssue,
+            'canSeeAll'      => $seesAll,
         ]);
     }
 
@@ -119,6 +144,21 @@ class ApprovalController extends Controller
 
         $session    = session();
         $employeeId = $session->get('employee_id') ? (int) $session->get('employee_id') : null;
+        $canIssue   = can('leave.permit.issue');
+        $seesAll    = can('leave.verify');
+
+        // Detail hanya untuk antrean yang terlihat: pemegang leave.verify,
+        // pejabat pada snapshot (termasuk Plt/Plh), atau — untuk cuti yang
+        // sudah approved — pemegang leave.permit.issue.
+        $isOfficial = $employeeId !== null
+            && (
+                in_array((int) ($request['snapshot_approver_employee_id'] ?? 0), $this->myOfficialIds($employeeId), true)
+                || in_array((int) ($request['snapshot_supervisor_employee_id'] ?? 0), $this->myOfficialIds($employeeId), true)
+            );
+        $isApprovedForIssue = $canIssue && (string) ($request['status'] ?? '') === 'approved';
+        if (! $seesAll && ! $isOfficial && ! $isApprovedForIssue) {
+            throw PageNotFoundException::forPageNotFound('Data pengajuan cuti tidak ditemukan.');
+        }
 
         $empModel                    = new EmployeeModel();
         $request['employee_display_name'] = ! empty($request['full_name'])
