@@ -1,7 +1,23 @@
 {
-    "build": 32,
-    "name": "1.0.31",
+    "build": 33,
+    "name": "1.0.32",
     "releases": [
+        {
+            "build": 33,
+            "name": "1.0.32",
+            "version": "2026-12-12",
+            "notes": "Bersihkan total OneSignal: client, fallback, endpoint, SW, kolom DB, kredensial",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/NotificationController.php",
+                "app/Database/Migrations/2026-12-12-000031_DropOnesignalIdFromUsers.php",
+                "app/Libraries/Notifier.php"
+            ],
+            "removed": [
+                "app/Libraries/OneSignalClient.php",
+                "public/OneSignalSDKWorker.js"
+            ]
+        },
         {
             "build": 32,
             "name": "1.0.31",

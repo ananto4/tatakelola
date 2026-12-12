@@ -15,8 +15,8 @@ use Throwable;
  *  - Daftar (GET panel/notifikasi)
  *  - Tandai dibaca per item / semua
  *  - Simpan / hapus registration token FCM perangkat ini (opt-in push).
- *    (OneSignal SDK/aktivasi browser dihapus v1.0.31; server fallback
- *    Notifier tetap membaca onesignal_id yang sudah tersimpan.)
+ *    (OneSignal dihapus total v1.0.32: UI, client, fallback, endpoint,
+ *    service worker, kolom DB, dan kredensial .env-nya.)
  *
  * Route di grup `panel` filter `auth` saja — setiap user hanya melihat
  * dan mengubah notifikasi miliknya sendiri.
@@ -89,57 +89,6 @@ class NotificationController extends Controller
     }
 
     /**
-     * Simpan subscription ID OneSignal perangkat ini (dari SDK browser).
-     * Hanya untuk user yang sedang login.
-     */
-    public function registerDevice()
-    {
-        helper(['url']);
-
-        $userId = (int) (session()->get('user_id') ?? 0);
-        if ($userId <= 0) {
-            return $this->json(['ok' => false, 'message' => 'Sesi tidak valid.'], 401);
-        }
-
-        $subId = trim((string) $this->request->getPost('onesignal_id'));
-        if ($subId === '' || mb_strlen($subId) > 100 || ! preg_match('/^[A-Za-z0-9\-_]+$/', $subId)) {
-            return $this->json(['ok' => false, 'message' => 'ID perangkat tidak valid.'], 422);
-        }
-
-        try {
-            Database::connect()->table('users')
-                ->where('id', $userId)
-                ->update(['onesignal_id' => $subId, 'updated_at' => date('Y-m-d H:i:s')]);
-        } catch (Throwable $e) {
-            log_message('error', 'Simpan onesignal_id gagal: ' . $e->getMessage());
-            return $this->json(['ok' => false, 'message' => 'Gagal menyimpan perangkat.'], 500);
-        }
-
-        return $this->json(['ok' => true]);
-    }
-
-    public function unregisterDevice()
-    {
-        helper(['url']);
-
-        $userId = (int) (session()->get('user_id') ?? 0);
-        if ($userId <= 0) {
-            return $this->json(['ok' => false, 'message' => 'Sesi tidak valid.'], 401);
-        }
-
-        try {
-            Database::connect()->table('users')
-                ->where('id', $userId)
-                ->update(['onesignal_id' => null, 'updated_at' => date('Y-m-d H:i:s')]);
-        } catch (Throwable $e) {
-            log_message('error', 'Hapus onesignal_id gagal: ' . $e->getMessage());
-            return $this->json(['ok' => false, 'message' => 'Gagal menghapus perangkat.'], 500);
-        }
-
-        return $this->json(['ok' => true]);
-    }
-
-    /**
      * Simpan registration token FCM perangkat ini (dari SDK browser).
      * Hanya untuk user yang sedang login. Token adalah kredensial
      * perangkat: tidak pernah di-log atau dikembalikan di respons.
@@ -196,7 +145,7 @@ class NotificationController extends Controller
      * Disajikan dinamis dari PHP (bukan file statis) karena konfigurasi
      * Firebase di-inject dari .env per instalasi — tidak ada kredensial
      * yang ter-commit di repo. Tanpa authentication: file ini publik
-     * seperti OneSignalSDKWorker.js, kontennya hanya config publik.
+     * kontennya hanya config publik.
      */
     public function firebaseWorker()
     {
