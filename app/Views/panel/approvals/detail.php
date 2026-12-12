@@ -37,11 +37,17 @@ $displayYear = ! empty($request['leave_year'])
             <p style="margin: 0.25rem 0 0; font-size: 0.88rem; color: var(--text-muted);">
                 Pemohon: <strong><?= esc((string) $request['employee_display_name']) ?></strong> (NIP: <?= esc((string) ($request['nip'] ?? '-')) ?>)
                 &bull; Status: <span class="badge badge-primary"><?= esc((string) $request['status']) ?></span>
+                <?php if ((string) ($request['status'] ?? '') === 'approved' && empty($request['permit_id'])): ?>
+                    <span class="badge badge-danger">Belum Terbit</span>
+                <?php endif; ?>
             </p>
         </div>
         <div class="flex gap-1">
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/persetujuan') ?>">&larr; Kembali ke Antrean</a>
             <a class="btn btn-primary btn-sm" href="<?= site_url('panel/cuti/' . (int) $request['id'] . '/word') ?>">Unduh Formulir (Word)</a>
+            <?php if (! empty($canIssuePermit)): ?>
+                <a class="btn btn-primary btn-sm" href="<?= site_url('panel/cuti/' . (int) $request['id'] . '/surat') ?>">Terbitkan</a>
+            <?php endif; ?>
         </div>
     </div>
 

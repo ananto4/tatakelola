@@ -62,8 +62,22 @@
                             <div><?= esc((string) $r['start_date']) ?> s/d <?= esc((string) $r['end_date']) ?></div>
                             <div style="font-size: 0.8rem; color: var(--text-muted);"><?= esc((string) $r['working_days_count']) ?> hari kerja</div>
                         </td>
-                        <td><span class="badge badge-primary"><?= esc((string) $r['status']) ?></span></td>
-                        <td style="text-align: right;">
+                        <td>
+                            <span class="badge badge-primary"><?= esc((string) $r['status']) ?></span>
+                            <?php if (! empty($r['permit_unissued'])): ?>
+                                <div style="margin-top: 0.35rem;">
+                                    <span class="badge badge-danger">Belum Terbit</span>
+                                </div>
+                            <?php elseif (! empty($r['permit_revoked'])): ?>
+                                <div style="margin-top: 0.35rem;">
+                                    <span class="badge badge-danger">Surat Dicabut</span>
+                                </div>
+                            <?php endif; ?>
+                        </td>
+                        <td style="text-align: right; white-space: nowrap;">
+                            <?php if (! empty($r['can_issue_permit'])): ?>
+                                <a class="btn btn-primary btn-sm" href="<?= site_url('panel/cuti/' . (int) $r['id'] . '/surat') ?>">Terbitkan</a>
+                            <?php endif; ?>
                             <a class="btn btn-primary btn-sm" href="<?= site_url('panel/persetujuan/' . (int) $r['id']) ?>">
                                 <?= ! empty($r['can_act']) ? 'Proses' : 'Lihat' ?>
                             </a>

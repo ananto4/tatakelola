@@ -1,7 +1,18 @@
 {
-    "build": 35,
-    "name": "1.0.34",
+    "build": 36,
+    "name": "1.0.35",
     "releases": [
+        {
+            "build": 36,
+            "name": "1.0.35",
+            "version": "2026-12-12",
+            "notes": "Status Belum Terbit dan tombol Terbitkan surat di Persetujuan Cuti",
+            "files": [
+                "app/Controllers/ApprovalController.php",
+                "app/Views/panel/approvals/detail.php",
+                "app/Views/panel/approvals/index.php"
+            ]
+        },
         {
             "build": 35,
             "name": "1.0.34",

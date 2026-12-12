@@ -33,9 +33,11 @@ class ApprovalController extends Controller
         $seesAll    = can('leave.verify');
 
         $builder = $db->table('leave_requests lr')
-            ->select('lr.*, lt.name AS leave_type_name, lt.code AS leave_type_code, e.nip, e.full_name, e.front_title, e.back_title')
+            ->select('lr.*, lt.name AS leave_type_name, lt.code AS leave_type_code, e.nip, e.full_name, e.front_title, e.back_title,
+                      lp.id AS permit_id, lp.permit_number, lp.document_status AS permit_status')
             ->join('leave_types lt', 'lt.id = lr.leave_type_id', 'left')
             ->join('employees e', 'e.id = lr.employee_id', 'left')
+            ->join('leave_permits lp', 'lp.leave_request_id = lr.id', 'left')
             ->orderBy('lr.submitted_at', 'ASC')
             ->orderBy('lr.id', 'DESC');
 
@@ -78,6 +80,12 @@ class ApprovalController extends Controller
                 ? $empModel->formatDisplayName($req)
                 : '-';
             $req['can_act'] = $this->canActOnRequest($req, $employeeId);
+            // Substatus surat untuk cuti yang sudah disetujui final.
+            $req['permit_unissued'] = (string) ($req['status'] ?? '') === 'approved'
+                && empty($req['permit_id']);
+            $req['permit_revoked'] = (string) ($req['status'] ?? '') === 'approved'
+                && (string) ($req['permit_status'] ?? '') === 'REVOKED';
+            $req['can_issue_permit'] = $req['permit_unissued'] && can('leave.permit.issue');
         }
         unset($req);
 
@@ -96,9 +104,11 @@ class ApprovalController extends Controller
 
         $db      = Database::connect();
         $request = $db->table('leave_requests lr')
-            ->select('lr.*, lt.name AS leave_type_name, lt.code AS leave_type_code, lt.deducts_annual_quota, e.nip, e.full_name, e.front_title, e.back_title')
+            ->select('lr.*, lt.name AS leave_type_name, lt.code AS leave_type_code, lt.deducts_annual_quota, e.nip, e.full_name, e.front_title, e.back_title,
+                      lp.id AS permit_id, lp.permit_number, lp.document_status AS permit_status')
             ->join('leave_types lt', 'lt.id = lr.leave_type_id', 'left')
             ->join('employees e', 'e.id = lr.employee_id', 'left')
+            ->join('leave_permits lp', 'lp.leave_request_id = lr.id', 'left')
             ->where('lr.id', $id)
             ->get()
             ->getRowArray();
@@ -140,6 +150,9 @@ class ApprovalController extends Controller
             'approvals'      => $approvals,
             'balanceSummary' => $balanceSummary,
             'canAct'         => $this->canActOnRequest($request, $employeeId),
+            'canIssuePermit' => (string) ($request['status'] ?? '') === 'approved'
+                && empty($request['permit_id'])
+                && can('leave.permit.issue'),
         ]);
     }
 
