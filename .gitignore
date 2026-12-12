@@ -113,6 +113,7 @@ vendor/
 .vscode/
 /writable/installed.lock
 /writable/install.token
+/writable/akun-pegawai-awal.txt
 /.env.tmp
 
 # Google/Firebase service account credentials — never commit
