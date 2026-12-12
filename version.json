@@ -1,7 +1,19 @@
 {
-    "build": 31,
-    "name": "1.0.30",
+    "build": 32,
+    "name": "1.0.31",
     "releases": [
+        {
+            "build": 32,
+            "name": "1.0.31",
+            "version": "2026-12-12",
+            "notes": "Hapus tombol aktivasi push OneSignal dari UI (fallback server dipertahankan)",
+            "files": [
+                "app/Controllers/NotificationController.php",
+                "app/Controllers/ProfileController.php",
+                "app/Views/panel/notifications/index.php",
+                "app/Views/panel/profile/index.php"
+            ]
+        },
         {
             "build": 31,
             "name": "1.0.30",

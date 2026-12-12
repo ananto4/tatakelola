@@ -14,7 +14,9 @@ use Throwable;
  * Inbox notifikasi pengguna yang login:
  *  - Daftar (GET panel/notifikasi)
  *  - Tandai dibaca per item / semua
- *  - Simpan / hapus OneSignal subscription ID perangkat ini (opt-in push)
+ *  - Simpan / hapus registration token FCM perangkat ini (opt-in push).
+ *    (OneSignal SDK/aktivasi browser dihapus v1.0.31; server fallback
+ *    Notifier tetap membaca onesignal_id yang sudah tersimpan.)
  *
  * Route di grup `panel` filter `auth` saja — setiap user hanya melihat
  * dan mengubah notifikasi miliknya sendiri.
@@ -31,9 +33,7 @@ class NotificationController extends Controller
         $unread   = $model->unreadCount($userId);
 
         $userRow  = (new UserModel())->find($userId);
-        $hasOsId  = trim((string) ($userRow['onesignal_id'] ?? '')) !== '';
         $hasFcm   = trim((string) ($userRow['fcm_token'] ?? '')) !== '';
-        $osReady  = \App\Libraries\OneSignalClient::configured();
 
         return view('panel/notifications/index', [
             'title'              => 'Notifikasi — Tata Kelola',
@@ -41,10 +41,6 @@ class NotificationController extends Controller
             'activeMenu'         => 'notifications',
             'notifications'      => $items,
             'unreadCount'        => $unread,
-            'onesignalEnabled'   => $osReady,
-            'onesignalAppId'     => \App\Libraries\OneSignalClient::appId(),
-            'onesignalSafariId'  => \App\Libraries\OneSignalClient::safariWebId(),
-            'onesignalSubscribed' => $hasOsId,
             'fcmSubscribed'      => $hasFcm,
             'fcmEnabled'         => \App\Libraries\FcmClient::webConfigured(),
             'fcmProjectId'       => \App\Libraries\FcmClient::projectId(),

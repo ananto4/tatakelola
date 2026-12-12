@@ -17,7 +17,7 @@ use Throwable;
  *    login terakhir (waktu + IP), wajib ganti sandi.
  *  - Identitas pegawai (bila terhubung): jabatan, unit kerja, pangkat/
  *    golongan, status kepegawaian, TMT, akhir kontrak (PPPK).
- *  - Perangkat push: onesignal_id tersimpan + status opt-in OneSignal
+ *  - Perangkat push: fcm_token tersimpan + status opt-in FCM
  *    (baca; pendaftaran/penghapusan tetap lewat halaman Notifikasi).
  *  - Ganti kata sandi sendiri (wajib sandi lama; min 8 karakter).
  *
@@ -48,7 +48,7 @@ class ProfileController extends Controller
 
         $user = $db->table('users u')
             ->select('u.id, u.employee_id, u.username, u.email, u.role, u.is_active,
-                      u.must_change_password, u.onesignal_id, u.fcm_token, u.last_login_at, u.last_login_ip,
+                      u.must_change_password, u.fcm_token, u.last_login_at, u.last_login_ip,
                       u.created_at, u.updated_at')
             ->where('u.id', $userId)
             ->get()
@@ -90,7 +90,6 @@ class ProfileController extends Controller
             log_message('error', 'Hitung notifikasi profil gagal: ' . $e->getMessage());
         }
 
-        $onesignalId = trim((string) ($user['onesignal_id'] ?? ''));
         $fcmToken    = trim((string) ($user['fcm_token'] ?? ''));
         // Token FCM adalah kredensial perangkat — tampilkan ter-sensor
         // (12 karakter awal + …) agar tidak mudah disalahgunakan bila
@@ -109,8 +108,6 @@ class ProfileController extends Controller
             'roles'           => $roles,
             'roleLabels'      => self::ROLE_LABELS,
             'primaryRole'     => UserModel::primaryRole($roles),
-            'onesignalId'     => $onesignalId,
-            'onesignalReady'  => \App\Libraries\OneSignalClient::configured(),
             'fcmTokenMask'    => $fcmTokenMask,
             'fcmReady'        => \App\Libraries\FcmClient::configured(),
             'unreadCount'     => $unread,
