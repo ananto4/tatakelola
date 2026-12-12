@@ -1,6 +1,6 @@
 {
-    "build": 27,
-    "name": "1.0.26",
+    "build": 28,
+    "name": "1.0.27",
     "files": {
         ".gitignore": "dc13a690a397fa8a11178ca606d6898ad5d7a8ce5c5fd048bd0b43c5a9f602c1",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -219,7 +219,7 @@
         "app/Views/panel/leaves/permit.php": "d573c77e1a2c2381831144c6f5035dbcb39ac78477e230fae132ee998a3d9efc",
         "app/Views/panel/leaves/permit_issue.php": "f43f30c2199c030c8c8a8e3849f4e400f240d24139084524ea087ad83a5334a4",
         "app/Views/panel/leaves/show.php": "ab67248f68d0f9f8c3e72c27ee4cdac06718250db0afed864dd180c38520213d",
-        "app/Views/panel/notifications/index.php": "b33d55313466c11f2bf739cef8c8f54af155aac75e4d9d3f156cc32a4f61943b",
+        "app/Views/panel/notifications/index.php": "00a72cacf75d05049d6221ea73c0e327906812ddef7485ed7dd1e7dce085abec",
         "app/Views/panel/organization/position_form.php": "ea4ff7f2055148579f6126bce6a5a8ee0229096a0800d753dbc74c9b9d019883",
         "app/Views/panel/organization/positions_index.php": "58ab7d6c2c1e0ffd25cb062b61aa75c397c94b8b913b0ca432c7f8bf36374ccf",
         "app/Views/panel/organization/tabs.php": "5a040fb7b3a0778f99da158bf6c0ba5816c23c3a2fc4d0e62ada94a89aa46b99",

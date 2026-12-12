@@ -1,7 +1,16 @@
 {
-    "build": 27,
-    "name": "1.0.26",
+    "build": 28,
+    "name": "1.0.27",
     "releases": [
+        {
+            "build": 28,
+            "name": "1.0.27",
+            "version": "2026-12-12",
+            "notes": "Fix opt-in OneSignal SDK v16 (PushSubscription.optIn)",
+            "files": [
+                "app/Views/panel/notifications/index.php"
+            ]
+        },
         {
             "build": 27,
             "name": "1.0.26",
@@ -1155,5 +1164,5 @@
             ]
         }
     ],
-    "version": "2026-12-11"
+    "version": "2026-12-12"
 }

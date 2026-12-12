@@ -166,6 +166,18 @@
     } else {
         init();
     }
+    function waitForSubscriptionId(attempt) {
+        // SDK v16: optIn() selesai sebelum subscription ID terbit dari server
+        // OneSignal (sinkronisasi async) — tunggu id muncul, maks ~10 detik.
+        var id = null;
+        try { id = OneSignal.User.PushSubscription.id; } catch (e) { }
+        if (id) return Promise.resolve(id);
+        if (typeof Notification !== 'undefined' && Notification.permission === 'denied') return Promise.resolve(null);
+        if (attempt >= 20) return Promise.resolve(null);
+        return new Promise(function (resolve) {
+            setTimeout(function () { resolve(waitForSubscriptionId(attempt + 1)); }, 500);
+        });
+    }
     var enableBtn = document.getElementById('onesignalEnable');
     var disableBtn = document.getElementById('onesignalDisable');
     if (enableBtn) {
@@ -174,9 +186,8 @@
                 setMsg('SDK OneSignal belum termuat. Periksa koneksi internet.', false);
                 return;
             }
-            OneSignal.showSlidedownPrompt();
-            OneSignal.registerForPushNotifications()
-                .then(function () { return OneSignal.getUserId(); })
+            OneSignal.User.PushSubscription.optIn()
+                .then(function () { return waitForSubscriptionId(0); })
                 .then(function (id) {
                     if (!id) {
                         setMsg('Izin notifikasi belum diberikan atau ditolak di browser.', false);
