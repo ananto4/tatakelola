@@ -1,7 +1,18 @@
 {
-    "build": 28,
-    "name": "1.0.27",
+    "build": 29,
+    "name": "1.0.28",
     "releases": [
+        {
+            "build": 29,
+            "name": "1.0.28",
+            "version": "2026-12-12",
+            "notes": "Inisialisasi OneSignal via OneSignalDeferred + tombol lonceng + sinkron subscription",
+            "files": [
+                "app/Controllers/NotificationController.php",
+                "app/Libraries/OneSignalClient.php",
+                "app/Views/panel/notifications/index.php"
+            ]
+        },
         {
             "build": 28,
             "name": "1.0.27",

@@ -119,6 +119,8 @@
 <?php if ($onesignalEnabled && trim((string) ($onesignalAppId ?? '')) !== ''): ?>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <script>
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+
 (function () {
     var msg = document.getElementById('onesignalMsg');
     var statusEl = document.getElementById('onesignalStatus');
@@ -153,19 +155,51 @@
         var input = document.querySelector('input[name="csrf_test_name"]');
         if (t && input) input.value = t;
     }
-    function init() {
-        if (typeof OneSignal === 'undefined') return;
-        OneSignal.init({
-            appId: <?= json_encode((string) $onesignalAppId) ?>,
-            serviceWorkerPath: '<?= esc(base_url('OneSignalSDKWorker.js')) ?>',
-            allowLocalhostAsSecureOrigin: true
+    var sdkReady = false;
+    var sdkPromises = [];
+    function whenSdkReady() {
+        if (sdkReady) return Promise.resolve(window.OneSignal);
+        return new Promise(function (resolve) {
+            sdkPromises.push(resolve);
+            setTimeout(function () {
+                if (!sdkReady) {
+                    sdkPromises = sdkPromises.filter(function (r) { return r !== resolve; });
+                    resolve(null);
+                }
+            }, 10000);
         });
     }
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
+    function saveSubscriptionId(id) {
+        return postDevice('<?= site_url('panel/notifikasi/perangkat-daftar') ?>', id)
+            .then(function (r) {
+                refreshCsrfFromResponse(r);
+                return r.json();
+            })
+            .then(function (j) {
+                if (j && j.ok) {
+                    if (statusEl) statusEl.textContent = 'Perangkat ini sudah terdaftar untuk push.';
+                    return true;
+                }
+                return false;
+            });
     }
+    OneSignalDeferred.push(async function (OneSignal) {
+        await OneSignal.init({
+            appId: <?= json_encode((string) $onesignalAppId) ?>,
+            safari_web_id: <?= json_encode((string) ($onesignalSafariId ?? '')) ?>,
+            serviceWorkerPath: '<?= esc(base_url('OneSignalSDKWorker.js')) ?>',
+            allowLocalhostAsSecureOrigin: true,
+            notifyButton: { enable: true }
+        });
+        sdkReady = true;
+        sdkPromises.forEach(function (resolve) { resolve(OneSignal); });
+        OneSignal.User.PushSubscription.addEventListener('change', function (event) {
+            var current = (event && event.current) || {};
+            if (current.optedIn && current.id) {
+                saveSubscriptionId(current.id).catch(function () { });
+            }
+        });
+    });
     function waitForSubscriptionId(attempt) {
         // SDK v16: optIn() selesai sebelum subscription ID terbit dari server
         // OneSignal (sinkronisasi async) — tunggu id muncul, maks ~10 detik.
@@ -182,30 +216,20 @@
     var disableBtn = document.getElementById('onesignalDisable');
     if (enableBtn) {
         enableBtn.addEventListener('click', function () {
-            if (typeof OneSignal === 'undefined') {
-                setMsg('SDK OneSignal belum termuat. Periksa koneksi internet.', false);
-                return;
-            }
-            OneSignal.User.PushSubscription.optIn()
+            whenSdkReady()
+                .then(function (OneSignal) {
+                    if (!OneSignal) throw new Error('SDK OneSignal belum termuat.');
+                    return OneSignal.User.PushSubscription.optIn();
+                })
                 .then(function () { return waitForSubscriptionId(0); })
                 .then(function (id) {
                     if (!id) {
                         setMsg('Izin notifikasi belum diberikan atau ditolak di browser.', false);
                         return null;
                     }
-                    return postDevice('<?= site_url('panel/notifikasi/perangkat-daftar') ?>', id)
-                        .then(function (r) {
-                            refreshCsrfFromResponse(r);
-                            return r.json();
-                        })
-                        .then(function (j) {
-                            if (j && j.ok) {
-                                setMsg('Push aktif di perangkat ini.', true);
-                                if (statusEl) statusEl.textContent = 'Perangkat ini sudah terdaftar untuk push.';
-                            } else {
-                                setMsg('Gagal mendaftarkan perangkat ke server.', false);
-                            }
-                        });
+                    return saveSubscriptionId(id).then(function (ok) {
+                        setMsg(ok ? 'Push aktif di perangkat ini.' : 'Gagal mendaftarkan perangkat ke server.', ok);
+                    });
                 })
                 .catch(function () {
                     setMsg('Tidak dapat mengaktifkan push. Pastikan situs dibuka lewat HTTPS dan izin browser diizinkan.', false);

@@ -30,6 +30,11 @@ class OneSignalClient
         return trim((string) env('onesignal.app_id'));
     }
 
+    public static function safariWebId(): string
+    {
+        return trim((string) env('onesignal.safari_web_id'));
+    }
+
     /**
      * Kirim satu push ke satu subscription ID. Mengembalikan true bila
      * OneSignal menerima (HTTP 2xx). Tidak pernah melempar exception.

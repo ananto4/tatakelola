@@ -42,6 +42,7 @@ class NotificationController extends Controller
             'unreadCount'        => $unread,
             'onesignalEnabled'   => $osReady,
             'onesignalAppId'     => \App\Libraries\OneSignalClient::appId(),
+            'onesignalSafariId'  => \App\Libraries\OneSignalClient::safariWebId(),
             'onesignalSubscribed' => $hasOsId,
             'relativePath'       => static fn (string $u): string => Notifier::relativePath($u),
         ]);
