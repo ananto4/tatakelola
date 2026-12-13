@@ -92,6 +92,36 @@ $displayYear = ! empty($request['leave_year'])
         <form method="post" action="<?= site_url('panel/persetujuan/' . (int) $request['id'] . '/keputusan') ?>">
             <?= csrf_field() ?>
 
+            <?php if (! empty($canEditOfficials)): ?>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1rem; padding: 1rem; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="supervisor_emp_id">Atasan Langsung</label>
+                        <select class="form-control" id="supervisor_emp_id" name="supervisor_emp_id">
+                            <option value="">-- Tetap: <?= esc((string) ($request['snapshot_supervisor_name'] ?? '-')) ?> --</option>
+                            <?php foreach (($pejabatList ?? []) as $pj): ?>
+                                <option value="<?= (int) $pj['id'] ?>" <?= (string) old('supervisor_emp_id') === (string) $pj['id'] ? 'selected' : '' ?>>
+                                    <?= esc((string) $pj['display_name']) ?> — <?= esc((string) ($pj['position_name'] ?? '-')) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Pilih hanya bila atasan perlu diganti.</div>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label" for="approver_emp_id">Pejabat Berwenang / PyB</label>
+                        <select class="form-control" id="approver_emp_id" name="approver_emp_id">
+                            <option value="">-- Tetap: <?= esc((string) ($request['snapshot_approver_name'] ?? '-')) ?> --</option>
+                            <?php foreach (($pejabatList ?? []) as $pj): ?>
+                                <option value="<?= (int) $pj['id'] ?>" <?= (string) old('approver_emp_id') === (string) $pj['id'] ? 'selected' : '' ?>>
+                                    <?= esc((string) $pj['display_name']) ?> — <?= esc((string) ($pj['position_name'] ?? '-')) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">Pilih hanya bila PyB perlu diganti.</div>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <div class="form-group">
                 <label class="form-label" for="decision">Keputusan *</label>
                 <select class="form-control" id="decision" name="decision" required>

@@ -1,6 +1,6 @@
 {
-    "build": 40,
-    "name": "1.0.39",
+    "build": 41,
+    "name": "1.0.40",
     "files": {
         ".gitignore": "3cd99d78c0b1266148e1f5b2ebb49e57b15860a346f27405050582da784edf3e",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -58,7 +58,7 @@
         "app/Config/WorkerMode.php": "ade586c3c5cf844363b1a38312b208a56126f7688c6dde71dda787eee6587eef",
         "app/Controllers/AdjustmentController.php": "125e8ed44f7dd6b0e1ad8c6aa7bed96eb6a3234f5c9536f51904d64dec3851cb",
         "app/Controllers/AnnualLeaveBalanceController.php": "0764918d21b8f82f0f33519e40d0cf4ec912178dd35d0d08ef5eb258c22e6908",
-        "app/Controllers/ApprovalController.php": "ceef918d640bea299fdf4a997a50e51577f3b9222b904cfb5792d9c0b009601c",
+        "app/Controllers/ApprovalController.php": "d7c14aa9cc3a5f43b7060ad33fc3bfc121ae0338a0a1b623bf1e6fa5e94cee75",
         "app/Controllers/AttendanceAdminController.php": "5eabc3f6211e014544b29dc95d6dc03aeb9e6a542f7272568856af3aa3138c85",
         "app/Controllers/AttendanceController.php": "e7094083f2e35c2e0194a409bb54fcaf14a31d7828076c100dd276cef2120621",
         "app/Controllers/AuditController.php": "ebd82e08ef0d3afe663e417ebf39d5888e9879854fe5597c9fb6d23a4680fc29",
@@ -196,7 +196,7 @@
         "app/Views/layouts/panel.php": "2547adf57ed46088489d941c602c788fb07173d38708f69b77c9216ee99c913f",
         "app/Views/panel/adjustments/detail.php": "46086bc3ec0231cbf2b99bd732c6c7c2b5b3ff428efa77f045adaf60b2539b56",
         "app/Views/panel/adjustments/index.php": "a083ae9a9a5c7e29aa57d9e0a4bd8fde4f0dedcd2b379347676c69091679005d",
-        "app/Views/panel/approvals/detail.php": "b6455e265829eeac3531a890b5863dade4031f8fb71c6da602447e0efd082201",
+        "app/Views/panel/approvals/detail.php": "4230bcc1fd269566115d4f2d460c8ecd5ce26b8794b1df5fe21f1ac105225f64",
         "app/Views/panel/approvals/index.php": "3b842144598dbf6893d6391c8b8a845e1ad0ecd796b3a778d8bbeb66a7e28073",
         "app/Views/panel/attendance/mine.php": "c17564c5e47c8d233fc8b5a4faca191d4f829e312d6162c06c3b2e58af4fc95f",
         "app/Views/panel/attendance/pindai.php": "fd2676e7df9d20bac6562f5282958d2e72e400abfea2af08fbbc660e8be2e2ef",

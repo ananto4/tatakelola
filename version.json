@@ -1,7 +1,17 @@
 {
-    "build": 40,
-    "name": "1.0.39",
+    "build": 41,
+    "name": "1.0.40",
     "releases": [
+        {
+            "build": 41,
+            "name": "1.0.40",
+            "version": "2026-12-13",
+            "notes": "Form edit Atasan dan PyB pada Form Keputusan tahap pending_supervisor",
+            "files": [
+                "app/Controllers/ApprovalController.php",
+                "app/Views/panel/approvals/detail.php"
+            ]
+        },
         {
             "build": 40,
             "name": "1.0.39",

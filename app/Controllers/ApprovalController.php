@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\AuditLog;
 use App\Libraries\Delegations;
 use App\Libraries\LeaveCalculator;
 use App\Libraries\Notifier;
@@ -210,6 +211,14 @@ class ApprovalController extends Controller
             $leaveYear
         );
 
+        // Edit pejabat snapshot hanya pada tahap atasan langsung: form
+        // keputusannya dapat diganti atasan/PyB-nya sebelum keputusan
+        // disimpan. Pilihan dibatasi pegawai aktif selain pemohon.
+        $canActNow      = $this->canActOnRequest($request, $employeeId);
+        $canEditOfficials = $canActNow
+            && (string) ($request['status'] ?? '') === 'pending_supervisor';
+        $pejabatList    = $canEditOfficials ? $this->getActiveEmployees((int) $request['employee_id']) : [];
+
         return view('panel/approvals/detail', [
             'title'          => 'Proses Persetujuan ' . $request['request_number'] . ' — Tata Kelola',
             'pageHeading'    => 'Proses Persetujuan Cuti',
@@ -217,7 +226,9 @@ class ApprovalController extends Controller
             'request'        => $request,
             'approvals'      => $approvals,
             'balanceSummary' => $balanceSummary,
-            'canAct'         => $this->canActOnRequest($request, $employeeId),
+            'canAct'         => $canActNow,
+            'canEditOfficials' => $canEditOfficials,
+            'pejabatList'    => $pejabatList,
             'canIssuePermit' => (string) ($request['status'] ?? '') === 'approved'
                 && empty($request['permit_id'])
                 && can('leave.permit.issue'),
@@ -264,6 +275,18 @@ class ApprovalController extends Controller
         $stage         = $this->resolveStageFromStatus($currentStatus);
         $nextStatus    = $this->resolveNextStatus($currentStatus, $decision);
 
+        // Edit Atasan/PyB hanya pada tahap pending_supervisor dan hanya
+        // bagi yang sedang berwenang memproses tahap ini. Nilai kosong
+        // berarti snapshot lama dipertahankan (bukan dikosongkan).
+        $officialChanges = [];
+        if ($currentStatus === 'pending_supervisor') {
+            [$officialChanges, $officialError] = $this->resolveOfficialChanges($request);
+            if ($officialError !== null) {
+                return redirect()->back()->withInput()
+                    ->with('error', $officialError);
+            }
+        }
+
         $db = Database::connect();
         $db->transStart();
 
@@ -271,6 +294,12 @@ class ApprovalController extends Controller
             $updateReq = [
                 'status' => $nextStatus,
             ];
+
+            // Snapshot Atasan/PyB yang diganti ikut tersimpan atomik
+            // bersama keputusan pada tahap pending_supervisor.
+            if ($officialChanges !== []) {
+                $updateReq = array_merge($updateReq, $officialChanges['fields']);
+            }
 
             // Tabel leave_requests memakai completed_at untuk penyelesaian (disetujui / ditolak)
             if (in_array($nextStatus, ['approved', 'rejected'], true)) {
@@ -356,7 +385,11 @@ class ApprovalController extends Controller
                     $data
                 );
             } elseif ($nextStatus === 'pending_approver' && $decision === 'approved') {
-                $approverEmpId = (int) ($request['snapshot_approver_employee_id'] ?? 0);
+                // Notifikasi ke PyB memakai snapshot sesudah edit bila ada;
+                // bila PyB diganti, notifikasi ke PyB lama dibatalkan di
+                // bawah agar tidak salah kirim ke pejabat yang lama.
+                $approverEmpId = (int) ($officialChanges['approver_employee_id']
+                    ?? ($request['snapshot_approver_employee_id'] ?? 0));
                 if ($approverEmpId > 0) {
                     Notifier::notifyEmployees(
                         [$approverEmpId],
@@ -400,6 +433,62 @@ class ApprovalController extends Controller
             }
         } catch (Throwable $e) {
             log_message('warning', 'Notifikasi approval gagal: ' . $e->getMessage());
+        }
+
+        // Pejabat lama yang digantikan tidak perlu lagi menerima notifikasi
+        // pengajuan ini (boleh tidak ada method penghapusan notifikasi di
+        // Notifier — pencabutan dilakukan dengan menandai sudah dibaca
+        // bila didukung; bila tidak, cukup tidak mengirim yang baru).
+        if ($officialChanges !== []) {
+            $oldSup = (int) ($officialChanges['before']['supervisor_employee_id'] ?? 0);
+            $oldApp = (int) ($officialChanges['before']['approver_employee_id'] ?? 0);
+            $newSup = (int) ($officialChanges['after']['supervisor_employee_id'] ?? 0);
+            $newApp = (int) ($officialChanges['after']['approver_employee_id'] ?? 0);
+            $revoke = [];
+            if ($oldSup > 0 && $oldSup !== $newSup) {
+                $revoke[] = $oldSup;
+            }
+            if ($oldApp > 0 && $oldApp !== $newApp) {
+                $revoke[] = $oldApp;
+            }
+            if ($revoke !== [] && method_exists(Notifier::class, 'revokeForEmployees')) {
+                try {
+                    Notifier::revokeForEmployees($revoke, ['leave_request_id' => (int) $id]);
+                } catch (Throwable $e) {
+                    log_message('warning', 'Pencabutan notifikasi pejabat lama gagal: ' . $e->getMessage());
+                }
+            }
+        }
+
+        // Jejak perubahan pejabat snapshot (tanpa data pribadi selain nama).
+        if ($officialChanges !== []) {
+            AuditLog::record('leave.officials_changed', 'leave_request', $id, [
+                'request_number' => (string) ($request['request_number'] ?? ''),
+                'before'         => $officialChanges['before'],
+                'after'          => $officialChanges['after'],
+            ]);
+
+            try {
+                $actorUserId = session()->get('user_id') ? (int) session()->get('user_id') : null;
+                $reqNumber   = (string) ($request['request_number'] ?? ('#' . $id));
+                $ownerUrl    = Notifier::relativePath(site_url('panel/cuti/' . $id));
+                $ownerEmpId  = (int) ($request['employee_id'] ?? 0);
+                if ($ownerEmpId > 0) {
+                    Notifier::notifyEmployees(
+                        [$ownerEmpId],
+                        'leave.officials_changed',
+                        'Pejabat pengajuan cuti diubah: ' . $reqNumber,
+                        'Atasan/PyB pada pengajuan cuti ' . $reqNumber
+                            . ' telah diubah menjadi Atasan: ' . ($officialChanges['after']['supervisor_name'] ?? '-')
+                            . '; PyB: ' . ($officialChanges['after']['approver_name'] ?? '-') . '.',
+                        $ownerUrl,
+                        $actorUserId,
+                        ['leave_request_id' => (int) $id]
+                    );
+                }
+            } catch (Throwable $e) {
+                log_message('warning', 'Notifikasi perubahan pejabat gagal: ' . $e->getMessage());
+            }
         }
 
         return redirect()->to(site_url('panel/persetujuan/' . $id))
@@ -473,5 +562,130 @@ class ApprovalController extends Controller
             'pending_approver'   => 'approved',
             default              => 'approved',
         };
+    }
+
+    /**
+     * Daftar pegawai aktif selain pemohon untuk dropdown Atasan/PyB,
+     * dengan nama tampil format yang sama seperti form pengajuan cuti.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function getActiveEmployees(int $excludeId): array
+    {
+        $db       = Database::connect();
+        $empModel = new EmployeeModel();
+        $rows     = $db->table('employees e')
+            ->select('e.id, e.nip, e.full_name, e.front_title, e.back_title, p.name AS position_name')
+            ->join('positions p', 'p.id = e.position_id', 'left')
+            ->where('e.is_active', 1)
+            ->where('e.id !=', $excludeId)
+            ->orderBy('e.full_name', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        foreach ($rows as &$r) {
+            $r['display_name'] = $empModel->formatDisplayName($r);
+        }
+        unset($r);
+
+        return $rows;
+    }
+
+    /**
+     * Validasi dan susun perubahan snapshot Atasan/PyB dari form keputusan.
+     * Field kosong berarti pertahankan snapshot lama. Mengembalikan
+     * [perubahan, pesanError|null]; perubahan kosong bila tidak ada yang berubah.
+     *
+     * @return array{0: array<string, mixed>, 1: ?string}
+     */
+    private function resolveOfficialChanges(array $request): array
+    {
+        $ownerId = (int) ($request['employee_id'] ?? 0);
+        $before  = [
+            'supervisor_employee_id' => ! empty($request['snapshot_supervisor_employee_id'])
+                ? (int) $request['snapshot_supervisor_employee_id'] : null,
+            'supervisor_name'        => (string) ($request['snapshot_supervisor_name'] ?? ''),
+            'approver_employee_id'   => ! empty($request['snapshot_approver_employee_id'])
+                ? (int) $request['snapshot_approver_employee_id'] : null,
+            'approver_name'          => (string) ($request['snapshot_approver_name'] ?? ''),
+        ];
+
+        $supRaw = trim((string) ($this->request->getPost('supervisor_emp_id') ?? ''));
+        $appRaw = trim((string) ($this->request->getPost('approver_emp_id') ?? ''));
+
+        if ($supRaw === '' && $appRaw === '') {
+            return [[], null];
+        }
+
+        $ids = [];
+        if ($supRaw !== '') {
+            if (! ctype_digit($supRaw)) {
+                return [[], 'Pilihan Atasan Langsung tidak valid.'];
+            }
+            $ids['supervisor'] = (int) $supRaw;
+        }
+        if ($appRaw !== '') {
+            if (! ctype_digit($appRaw)) {
+                return [[], 'Pilihan Pejabat Berwenang/PyB tidak valid.'];
+            }
+            $ids['approver'] = (int) $appRaw;
+        }
+
+        if (isset($ids['supervisor'], $ids['approver']) && $ids['supervisor'] === $ids['approver']) {
+            return [[], 'Atasan Langsung dan Pejabat Berwenang/PyB tidak boleh orang yang sama.'];
+        }
+
+        $ownerEmpId = $ownerId;
+        foreach ($ids as $role => $empId) {
+            if ($empId === $ownerEmpId) {
+                return [[], ($role === 'supervisor' ? 'Atasan Langsung' : 'Pejabat Berwenang/PyB')
+                    . ' tidak boleh pemohon cuti.'];
+            }
+        }
+
+        $empModel = new EmployeeModel();
+        $picked   = [];
+        foreach ($ids as $role => $empId) {
+            $row = $empModel->where('id', $empId)->where('is_active', 1)->first();
+            if (! $row) {
+                return [[], ($role === 'supervisor' ? 'Atasan Langsung' : 'Pejabat Berwenang/PyB')
+                    . ' yang dipilih tidak ditemukan atau sudah tidak aktif.'];
+            }
+            $picked[$role] = $row;
+        }
+
+        $fields = [];
+        $after  = $before;
+
+        if (isset($picked['supervisor'])) {
+            $row = $picked['supervisor'];
+            $fields['snapshot_supervisor_employee_id'] = (int) $row['id'];
+            $fields['snapshot_supervisor_name']        = $empModel->formatDisplayName($row);
+            $fields['snapshot_supervisor_nip']         = (string) ($row['nip'] ?? '');
+            $after['supervisor_employee_id']           = (int) $row['id'];
+            $after['supervisor_name']                  = $fields['snapshot_supervisor_name'];
+        }
+
+        if (isset($picked['approver'])) {
+            $row = $picked['approver'];
+            $fields['snapshot_approver_employee_id']   = (int) $row['id'];
+            $fields['snapshot_approver_name']          = $empModel->formatDisplayName($row);
+            $fields['snapshot_approver_nip']           = (string) ($row['nip'] ?? '');
+            $fields['snapshot_approver_role_label']    = 'Pejabat Berwenang (PyB)';
+            $after['approver_employee_id']             = (int) $row['id'];
+            $after['approver_name']                    = $fields['snapshot_approver_name'];
+        }
+
+        if (array_filter($fields, static fn ($v) => $v !== null && $v !== '') === []) {
+            return [[], null];
+        }
+
+        return [[
+            'fields'               => $fields,
+            'before'               => $before,
+            'after'                => $after,
+            'supervisor_employee_id' => $after['supervisor_employee_id'],
+            'approver_employee_id'   => $after['approver_employee_id'],
+        ], null];
     }
 }
