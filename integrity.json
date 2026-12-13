@@ -1,6 +1,6 @@
 {
-    "build": 43,
-    "name": "1.0.42",
+    "build": 44,
+    "name": "1.0.43",
     "files": {
         ".gitignore": "3cd99d78c0b1266148e1f5b2ebb49e57b15860a346f27405050582da784edf3e",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -58,7 +58,7 @@
         "app/Config/WorkerMode.php": "ade586c3c5cf844363b1a38312b208a56126f7688c6dde71dda787eee6587eef",
         "app/Controllers/AdjustmentController.php": "125e8ed44f7dd6b0e1ad8c6aa7bed96eb6a3234f5c9536f51904d64dec3851cb",
         "app/Controllers/AnnualLeaveBalanceController.php": "0764918d21b8f82f0f33519e40d0cf4ec912178dd35d0d08ef5eb258c22e6908",
-        "app/Controllers/ApprovalController.php": "d7c14aa9cc3a5f43b7060ad33fc3bfc121ae0338a0a1b623bf1e6fa5e94cee75",
+        "app/Controllers/ApprovalController.php": "36915986601125ce2800fcb2598687a17d7e978704a127e0ad3ef78e6b57fe42",
         "app/Controllers/AttendanceAdminController.php": "5eabc3f6211e014544b29dc95d6dc03aeb9e6a542f7272568856af3aa3138c85",
         "app/Controllers/AttendanceController.php": "e7094083f2e35c2e0194a409bb54fcaf14a31d7828076c100dd276cef2120621",
         "app/Controllers/AuditController.php": "ebd82e08ef0d3afe663e417ebf39d5888e9879854fe5597c9fb6d23a4680fc29",

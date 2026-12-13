@@ -114,17 +114,14 @@ class ApprovalController extends Controller
         unset($req);
 
         // Jumlah surat izin yang belum terbit untuk badge orange di tab
-        // Disetujui: hanya dihitung pada tab itu dan hanya tampil bagi
-        // pemegang leave.permit.issue (definisi sama dengan substatus
-        // "Belum Terbit" di atas).
-        $approvedUnissuedCount = 0;
-        if ($tab === 'approved' && $canIssue) {
-            foreach ($requests as $req) {
-                if (! empty($req['permit_unissued'])) {
-                    $approvedUnissuedCount++;
-                }
-            }
+        // Disetujui: dihitung untuk SEMUA tab (termasuk saat tab Disetujui
+        // tidak aktif) dan hanya tampil bagi pemegang leave.permit.issue.
+        // Definisi sama dengan substatus "Belum Terbit" di atas dan dengan
+        // helper unissued_permits_count() yang dipakai badge sidebar, jadi
+        // angka di tab dan di sidebar selalu konsisten.
+        $approvedUnissuedCount = $canIssue ? unissued_permits_count() : 0;
 
+        if ($tab === 'approved' && $canIssue) {
             // Tab Disetujui: paling atas daftar = yang belum terbit surat
             // izinnya. Urutan lain (submitted_at ASC, id DESC dari query)
             // dipertahankan sebagai urutan sekunder lewat sort stabil;

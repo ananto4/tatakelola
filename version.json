@@ -1,7 +1,16 @@
 {
-    "build": 43,
-    "name": "1.0.42",
+    "build": 44,
+    "name": "1.0.43",
     "releases": [
+        {
+            "build": 44,
+            "name": "1.0.43",
+            "version": "2026-12-13",
+            "notes": "Badge jumlah belum terbit pada tab Disetujui kini tampil di semua tab (termasuk saat tidak aktif)",
+            "files": [
+                "app/Controllers/ApprovalController.php"
+            ]
+        },
         {
             "build": 43,
             "name": "1.0.42",
