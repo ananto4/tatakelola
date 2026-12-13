@@ -112,6 +112,33 @@ class ApprovalController extends Controller
         }
         unset($req);
 
+        // Jumlah surat izin yang belum terbit untuk badge orange di tab
+        // Disetujui: hanya dihitung pada tab itu dan hanya tampil bagi
+        // pemegang leave.permit.issue (definisi sama dengan substatus
+        // "Belum Terbit" di atas).
+        $approvedUnissuedCount = 0;
+        if ($tab === 'approved' && $canIssue) {
+            foreach ($requests as $req) {
+                if (! empty($req['permit_unissued'])) {
+                    $approvedUnissuedCount++;
+                }
+            }
+
+            // Tab Disetujui: paling atas daftar = yang belum terbit surat
+            // izinnya. Urutan lain (submitted_at ASC, id DESC dari query)
+            // dipertahankan sebagai urutan sekunder lewat sort stabil;
+            // dilakukan di PHP karena orderBy() builder tertambah paling
+            // akhir sehingga CASE tidak bisa mendahului urutan bawaan.
+            $approved = array_values($requests);
+            usort($approved, static function (array $a, array $b): int {
+                $au = ! empty($a['permit_unissued']) ? 0 : 1;
+                $bu = ! empty($b['permit_unissued']) ? 0 : 1;
+
+                return $au <=> $bu;
+            });
+            $requests = $approved;
+        }
+
         return view('panel/approvals/index', [
             'title'       => 'Persetujuan Cuti — Tata Kelola',
             'pageHeading' => 'Antrean & Riwayat Persetujuan Cuti',
@@ -119,6 +146,7 @@ class ApprovalController extends Controller
             'requests'    => $requests,
             'tab'         => in_array($tab, ['history', 'approved'], true) ? $tab : 'queue',
             'canIssuePermit' => $canIssue,
+            'approvedUnissuedCount' => $approvedUnissuedCount,
             'canSeeAll'      => $seesAll,
         ]);
     }

@@ -1,7 +1,17 @@
 {
-    "build": 39,
-    "name": "1.0.38",
+    "build": 40,
+    "name": "1.0.39",
     "releases": [
+        {
+            "build": 40,
+            "name": "1.0.39",
+            "version": "2026-12-13",
+            "notes": "Badge orange jumlah belum terbit pada tab Disetujui dan urutan belum terbit paling atas",
+            "files": [
+                "app/Controllers/ApprovalController.php",
+                "app/Views/panel/approvals/index.php"
+            ]
+        },
         {
             "build": 39,
             "name": "1.0.38",

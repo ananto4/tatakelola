@@ -25,7 +25,7 @@
             </a>
             <?php if (! empty($canIssuePermit)): ?>
                 <a class="btn btn-sm <?= ($tab ?? 'queue') === 'approved' ? 'btn-primary' : 'btn-outline' ?>" href="<?= site_url('panel/persetujuan?tab=approved') ?>">
-                    Disetujui
+                    Disetujui<?php if (! empty($approvedUnissuedCount)): ?> <span class="badge badge-warning" title="<?= (int) $approvedUnissuedCount ?> cuti disetujui belum terbit surat izinnya" aria-label="<?= (int) $approvedUnissuedCount ?> cuti disetujui belum terbit surat izinnya" style="background:#e8590c; color:#fff;"><?= (int) $approvedUnissuedCount ?></span><?php endif; ?>
                 </a>
             <?php endif; ?>
             <a class="btn btn-sm <?= ($tab ?? 'queue') === 'history' ? 'btn-primary' : 'btn-outline' ?>" href="<?= site_url('panel/persetujuan?tab=history') ?>">
