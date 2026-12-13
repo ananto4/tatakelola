@@ -386,6 +386,25 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                 </div>
             <?php endif; ?>
 
+            <?php if (can('bmn.manage')): ?>
+                <?php
+                $bmnKeys = ['bmn', 'bmn_rooms'];
+                $bmnOpen = $hasActiveChild($bmnKeys);
+                ?>
+                <div class="nav-dropdown <?= $bmnOpen ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $bmnOpen ? 'true' : 'false' ?>">
+                        <span class="sidebar-group" style="margin:0; padding:0;">BMN &amp; Perawatan</span>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu BMN dan Perawatan">
+                            <?= $menuLink('bmn', site_url('panel/bmn'), 'Data BMN') ?>
+                            <?= $menuLink('bmn_rooms', site_url('panel/bmn/ruangan'), 'Ruangan') ?>
+                        </nav>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <?php if (can('user.manage', 'role.manage', 'audit.view', 'system.update', 'institution.manage')): ?>
                 <?php
                 $sysKeys = ['users', 'roles', 'audit', 'updater', 'institution'];

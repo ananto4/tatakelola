@@ -1,7 +1,37 @@
 {
-    "build": 47,
-    "name": "1.0.46",
+    "build": 48,
+    "name": "1.0.47",
     "releases": [
+        {
+            "build": 48,
+            "name": "1.0.47",
+            "version": "2026-12-13",
+            "notes": "Modul BMN & Perawatan: aset+ruangan PIC+foto, kartu A5 QR publik, SK pengguna Word, BAST Word (tanpa approval, migrasi 000033-000034)",
+            "files": [
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/BmnController.php",
+                "app/Controllers/BmnRoomController.php",
+                "app/Controllers/BmnVerifyController.php",
+                "app/Database/Migrations/2026-12-13-000033_CreateBmnRoomsAndAssetsTables.php",
+                "app/Database/Migrations/2026-12-13-000034_CreateBmnTransactionsTables.php",
+                "app/Libraries/BmnCardPdf.php",
+                "app/Libraries/BmnDocumentDocx.php",
+                "app/Models/BmnAssetModel.php",
+                "app/Models/BmnAssignmentModel.php",
+                "app/Models/BmnMaintenanceModel.php",
+                "app/Models/BmnRoomModel.php",
+                "app/Models/BmnVerifyLogModel.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/bmn/card.php",
+                "app/Views/panel/bmn/form.php",
+                "app/Views/panel/bmn/index.php",
+                "app/Views/panel/bmn/rooms_form.php",
+                "app/Views/panel/bmn/rooms_index.php",
+                "app/Views/panel/bmn/show.php",
+                "app/Views/public/verify_bmn.php"
+            ]
+        },
         {
             "build": 47,
             "name": "1.0.46",

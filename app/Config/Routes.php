@@ -36,9 +36,40 @@ $routes->get('firebase-messaging-sw.js', 'NotificationController::firebaseWorker
 
 // Verifikasi publik Surat Izin Cuti via QR/token (tanpa login; setiap akses tercatat).
 $routes->get('verify-leave/([a-f0-9-]{36})', 'LeaveVerifyController::verify/$1');
+
+// Verifikasi publik Kartu Perawatan BMN via QR/token (tanpa login; setiap akses tercatat).
+$routes->get('verify-bmn/([a-f0-9-]{36})', 'BmnVerifyController::verify/$1');
+$routes->get('verify-bmn', 'BmnVerifyController::verify/');
 $routes->get('verify-leave', 'LeaveVerifyController::verify/');
 
 $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
+    // BMN & Perawatan — tanpa approval; satu permission untuk CRUD + cetak.
+    $routes->group('bmn', ['filter' => 'permission:bmn.manage'], static function ($routes) {
+        $routes->get('/', 'BmnController::index');
+        $routes->get('tambah', 'BmnController::create');
+        $routes->post('simpan', 'BmnController::store');
+        $routes->get('(:num)', 'BmnController::show/$1');
+        $routes->get('(:num)/edit', 'BmnController::edit/$1');
+        $routes->post('(:num)/update', 'BmnController::update/$1');
+        $routes->post('(:num)/hapus', 'BmnController::delete/$1');
+        $routes->get('(:num)/foto', 'BmnController::photo/$1');
+        $routes->get('(:num)/kartu', 'BmnController::card/$1');
+        $routes->get('(:num)/kartu/pdf', 'BmnController::cardPdf/$1');
+        $routes->post('(:num)/perawatan/simpan', 'BmnController::storeMaintenance/$1');
+        $routes->post('(:num)/perawatan/(:num)/hapus', 'BmnController::deleteMaintenance/$1/$2');
+        $routes->post('(:num)/sk/simpan', 'BmnController::storeAssignment/$1');
+        $routes->get('penugasan/(:num)/sk/word', 'BmnController::skWord/$1');
+        $routes->post('penugasan/(:num)/bast-serah/simpan', 'BmnController::storeHandover/$1');
+        $routes->get('penugasan/(:num)/bast-serah/word', 'BmnController::handoverWord/$1');
+        $routes->post('penugasan/(:num)/bast-kembali/simpan', 'BmnController::storeReturn/$1');
+        $routes->get('penugasan/(:num)/bast-kembali/word', 'BmnController::returnWord/$1');
+        $routes->get('ruangan', 'BmnRoomController::index');
+        $routes->get('ruangan/tambah', 'BmnRoomController::create');
+        $routes->post('ruangan/simpan', 'BmnRoomController::store');
+        $routes->get('ruangan/(:num)/edit', 'BmnRoomController::edit/$1');
+        $routes->post('ruangan/(:num)/update', 'BmnRoomController::update/$1');
+        $routes->post('ruangan/(:num)/hapus', 'BmnRoomController::delete/$1');
+    });
     $routes->get('/', 'Dashboard::index');
 
     // Kepegawaian
