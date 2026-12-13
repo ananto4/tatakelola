@@ -1,6 +1,6 @@
 {
-    "build": 38,
-    "name": "1.0.37",
+    "build": 39,
+    "name": "1.0.38",
     "files": {
         ".gitignore": "3cd99d78c0b1266148e1f5b2ebb49e57b15860a346f27405050582da784edf3e",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -126,7 +126,7 @@
         "app/Filters/PermissionFilter.php": "0f79fda36e7710d08d3c2a04c3373ba2c5a3b56a853ac45bf3dfa747f3ef73af",
         "app/Filters/RoleFilter.php": "2ff16657c3a721a240975940ef77755ee9a222916887d3a683ff9e98c0ab7ec7",
         "app/Helpers/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        "app/Helpers/approval_helper.php": "5d1b266185efe8ee444da415bc4b72c3e66a64839e7363c69f4cacb33fdad898",
+        "app/Helpers/approval_helper.php": "f1cde3eff68b33de246136db91bbf177bb122d2d31bc984806767870859f8538",
         "app/Helpers/institution_helper.php": "258f62a7fa416857cdbacd112a8c77b90ecfe745ccd1b5468fe4702d5a81cdc2",
         "app/Helpers/notification_helper.php": "445a05575dca8acf12be3825ea3e7342bb784a23bd629a32cd6a1183efca5a6b",
         "app/Helpers/role_helper.php": "04ea0009f19da5455bc408709bf3f772f7c42ad4489419b78bd5f5198009e90b",
@@ -193,7 +193,7 @@
         "app/Views/install/form.php": "d443ead4c696687368b8c0daf47203cef340c7bfa0d30f8cefe16bc2e2ef7cac",
         "app/Views/install/requirements.php": "8dcd2cd49ad9435d89dba14064d3d6c2f2b047bb14a6aa58b9d5095ce3b79af4",
         "app/Views/layouts/install.php": "2e05186afe6f00aaac617ce5845b3e1050723756deefb601ca5cc08ba8b6b6a0",
-        "app/Views/layouts/panel.php": "40416a4a0ee611c5a2180a29f74a7d43c8554d8601318beb9a1c637701f963a0",
+        "app/Views/layouts/panel.php": "2547adf57ed46088489d941c602c788fb07173d38708f69b77c9216ee99c913f",
         "app/Views/panel/adjustments/detail.php": "46086bc3ec0231cbf2b99bd732c6c7c2b5b3ff428efa77f045adaf60b2539b56",
         "app/Views/panel/adjustments/index.php": "a083ae9a9a5c7e29aa57d9e0a4bd8fde4f0dedcd2b379347676c69091679005d",
         "app/Views/panel/approvals/detail.php": "b6455e265829eeac3531a890b5863dade4031f8fb71c6da602447e0efd082201",

@@ -205,6 +205,20 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             line-height: 20px;
             text-align: center;
         }
+        .sidebar-permit-count {
+            margin-left: auto;
+            min-width: 20px; height: 20px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: #e8590c;
+            color: #fff;
+            font-size: .72rem;
+            font-weight: 800;
+            line-height: 20px;
+            text-align: center;
+        }
+        .sidebar-link > span.sidebar-permit-count:last-child { flex: 0 0 auto; }
+        .sidebar-notif-count + .sidebar-permit-count { margin-left: .35rem; }
         .sidebar-link { display: flex; align-items: center; gap: .5rem; }
         .sidebar-link > span:last-child { flex: 1 1 auto; min-width: 0; }
         /* Tombol ☰ drawer: desktop selalu sembunyi (aturan di luar media
@@ -266,6 +280,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             $mainOpen = $hasActiveChild($mainKeys);
             $notifUnreadMenu = unread_notifications_count();
             $pendingApprovalsMenu = can('leave.approval.access') ? pending_approvals_count() : 0;
+            $unissuedPermitsMenu = can('leave.permit.issue') ? unissued_permits_count() : 0;
             ?>
             <div class="nav-dropdown <?= $mainOpen ? 'is-open has-active' : '' ?>">
                 <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $mainOpen ? 'true' : 'false' ?>">
@@ -286,6 +301,9 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                                 <span>Persetujuan Cuti</span>
                                 <?php if ($pendingApprovalsMenu > 0): ?>
                                     <span class="sidebar-notif-count" title="<?= (int) $pendingApprovalsMenu ?> pengajuan menunggu tindakan Anda" aria-label="<?= (int) $pendingApprovalsMenu ?> pengajuan menunggu tindakan Anda"><?= $pendingApprovalsMenu > 99 ? '99+' : (int) $pendingApprovalsMenu ?></span>
+                                <?php endif; ?>
+                                <?php if ($unissuedPermitsMenu > 0): ?>
+                                    <span class="sidebar-permit-count" title="<?= (int) $unissuedPermitsMenu ?> cuti disetujui belum terbit surat izinnya" aria-label="<?= (int) $unissuedPermitsMenu ?> cuti disetujui belum terbit surat izinnya"><?= $unissuedPermitsMenu > 99 ? '99+' : (int) $unissuedPermitsMenu ?></span>
                                 <?php endif; ?>
                             </a>
                         <?php endif; ?>

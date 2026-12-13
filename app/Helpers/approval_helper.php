@@ -71,3 +71,34 @@ if (! function_exists('pending_approvals_count')) {
         }
     }
 }
+
+/**
+ * Hitung cuti yang sudah `approved` tetapi surat izinnya belum terbit
+ * (belum ada baris apa pun di leave_permits) — definisi yang sama dengan
+ * substatus "Belum Terbit" di ApprovalController.
+ *
+ * Hanya bermakna bagi pemegang leave.permit.issue (yang bisa menerbitkannya
+ * dari menu Persetujuan Cuti); pemanggil wajib memeriksa permission itu.
+ * Pengajuan milik sendiri tetap dihitung karena yang dilihat di sini adalah
+ * pekerjaan menerbitkan surat, bukan pekerjaan persetujuan.
+ *
+ * Aman dipanggil dari view mana pun: kegagalan query menghasilkan 0.
+ */
+if (! function_exists('unissued_permits_count')) {
+    function unissued_permits_count(): int
+    {
+        try {
+            $row = Database::connect()->query(
+                "SELECT COUNT(*) AS c FROM leave_requests lr
+                  WHERE lr.status = 'approved'
+                    AND NOT EXISTS (SELECT 1 FROM leave_permits lp WHERE lp.leave_request_id = lr.id)"
+            )->getRowArray();
+
+            return (int) ($row['c'] ?? 0);
+        } catch (Throwable $e) {
+            log_message('error', 'Hitung surat izin belum terbit gagal: ' . $e->getMessage());
+
+            return 0;
+        }
+    }
+}
