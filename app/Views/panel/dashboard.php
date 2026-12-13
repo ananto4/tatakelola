@@ -106,7 +106,7 @@
                         'revision_needed'    => ['badge-warning', 'Perlu Revisi'],
                         'postponed'          => ['badge-warning', 'Ditangguhkan'],
                         'pending_supervisor' => ['badge-primary', 'Menunggu Atasan'],
-                        'pending_hr'         => ['badge-primary', 'Verifikasi SDM'],
+                        'pending_hr'         => ['badge-primary', 'Persetujuan Atasan'],
                         'pending_approver'   => ['badge-primary', 'Menunggu PyB'],
                         'draft'              => ['badge-warning', 'Draft'],
                     ];
@@ -119,7 +119,12 @@
                             <td><?= esc((string) ($req['leave_type_name'] ?? '-')) ?></td>
                             <td><?= esc((string) $req['start_date']) ?> s/d <?= esc((string) $req['end_date']) ?></td>
                             <td><?= esc((string) $req['working_days_count']) ?> hari</td>
-                            <td><span class="badge <?= esc($badgeClass, 'attr') ?>"><?= esc($statusLabel) ?></span></td>
+                            <td>
+                                <span class="badge <?= esc($badgeClass, 'attr') ?>"><?= esc($statusLabel) ?></span>
+                                <?php if (($req['status'] ?? '') === 'pending_hr'): ?>
+                                    <div style="margin-top: 0.35rem; font-size: 0.8rem; color: var(--text-muted);"><?= esc((string) ($req['snapshot_supervisor_name'] ?? '-')) ?></div>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>

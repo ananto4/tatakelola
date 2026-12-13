@@ -35,7 +35,7 @@
                 $statuses = [
                     'draft'              => 'Draft',
                     'pending_supervisor' => 'Menunggu Atasan',
-                    'pending_hr'         => 'Verifikasi SDM',
+                    'pending_hr'         => 'Persetujuan Atasan',
                     'pending_approver'   => 'Menunggu PyB',
                     'revision_needed'    => 'Perlu Revisi',
                     'approved'           => 'Disetujui',
@@ -84,7 +84,12 @@
                             <div><?= esc((string) $r['start_date']) ?> s/d <?= esc((string) $r['end_date']) ?></div>
                             <div style="font-size: 0.8rem; color: var(--text-muted);"><?= esc((string) $r['working_days_count']) ?> hari kerja</div>
                         </td>
-                        <td><span class="badge badge-primary"><?= esc((string) $r['status']) ?></span></td>
+                        <td>
+                            <span class="badge badge-primary"><?= ($r['status'] ?? '') === 'pending_hr' ? 'Persetujuan Atasan' : esc((string) $r['status']) ?></span>
+                            <?php if (($r['status'] ?? '') === 'pending_hr'): ?>
+                                <div style="margin-top: 0.35rem; font-size: 0.8rem; color: var(--text-muted);"><?= esc((string) ($r['snapshot_supervisor_name'] ?? '-')) ?></div>
+                            <?php endif; ?>
+                        </td>
                         <td style="text-align: right;">
                             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/cuti/' . (int) $r['id']) ?>">Detail</a>
                         </td>

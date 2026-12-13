@@ -1,7 +1,21 @@
 {
-    "build": 41,
-    "name": "1.0.40",
+    "build": 42,
+    "name": "1.0.41",
     "releases": [
+        {
+            "build": 42,
+            "name": "1.0.41",
+            "version": "2026-12-13",
+            "notes": "Label pending_hr menjadi Persetujuan Atasan dengan nama atasan di bawah status",
+            "files": [
+                "app/Controllers/Dashboard.php",
+                "app/Views/panel/approvals/detail.php",
+                "app/Views/panel/approvals/index.php",
+                "app/Views/panel/dashboard.php",
+                "app/Views/panel/leaves/index.php",
+                "app/Views/panel/leaves/show.php"
+            ]
+        },
         {
             "build": 41,
             "name": "1.0.40",
