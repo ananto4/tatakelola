@@ -55,6 +55,7 @@ class Permissions extends BaseConfig
         'travel.manage'              => ['module' => 'Surat Tugas & SPPD', 'label' => 'Mengelola Surat Tugas dan SPPD untuk pencetakan Word (tanpa approval)', 'roles' => ['hr_verifier']],
         'number.manage'              => ['module' => 'Penomoran', 'label' => 'Mengelola pola penomoran dokumen, nilai segmen, dan menguji penerbitan nomor (tanpa approval)', 'roles' => ['hr_verifier']],
         'outgoing.manage'            => ['module' => 'Surat Keluar', 'label' => 'Mengelola surat keluar: draft, penerbitan nomor otomatis, dan cetak Word (tanpa approval)', 'roles' => ['hr_verifier']],
+        'documents.manage'           => ['module' => 'Dokumen & SK', 'label' => 'Mengelola dokumen generik dan SK tahunan: jenis dokumen, draft, nomor manual/otomatis, masa berlaku, anggota, dan cetak Word (tanpa approval)', 'roles' => ['hr_verifier']],
 
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],

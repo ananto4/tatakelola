@@ -1,7 +1,29 @@
 {
-    "build": 52,
-    "name": "1.0.51",
+    "build": 53,
+    "name": "1.0.52",
     "releases": [
+        {
+            "build": 53,
+            "name": "1.0.52",
+            "version": "2026-12-13",
+            "notes": "Modul generik Dokumen & SK (template, nomor manual/otomatis, masa berlaku)",
+            "files": [
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/GenericDocumentController.php",
+                "app/Database/Migrations/2026-12-13-000038_CreateGenericDocumentsTables.php",
+                "app/Libraries/GenericDocumentDocx.php",
+                "app/Models/DocumentMemberModel.php",
+                "app/Models/DocumentTemplateModel.php",
+                "app/Models/GenericDocumentModel.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/documents/form.php",
+                "app/Views/panel/documents/index.php",
+                "app/Views/panel/documents/show.php",
+                "app/Views/panel/documents/template_form.php",
+                "app/Views/panel/documents/templates_index.php"
+            ]
+        },
         {
             "build": 52,
             "name": "1.0.51",

@@ -112,6 +112,26 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('(:num)/hapus', 'OutgoingLetterController::delete/$1');
         $routes->get('(:num)/word', 'OutgoingLetterController::word/$1');
     });
+    // Dokumen & SK generik — tanpa approval; nomor manual atau otomatis dari pola.
+    // Route statis (jenis...) didaftarkan SEBELUM wildcard (:num) agar tidak tertukar.
+    $routes->group('dokumen-sk', ['filter' => 'permission:documents.manage'], static function ($routes) {
+        $routes->get('/', 'GenericDocumentController::index');
+        $routes->get('tambah', 'GenericDocumentController::create');
+        $routes->post('simpan', 'GenericDocumentController::store');
+        $routes->get('jenis', 'GenericDocumentController::templates');
+        $routes->get('jenis/tambah', 'GenericDocumentController::createTemplate');
+        $routes->post('jenis/simpan', 'GenericDocumentController::storeTemplate');
+        $routes->get('jenis/(:num)/edit', 'GenericDocumentController::editTemplate/$1');
+        $routes->post('jenis/(:num)/update', 'GenericDocumentController::updateTemplate/$1');
+        $routes->post('jenis/(:num)/hapus', 'GenericDocumentController::deleteTemplate/$1');
+        $routes->get('(:num)', 'GenericDocumentController::show/$1');
+        $routes->get('(:num)/edit', 'GenericDocumentController::edit/$1');
+        $routes->post('(:num)/update', 'GenericDocumentController::update/$1');
+        $routes->post('(:num)/terbitkan', 'GenericDocumentController::issue/$1');
+        $routes->get('(:num)/gandakan', 'GenericDocumentController::duplicate/$1');
+        $routes->post('(:num)/hapus', 'GenericDocumentController::delete/$1');
+        $routes->get('(:num)/word', 'GenericDocumentController::word/$1');
+    });
     $routes->get('/', 'Dashboard::index');
 
     // Kepegawaian

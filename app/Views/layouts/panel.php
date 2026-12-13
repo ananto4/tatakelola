@@ -433,6 +433,21 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                 </div>
             <?php endif; ?>
 
+            <?php if (can('documents.manage')): ?>
+                <div class="nav-dropdown <?= $hasActiveChild(['documents', 'documents_templates']) ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="false">
+                        <span class="sidebar-group" style="margin:0; padding:0;">Dokumen &amp; SK</span>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu Dokumen dan SK">
+                            <?= $menuLink('documents', site_url('panel/dokumen-sk'), 'Dokumen & SK') ?>
+                            <?= $menuLink('documents_templates', site_url('panel/dokumen-sk/jenis'), 'Jenis Dokumen') ?>
+                        </nav>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <?php if (can('number.manage')): ?>
                 <div class="nav-dropdown <?= $hasActiveChild(['numbering']) ? 'is-open has-active' : '' ?>">
                     <button class="nav-dropdown-toggle" type="button" aria-expanded="false">
