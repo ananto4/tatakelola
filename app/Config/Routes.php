@@ -86,6 +86,20 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('(:num)/sppd/(:num)/word', 'TravelController::sppdWord/$1/$2');
         $routes->get('(:num)/sppd-semua/word', 'TravelController::sppdCombinedWord/$1');
     });
+    // Penomoran Dokumen — fondasi pola/segmen/counter; tanpa approval.
+    $routes->group('penomoran', ['filter' => 'permission:number.manage'], static function ($routes) {
+        $routes->get('/', 'DocumentNumberController::index');
+        $routes->get('tambah', 'DocumentNumberController::create');
+        $routes->post('simpan', 'DocumentNumberController::store');
+        $routes->get('(:num)', 'DocumentNumberController::show/$1');
+        $routes->get('(:num)/edit', 'DocumentNumberController::edit/$1');
+        $routes->post('(:num)/update', 'DocumentNumberController::update/$1');
+        $routes->post('(:num)/hapus', 'DocumentNumberController::delete/$1');
+        $routes->post('(:num)/segmen/simpan', 'DocumentNumberController::storeSegment/$1');
+        $routes->post('(:num)/segmen/(:num)/hapus', 'DocumentNumberController::deleteSegment/$1/$2');
+        $routes->get('(:num)/pratinjau', 'DocumentNumberController::preview/$1');
+        $routes->post('(:num)/terbit-uji', 'DocumentNumberController::issueTest/$1');
+    });
     $routes->get('/', 'Dashboard::index');
 
     // Kepegawaian

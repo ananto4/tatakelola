@@ -419,6 +419,20 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                 </div>
             <?php endif; ?>
 
+            <?php if (can('number.manage')): ?>
+                <div class="nav-dropdown <?= $hasActiveChild(['numbering']) ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="false">
+                        <span class="sidebar-group" style="margin:0; padding:0;">Penomoran Dokumen</span>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu Penomoran Dokumen">
+                            <?= $menuLink('numbering', site_url('panel/penomoran'), 'Pola Penomoran') ?>
+                        </nav>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <?php if (can('user.manage', 'role.manage', 'audit.view', 'system.update', 'institution.manage')): ?>
                 <?php
                 $sysKeys = ['users', 'roles', 'audit', 'updater', 'institution'];

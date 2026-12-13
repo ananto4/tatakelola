@@ -53,6 +53,7 @@ class Permissions extends BaseConfig
         'employee.manage'          => ['module' => 'Kepegawaian', 'label' => 'Mengelola data pegawai', 'roles' => ['hr_verifier']],
         'bmn.manage'                 => ['module' => 'BMN', 'label' => 'Mengelola BMN: aset, ruangan, perawatan, SK pengguna, dan BAST (tanpa approval)', 'roles' => ['hr_verifier']],
         'travel.manage'              => ['module' => 'Surat Tugas & SPPD', 'label' => 'Mengelola Surat Tugas dan SPPD untuk pencetakan Word (tanpa approval)', 'roles' => ['hr_verifier']],
+        'number.manage'              => ['module' => 'Penomoran', 'label' => 'Mengelola pola penomoran dokumen, nilai segmen, dan menguji penerbitan nomor (tanpa approval)', 'roles' => ['hr_verifier']],
 
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],
