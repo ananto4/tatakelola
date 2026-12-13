@@ -1,7 +1,19 @@
 {
-    "build": 46,
-    "name": "1.0.45",
+    "build": 47,
+    "name": "1.0.46",
     "releases": [
+        {
+            "build": 47,
+            "name": "1.0.46",
+            "version": "2026-12-13",
+            "notes": "Catat status push FCM pada inbox + command notifications:retry (tanpa outbox, migrasi 000032)",
+            "files": [
+                "app/Commands/NotificationsRetry.php",
+                "app/Database/Migrations/2026-12-13-000032_AddPushTrackingToNotifications.php",
+                "app/Libraries/Notifier.php",
+                "app/Models/NotificationModel.php"
+            ]
+        },
         {
             "build": 46,
             "name": "1.0.45",

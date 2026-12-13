@@ -20,12 +20,17 @@ class NotificationModel extends Model
         'url',
         'is_read',
         'read_at',
+        'push_status',
+        'push_attempts',
+        'push_last_error',
+        'push_sent_at',
     ];
 
     protected array $casts = [
-        'id'      => 'integer',
-        'user_id' => 'integer',
-        'is_read' => 'boolean',
+        'id'            => 'integer',
+        'user_id'       => 'integer',
+        'is_read'       => 'boolean',
+        'push_attempts' => 'integer',
     ];
 
     /**

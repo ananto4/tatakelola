@@ -11,8 +11,14 @@ use Throwable;
  * Pusat pembuatan notifikasi inbox + dispatch push opsional.
  *
  * Urutan dispatch (fail-silent, tidak pernah menggagalkan transaksi):
- *  - FCM (bila user punya users.fcm_token dan FcmClient siap) —
- *    token ditolak FCM (invalid_token) dibersihkan dari DB.
+ *  - Inbox disimpan dulu (sumber kebenaran), lalu push FCM dicoba
+ *    sinkron bila user punya users.fcm_token dan FcmClient siap.
+ *    Hasil percobaan dicatat pada kolom push_* di baris inbox yang
+ *    sama (pending|sent|failed|invalid_token|no_token|not_configured;
+ *    baris lama pra-migrasi 000032 ditandai legacy)
+ *    agar bisa di-retry terarah lewat `notifications:retry` — ini
+ *    bukan outbox/antrean; push tetap best-effort sesudah insert.
+ *    Token ditolak FCM (invalid_token) dibersihkan dari DB.
  *
  * Kontrak:
  *  - Penerima selalu user_id (bukan employee_id). Helper di bawah
@@ -26,6 +32,19 @@ use Throwable;
  */
 class Notifier
 {
+    /** Status push yang dicatat pada kolom notifications.push_status. */
+    public const PUSH_PENDING        = 'pending';
+    public const PUSH_SENT           = 'sent';
+    public const PUSH_FAILED         = 'failed';
+    public const PUSH_INVALID_TOKEN  = 'invalid_token';
+    public const PUSH_NO_TOKEN       = 'no_token';
+    public const PUSH_NOT_CONFIGURED = 'not_configured';
+    /** Baris lama pra-pencatatan (migrasi 000032): sudah dicoba sekali, tidak di-retry. */
+    public const PUSH_LEGACY         = 'legacy';
+
+    /** Batas percobaan push total per notifikasi untuk retry. */
+    public const PUSH_MAX_ATTEMPTS = 3;
+
     /** @var list<int> */
     private array $queuedUserIds = [];
 
@@ -112,21 +131,47 @@ class Notifier
             return 0;
         }
 
+        $now = date('Y-m-d H:i:s');
+
         try {
             $model = new NotificationModel();
-            $id    = (int) $model->insert([
+            $row   = [
                 'user_id' => $userId,
                 'type'    => mb_substr($type, 0, 40),
-                'title'   => mb_substr($title, 0, 150),
+                'title'   => mb_substr($title, 0, 150) === '' ? 'Notifikasi' : mb_substr($title, 0, 150),
                 'body'    => $body !== '' ? mb_substr($body, 0, 500) : null,
                 'url'     => $url !== '' ? mb_substr($url, 0, 500) : null,
                 'is_read' => 0,
-            ], true);
+            ];
 
-            self::pushIfConfigured($userId, $title, $body !== '' ? $body : $title, $url, array_merge($data, [
+            // Kolom push_* hanya ada sesudah migrasi 000032. Bila file
+            // ter-upload sebelum migrate, fallback ke kolom inti agar
+            // inbox (sumber kebenaran) tetap tersimpan.
+            $id = 0;
+            if (Database::connect()->fieldExists('push_status', 'notifications')) {
+                $row['push_status']     = self::PUSH_PENDING;
+                $row['push_attempts']   = 0;
+                $row['push_last_error'] = null;
+                $row['push_sent_at']    = null;
+                $row['created_at']      = $now;
+                $row['updated_at']      = $now;
+                $id                     = (int) $model->insert($row, true);
+            } else {
+                $id = (int) $model->insert($row, true);
+            }
+
+            if ($id <= 0) {
+                return 0;
+            }
+
+            $hasPushColumns = Database::connect()->fieldExists('push_status', 'notifications');
+            $result         = self::attemptPush($userId, (string) $row['title'], $body !== '' ? $body : (string) $row['title'], $url, array_merge($data, [
                 'type'            => $type,
                 'notification_id' => $id,
             ]));
+            if ($hasPushColumns) {
+                self::recordPushResult($id, $result, 0);
+            }
 
             return $id;
         } catch (Throwable $e) {
@@ -280,14 +325,109 @@ class Notifier
     }
 
     /**
-     * Dispatch push bila kredensial siap. URL relatif diubah ke URL
-     * absolut memakai baseURL .env. FCM dengan pembersihan token invalid.
+     * Ulangi push untuk notifikasi yang belum terkirim.
+     *
+     * Kriteria: push_status pending|failed DAN push_attempts di bawah
+     * batas ($maxAttempts, default PUSH_MAX_ATTEMPTS). Baris lama tanpa
+     * penerapan (attempts 0) ikut terpilih. Status akhir sent /
+     * invalid_token / no_token / not_configured tidak diulang lagi —
+     * kecuali pengguna kemudian mendaftarkan token baru dan barisnya
+     * masih pending/failed; retry membaca token TERKINI dari users.
+     *
+     * Dipakai command `notifications:retry`. Mengembalikan ringkasan
+     * untuk dilaporkan ke CLI/audit; tidak melempar exception.
+     *
+     * @return array{scanned:int,sent:int,failed:int,invalid_token:int,no_token:int,not_configured:int,skipped_limit:int}
      */
-    private static function pushIfConfigured(int $userId, string $title, string $body, string $url, array $data): void
+    public static function retryFailedPushes(int $limit = 100, ?int $maxAttempts = null): array
     {
+        $summary = [
+            'scanned'        => 0,
+            'sent'           => 0,
+            'failed'         => 0,
+            'invalid_token'  => 0,
+            'no_token'       => 0,
+            'not_configured' => 0,
+            'skipped_limit'  => 0,
+        ];
+
+        $limit       = max(1, min(1000, $limit));
+        $maxAttempts = $maxAttempts ?? self::PUSH_MAX_ATTEMPTS;
+        $maxAttempts = max(1, $maxAttempts);
+
+        try {
+            $db = Database::connect();
+
+            $rows = $db->table('notifications')
+                ->select('id, user_id, type, title, body, url, push_attempts')
+                ->whereIn('push_status', [self::PUSH_PENDING, self::PUSH_FAILED])
+                ->where('push_attempts <', $maxAttempts)
+                ->orderBy('created_at', 'ASC')
+                ->orderBy('id', 'ASC')
+                ->limit($limit)
+                ->get()
+                ->getResultArray();
+
+            // Baris pending/failed yang sudah mencapai batas hanya untuk laporan.
+            $summary['skipped_limit'] = (int) ($db->table('notifications')
+                ->whereIn('push_status', [self::PUSH_PENDING, self::PUSH_FAILED])
+                ->where('push_attempts >=', $maxAttempts)
+                ->countAllResults() ?? 0);
+
+            foreach ($rows as $row) {
+                $summary['scanned']++;
+
+                $notificationId = (int) ($row['id'] ?? 0);
+                $userId         = (int) ($row['user_id'] ?? 0);
+                $attemptsBefore = (int) ($row['push_attempts'] ?? 0);
+                $title          = (string) ($row['title'] ?? '');
+                $body           = trim((string) ($row['body'] ?? ''));
+                $url            = (string) ($row['url'] ?? '');
+                $type           = (string) ($row['type'] ?? '');
+
+                $result = self::attemptPush($userId, $title, $body !== '' ? $body : $title, $url, [
+                    'type'            => $type,
+                    'notification_id' => $notificationId,
+                    'retry'           => '1',
+                ]);
+                self::recordPushResult($notificationId, $result, $attemptsBefore);
+
+                $status = $result['status'];
+                if (isset($summary[$status])) {
+                    $summary[$status]++;
+                } else {
+                    $summary['failed']++;
+                }
+            }
+        } catch (Throwable $e) {
+            log_message('error', 'Notifier retry push gagal: ' . $e->getMessage());
+        }
+
+        return $summary;
+    }
+
+    /**
+     * Satu percobaan push FCM. Mengembalikan status rinci untuk dicatat
+     * pemanggil; tidak pernah melempar exception dan tidak pernah
+     * mencatat token ke log/penyimpanan selain membersihkan token
+     * invalid dari users.fcm_token.
+     *
+     * @return array{status:string,error:?string}
+     */
+    private static function attemptPush(int $userId, string $title, string $body, string $url, array $data): array
+    {
+        $errorFor = static fn (string $status): ?string => match ($status) {
+            self::PUSH_SENT           => null,
+            self::PUSH_INVALID_TOKEN  => 'Token FCM ditolak (invalid_token). Token dibersihkan dari akun.',
+            self::PUSH_NO_TOKEN       => 'Pengguna belum mendaftarkan token FCM.',
+            self::PUSH_NOT_CONFIGURED => 'FCM belum dikonfigurasi di server (fcm.* / service account).',
+            self::PUSH_LEGACY         => 'Push lama sebelum pencatatan status; tidak di-retry.',
+            default                   => 'Pengiriman push gagal.',
+        };
+
         try {
             if (! FcmClient::configured()) {
-                return;
+                return ['status' => self::PUSH_NOT_CONFIGURED, 'error' => $errorFor(self::PUSH_NOT_CONFIGURED)];
             }
 
             $user   = (new UserModel())->find($userId);
@@ -298,19 +438,72 @@ class Notifier
             }
 
             $fcmToken = trim((string) ($user['fcm_token'] ?? ''));
-            if ($fcmToken !== '') {
-                $status = FcmClient::sendToToken($fcmToken, $title, $body, $absUrl, $data);
-                if ($status === 'invalid_token') {
-                    // Token perangkat sudah tidak valid — bersihkan
-                    // agar tidak dicoba terus. Kegagalan bersih-bersih
-                    // tidak menggagalkan notifikasi (inbox sudah dibuat).
+            if ($user === null || $fcmToken === '') {
+                return ['status' => self::PUSH_NO_TOKEN, 'error' => $errorFor(self::PUSH_NO_TOKEN)];
+            }
+
+            $status = FcmClient::sendToToken($fcmToken, $title, $body, $absUrl, $data);
+            if ($status === 'sent') {
+                return ['status' => self::PUSH_SENT, 'error' => null];
+            }
+
+            if ($status === 'invalid_token') {
+                // Token perangkat sudah tidak valid — bersihkan agar
+                // tidak dicoba terus. Kegagalan bersih-bersih tidak
+                // menggagalkan notifikasi (inbox sudah dibuat).
+                try {
                     Database::connect()->table('users')
                         ->where('id', $userId)
                         ->update(['fcm_token' => null, 'updated_at' => date('Y-m-d H:i:s')]);
+                } catch (Throwable $e) {
+                    log_message('warning', 'Notifier gagal membersihkan token FCM invalid user ' . $userId . ': ' . $e->getMessage());
                 }
+
+                return ['status' => self::PUSH_INVALID_TOKEN, 'error' => $errorFor(self::PUSH_INVALID_TOKEN)];
             }
+
+            return ['status' => self::PUSH_FAILED, 'error' => $errorFor(self::PUSH_FAILED)];
         } catch (Throwable $e) {
             log_message('warning', 'Notifier push gagal user ' . $userId . ': ' . $e->getMessage());
+
+            return [
+                'status' => self::PUSH_FAILED,
+                'error'  => mb_substr('Pengiriman push gagal: ' . $e->getMessage(), 0, 255),
+            ];
+        }
+    }
+
+    /**
+     * Catat hasil satu percobaan push ke baris inbox. Kegagalan
+     * pencatatan hanya masuk log — inbox tidak boleh hilang karenanya.
+     *
+     * @param array{status:string,error:?string} $result
+     */
+    private static function recordPushResult(int $notificationId, array $result, int $attemptsBefore): void
+    {
+        if ($notificationId <= 0) {
+            return;
+        }
+
+        $status = (string) ($result['status'] ?? self::PUSH_FAILED);
+        $error  = $result['error'] ?? null;
+        $now    = date('Y-m-d H:i:s');
+
+        $update = [
+            'push_status'     => $status,
+            'push_attempts'   => $attemptsBefore + 1,
+            'push_last_error' => $status === self::PUSH_SENT ? null : ($error !== null && $error !== '' ? mb_substr($error, 0, 255) : 'Pengiriman push gagal.'),
+            'updated_at'      => $now,
+        ];
+
+        if ($status === self::PUSH_SENT) {
+            $update['push_sent_at'] = $now;
+        }
+
+        try {
+            (new NotificationModel())->update($notificationId, $update);
+        } catch (Throwable $e) {
+            log_message('warning', 'Notifier gagal mencatat hasil push notifikasi ' . $notificationId . ': ' . $e->getMessage());
         }
     }
 }
