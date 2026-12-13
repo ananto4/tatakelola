@@ -70,6 +70,22 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('ruangan/(:num)/update', 'BmnRoomController::update/$1');
         $routes->post('ruangan/(:num)/hapus', 'BmnRoomController::delete/$1');
     });
+    // Surat Tugas & SPPD — tanpa approval; satu permission untuk CRUD + cetak Word.
+    $routes->group('surat-tugas-sppd', ['filter' => 'permission:travel.manage'], static function ($routes) {
+        $routes->get('/', 'TravelController::index');
+        $routes->get('tambah', 'TravelController::create');
+        $routes->post('simpan', 'TravelController::store');
+        $routes->get('(:num)', 'TravelController::show/$1');
+        $routes->get('(:num)/edit', 'TravelController::edit/$1');
+        $routes->post('(:num)/update', 'TravelController::update/$1');
+        $routes->post('(:num)/hapus', 'TravelController::delete/$1');
+        $routes->get('(:num)/word', 'TravelController::travelOrderWord/$1');
+        $routes->post('(:num)/sppd/(:num)/simpan', 'TravelController::storeSppd/$1/$2');
+        $routes->post('(:num)/sppd/(:num)/update', 'TravelController::updateSppd/$1/$2');
+        $routes->post('(:num)/sppd/(:num)/hapus', 'TravelController::deleteSppd/$1/$2');
+        $routes->get('(:num)/sppd/(:num)/word', 'TravelController::sppdWord/$1/$2');
+        $routes->get('(:num)/sppd-semua/word', 'TravelController::sppdCombinedWord/$1');
+    });
     $routes->get('/', 'Dashboard::index');
 
     // Kepegawaian

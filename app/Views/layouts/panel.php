@@ -405,6 +405,20 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                 </div>
             <?php endif; ?>
 
+            <?php if (can('travel.manage')): ?>
+                <div class="nav-dropdown <?= $hasActiveChild(['travel']) ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="false">
+                        <span class="sidebar-group" style="margin:0; padding:0;">Surat Tugas &amp; SPPD</span>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu Surat Tugas dan SPPD">
+                            <?= $menuLink('travel', site_url('panel/surat-tugas-sppd'), 'Surat Tugas & SPPD') ?>
+                        </nav>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <?php if (can('user.manage', 'role.manage', 'audit.view', 'system.update', 'institution.manage')): ?>
                 <?php
                 $sysKeys = ['users', 'roles', 'audit', 'updater', 'institution'];

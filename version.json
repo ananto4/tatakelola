@@ -1,7 +1,27 @@
 {
-    "build": 48,
-    "name": "1.0.47",
+    "build": 49,
+    "name": "1.0.48",
     "releases": [
+        {
+            "build": 49,
+            "name": "1.0.48",
+            "version": "2026-12-13",
+            "notes": "Penambahan modul Surat Tugas dan SPPD (Word, tanpa approval)",
+            "files": [
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/TravelController.php",
+                "app/Database/Migrations/2026-12-13-000035_CreateTravelTables.php",
+                "app/Libraries/TravelDocumentDocx.php",
+                "app/Models/SppdModel.php",
+                "app/Models/TravelOrderModel.php",
+                "app/Models/TravelParticipantModel.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/travel/form.php",
+                "app/Views/panel/travel/index.php",
+                "app/Views/panel/travel/show.php"
+            ]
+        },
         {
             "build": 48,
             "name": "1.0.47",
