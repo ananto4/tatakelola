@@ -56,7 +56,7 @@ class Dashboard extends Controller
             ->countAllResults();
 
         $myRequestsQuery = $db->table('leave_requests lr')
-            ->select('lr.id, lr.request_number, lr.start_date, lr.end_date, lr.working_days_count, lr.status, lr.snapshot_supervisor_name, lt.name AS leave_type_name, e.full_name AS employee_name')
+            ->select('lr.id, lr.request_number, lr.start_date, lr.end_date, lr.working_days_count, lr.status, lr.snapshot_supervisor_name, lr.snapshot_approver_name, lt.name AS leave_type_name, e.full_name AS employee_name')
             ->join('leave_types lt', 'lt.id = lr.leave_type_id', 'left')
             ->join('employees e', 'e.id = lr.employee_id', 'left')
             ->orderBy('lr.id', 'DESC')

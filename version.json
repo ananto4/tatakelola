@@ -1,7 +1,21 @@
 {
-    "build": 42,
-    "name": "1.0.41",
+    "build": 43,
+    "name": "1.0.42",
     "releases": [
+        {
+            "build": 43,
+            "name": "1.0.42",
+            "version": "2026-12-13",
+            "notes": "Label pending_approver menjadi Persetujuan Pimpinan dengan nama PyB di bawah status",
+            "files": [
+                "app/Controllers/Dashboard.php",
+                "app/Views/panel/approvals/detail.php",
+                "app/Views/panel/approvals/index.php",
+                "app/Views/panel/dashboard.php",
+                "app/Views/panel/leaves/index.php",
+                "app/Views/panel/leaves/show.php"
+            ]
+        },
         {
             "build": 42,
             "name": "1.0.41",

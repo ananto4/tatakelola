@@ -21,10 +21,12 @@
                 Pengajuan <code><?= esc((string) $request['request_number']) ?></code>
             </h2>
             <p style="margin: 0.25rem 0 0; font-size: 0.88rem; color: var(--text-muted);">
-                Status saat ini: <span class="badge badge-primary"><?= ($request['status'] ?? '') === 'pending_hr' ? 'Persetujuan Atasan' : esc((string) $request['status']) ?></span>
+                Status saat ini: <span class="badge badge-primary"><?= ($request['status'] ?? '') === 'pending_hr' ? 'Persetujuan Atasan' : (($request['status'] ?? '') === 'pending_approver' ? 'Persetujuan Pimpinan' : esc((string) $request['status'])) ?></span>
             </p>
             <?php if (($request['status'] ?? '') === 'pending_hr'): ?>
                 <p style="margin: 0.35rem 0 0; font-size: 0.85rem; color: var(--text-muted);"><?= esc((string) ($request['snapshot_supervisor_name'] ?? '-')) ?></p>
+            <?php elseif (($request['status'] ?? '') === 'pending_approver'): ?>
+                <p style="margin: 0.35rem 0 0; font-size: 0.85rem; color: var(--text-muted);"><?= esc((string) ($request['snapshot_approver_name'] ?? '-')) ?></p>
             <?php endif; ?>
         </div>
 

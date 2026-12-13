@@ -36,13 +36,15 @@ $displayYear = ! empty($request['leave_year'])
             </h2>
             <p style="margin: 0.25rem 0 0; font-size: 0.88rem; color: var(--text-muted);">
                 Pemohon: <strong><?= esc((string) $request['employee_display_name']) ?></strong> (NIP: <?= esc((string) ($request['nip'] ?? '-')) ?>)
-                &bull; Status: <span class="badge badge-primary"><?= ($request['status'] ?? '') === 'pending_hr' ? 'Persetujuan Atasan' : esc((string) $request['status']) ?></span>
+                &bull; Status: <span class="badge badge-primary"><?= ($request['status'] ?? '') === 'pending_hr' ? 'Persetujuan Atasan' : (($request['status'] ?? '') === 'pending_approver' ? 'Persetujuan Pimpinan' : esc((string) $request['status'])) ?></span>
                 <?php if ((string) ($request['status'] ?? '') === 'approved' && empty($request['permit_id'])): ?>
                     <span class="badge badge-danger">Belum Terbit</span>
                 <?php endif; ?>
             </p>
             <?php if (($request['status'] ?? '') === 'pending_hr'): ?>
                 <p style="margin: 0.35rem 0 0; font-size: 0.85rem; color: var(--text-muted);"><?= esc((string) ($request['snapshot_supervisor_name'] ?? '-')) ?></p>
+            <?php elseif (($request['status'] ?? '') === 'pending_approver'): ?>
+                <p style="margin: 0.35rem 0 0; font-size: 0.85rem; color: var(--text-muted);"><?= esc((string) ($request['snapshot_approver_name'] ?? '-')) ?></p>
             <?php endif; ?>
         </div>
         <div class="flex gap-1">

@@ -36,7 +36,7 @@
                     'draft'              => 'Draft',
                     'pending_supervisor' => 'Menunggu Atasan',
                     'pending_hr'         => 'Persetujuan Atasan',
-                    'pending_approver'   => 'Menunggu PyB',
+                    'pending_approver'   => 'Persetujuan Pimpinan',
                     'revision_needed'    => 'Perlu Revisi',
                     'approved'           => 'Disetujui',
                     'rejected'           => 'Ditolak',
@@ -85,9 +85,11 @@
                             <div style="font-size: 0.8rem; color: var(--text-muted);"><?= esc((string) $r['working_days_count']) ?> hari kerja</div>
                         </td>
                         <td>
-                            <span class="badge badge-primary"><?= ($r['status'] ?? '') === 'pending_hr' ? 'Persetujuan Atasan' : esc((string) $r['status']) ?></span>
+                            <span class="badge badge-primary"><?= ($r['status'] ?? '') === 'pending_hr' ? 'Persetujuan Atasan' : (($r['status'] ?? '') === 'pending_approver' ? 'Persetujuan Pimpinan' : esc((string) $r['status'])) ?></span>
                             <?php if (($r['status'] ?? '') === 'pending_hr'): ?>
                                 <div style="margin-top: 0.35rem; font-size: 0.8rem; color: var(--text-muted);"><?= esc((string) ($r['snapshot_supervisor_name'] ?? '-')) ?></div>
+                            <?php elseif (($r['status'] ?? '') === 'pending_approver'): ?>
+                                <div style="margin-top: 0.35rem; font-size: 0.8rem; color: var(--text-muted);"><?= esc((string) ($r['snapshot_approver_name'] ?? '-')) ?></div>
                             <?php endif; ?>
                         </td>
                         <td style="text-align: right;">

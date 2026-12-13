@@ -107,7 +107,7 @@
                         'postponed'          => ['badge-warning', 'Ditangguhkan'],
                         'pending_supervisor' => ['badge-primary', 'Menunggu Atasan'],
                         'pending_hr'         => ['badge-primary', 'Persetujuan Atasan'],
-                        'pending_approver'   => ['badge-primary', 'Menunggu PyB'],
+                        'pending_approver'   => ['badge-primary', 'Persetujuan Pimpinan'],
                         'draft'              => ['badge-warning', 'Draft'],
                     ];
                     ?>
@@ -123,6 +123,8 @@
                                 <span class="badge <?= esc($badgeClass, 'attr') ?>"><?= esc($statusLabel) ?></span>
                                 <?php if (($req['status'] ?? '') === 'pending_hr'): ?>
                                     <div style="margin-top: 0.35rem; font-size: 0.8rem; color: var(--text-muted);"><?= esc((string) ($req['snapshot_supervisor_name'] ?? '-')) ?></div>
+                                <?php elseif (($req['status'] ?? '') === 'pending_approver'): ?>
+                                    <div style="margin-top: 0.35rem; font-size: 0.8rem; color: var(--text-muted);"><?= esc((string) ($req['snapshot_approver_name'] ?? '-')) ?></div>
                                 <?php endif; ?>
                             </td>
                         </tr>
