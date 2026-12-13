@@ -1,7 +1,25 @@
 {
-    "build": 51,
-    "name": "1.0.50",
+    "build": 52,
+    "name": "1.0.51",
     "releases": [
+        {
+            "build": 52,
+            "name": "1.0.51",
+            "version": "2026-12-13",
+            "notes": "Modul Surat Keluar (draft, nomor otomatis terbit, Word)",
+            "files": [
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/OutgoingLetterController.php",
+                "app/Database/Migrations/2026-12-13-000037_CreateOutgoingLettersTable.php",
+                "app/Libraries/OutgoingLetterDocx.php",
+                "app/Models/OutgoingLetterModel.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/outgoing/form.php",
+                "app/Views/panel/outgoing/index.php",
+                "app/Views/panel/outgoing/show.php"
+            ]
+        },
         {
             "build": 51,
             "name": "1.0.50",

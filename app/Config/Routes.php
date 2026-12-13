@@ -100,6 +100,18 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('(:num)/pratinjau', 'DocumentNumberController::preview/$1');
         $routes->post('(:num)/terbit-uji', 'DocumentNumberController::issueTest/$1');
     });
+    // Surat Keluar — tanpa approval; nomor otomatis dari fondasi penomoran saat diterbitkan.
+    $routes->group('surat-keluar', ['filter' => 'permission:outgoing.manage'], static function ($routes) {
+        $routes->get('/', 'OutgoingLetterController::index');
+        $routes->get('tambah', 'OutgoingLetterController::create');
+        $routes->post('simpan', 'OutgoingLetterController::store');
+        $routes->get('(:num)', 'OutgoingLetterController::show/$1');
+        $routes->get('(:num)/edit', 'OutgoingLetterController::edit/$1');
+        $routes->post('(:num)/update', 'OutgoingLetterController::update/$1');
+        $routes->post('(:num)/terbitkan', 'OutgoingLetterController::issue/$1');
+        $routes->post('(:num)/hapus', 'OutgoingLetterController::delete/$1');
+        $routes->get('(:num)/word', 'OutgoingLetterController::word/$1');
+    });
     $routes->get('/', 'Dashboard::index');
 
     // Kepegawaian
