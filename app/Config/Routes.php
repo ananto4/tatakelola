@@ -130,6 +130,8 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('/', 'HolidayController::index');
         $routes->get('tambah', 'HolidayController::create');
         $routes->post('simpan', 'HolidayController::store');
+        $routes->get('impor', 'HolidayController::importForm');
+        $routes->post('impor/simpan', 'HolidayController::importStore');
         $routes->get('(:num)/edit', 'HolidayController::edit/$1');
         $routes->post('(:num)/update', 'HolidayController::update/$1');
         $routes->post('(:num)/hapus', 'HolidayController::delete/$1');

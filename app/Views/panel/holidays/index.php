@@ -18,7 +18,10 @@
                 Tanggal di sini dikecualikan dari hitungan hari kerja cuti. Cuti Bersama yang memotong saldo ditandai khusus.
             </p>
         </div>
-        <a class="btn btn-primary btn-sm" href="<?= site_url('panel/hari-libur/tambah') ?>">+ Tambah Hari Libur</a>
+        <div class="flex gap-1">
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/hari-libur/impor') ?>">Impor Hari Libur</a>
+            <a class="btn btn-primary btn-sm" href="<?= site_url('panel/hari-libur/tambah') ?>">+ Tambah Hari Libur</a>
+        </div>
     </div>
 
     <form method="get" action="<?= site_url('panel/hari-libur') ?>" class="flex wrap gap-2" style="align-items: end;">

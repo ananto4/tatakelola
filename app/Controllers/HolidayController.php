@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\AuditLog;
+use App\Libraries\TanggalMerahClient;
 use App\Models\HolidayModel;
 use CodeIgniter\Controller;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -221,6 +222,176 @@ class HolidayController extends Controller
 
         return redirect()->to(site_url('panel/hari-libur'))
             ->with('success', 'Hari libur berhasil dihapus.');
+    }
+
+    public function importForm()
+    {
+        helper(['url', 'form']);
+
+        $client      = new TanggalMerahClient();
+        $sourceYears = [];
+        $yearsResult = $client->years();
+        if ($yearsResult['ok']) {
+            $sourceYears = $yearsResult['years'] ?? [];
+        } else {
+            log_message('error', 'Impor hari libur: daftar tahun gagal dimuat: ' . ($yearsResult['message'] ?? ''));
+        }
+
+        $yearRaw = trim((string) ($this->request->getGet('tahun') ?? ''));
+        $year    = ($yearRaw !== '' && ctype_digit($yearRaw)) ? (int) $yearRaw : null;
+
+        $preview = null;
+        if ($year !== null) {
+            $result = $client->holidays($year);
+
+            if (! $result['ok']) {
+                return redirect()->back()
+                    ->with('error', $result['message'] ?? 'Gagal memuat pratinjau hari libur.');
+            }
+
+            $items = $result['items'] ?? [];
+            $existing = $this->existingHolidayDates(array_column($items, 'holiday_date'));
+
+            foreach ($items as &$item) {
+                $item['exists']       = isset($existing[$item['holiday_date']]);
+                $item['day_name']     = $this->dayName($item['holiday_date']);
+                $item['date_display'] = $this->displayDate($item['holiday_date']);
+            }
+            unset($item);
+
+            $preview = ['year' => $year, 'items' => $items];
+        }
+
+        return view('panel/holidays/import', [
+            'title'        => 'Impor Hari Libur — Tata Kelola',
+            'pageHeading'  => 'Impor Hari Libur',
+            'activeMenu'   => 'holidays',
+            'sourceYears'  => $sourceYears,
+            'selectedYear' => $year ?? (int) date('Y'),
+            'preview'      => $preview,
+        ]);
+    }
+
+    public function importStore()
+    {
+        helper(['url', 'form']);
+
+        $yearRaw = trim((string) ($this->request->getPost('tahun') ?? ''));
+        $year    = ($yearRaw !== '' && ctype_digit($yearRaw)) ? (int) $yearRaw : null;
+
+        if ($year === null) {
+            return redirect()->to(site_url('panel/hari-libur/impor'))
+                ->with('error', 'Tahun impor tidak valid.');
+        }
+
+        $picked = $this->request->getPost('pilih');
+        if (! is_array($picked) || $picked === []) {
+            return redirect()->to(site_url('panel/hari-libur/impor?tahun=' . $year))
+                ->with('error', 'Tidak ada hari libur yang dipilih untuk disimpan.');
+        }
+
+        // Ambil ULANG dari sumber (jangan percaya data dari form).
+        $client = new TanggalMerahClient();
+        $result = $client->holidays($year);
+
+        if (! $result['ok']) {
+            return redirect()->to(site_url('panel/hari-libur/impor?tahun=' . $year))
+                ->with('error', $result['message'] ?? 'Gagal memuat data sumber untuk disimpan.');
+        }
+
+        $items = $result['items'] ?? [];
+        $model = new HolidayModel();
+        $db    = Database::connect();
+
+        $inserted = 0;
+        $skipped  = 0;
+        $failed   = 0;
+
+        $db->transStart();
+        try {
+            $existing = $this->existingHolidayDates(array_column($items, 'holiday_date'));
+
+            foreach ($picked as $pickedIndex) {
+                if (! is_numeric($pickedIndex)) {
+                    $failed++;
+                    continue;
+                }
+
+                $index = (int) $pickedIndex;
+                if (! isset($items[$index])) {
+                    $failed++;
+                    continue;
+                }
+
+                $item = $items[$index];
+                $date = $item['holiday_date'];
+
+                if (isset($existing[$date])) {
+                    $skipped++;
+                    continue;
+                }
+
+                $model->insert([
+                    'holiday_date'         => $date,
+                    'description'          => $item['description'],
+                    'is_joint_leave'       => $item['type'] === 'leave' ? 1 : 0,
+                    // Potong saldo tidak ditebak dari API; petugas menentukannya manual bila perlu.
+                    'deducts_annual_leave' => 0,
+                ]);
+
+                $existing[$date] = true;
+                $inserted++;
+            }
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Transaksi impor hari libur gagal.');
+            }
+
+            $db->transComplete();
+        } catch (Throwable $e) {
+            if ($db->transStatus() !== false) {
+                $db->transRollback();
+            }
+            log_message('error', 'Holiday import error: ' . $e->getMessage());
+
+            return redirect()->to(site_url('panel/hari-libur/impor?tahun=' . $year))
+                ->with('error', 'Gagal menyimpan hari libur dari sumber. Tidak ada data yang berubah. Silakan coba lagi.');
+        }
+
+        AuditLog::record('holiday.import', 'holiday', $year, [
+            'year'     => $year,
+            'inserted' => $inserted,
+            'skipped'  => $skipped,
+            'failed'   => $failed,
+            'source'   => 'tanggalmerah.upset.dev',
+        ]);
+
+        return redirect()->to(site_url('panel/hari-libur?tahun=' . $year))
+            ->with('success', "Impor selesai: {$inserted} hari libur baru disimpan, {$skipped} dilewati karena sudah ada" . ($failed > 0 ? ", {$failed} gagal dipilih." : '.'));
+    }
+
+    /**
+     * @param list<string> $dates
+     * @return array<string,bool>
+     */
+    private function existingHolidayDates(array $dates): array
+    {
+        $dates = array_values(array_filter(array_unique($dates), static fn ($d): bool => is_string($d) && $d !== ''));
+        if ($dates === []) {
+            return [];
+        }
+
+        $rows = (new HolidayModel())->whereIn('holiday_date', $dates)->findAll();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $date = (string) ($row['holiday_date'] ?? '');
+            if ($date !== '') {
+                $map[$date] = true;
+            }
+        }
+
+        return $map;
     }
 
     /**
