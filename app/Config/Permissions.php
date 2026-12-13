@@ -39,6 +39,7 @@ class Permissions extends BaseConfig
         'leave.adjust.decide'      => ['module' => 'Cuti', 'label' => 'Memutuskan pembatalan / pemendekan cuti', 'roles' => ['hr_verifier']],
         'leave.balance.manage'     => ['module' => 'Cuti', 'label' => 'Mengelola saldo cuti tahunan', 'roles' => ['hr_verifier']],
         'leave.type.manage'        => ['module' => 'Cuti', 'label' => 'Mengelola jenis cuti', 'roles' => ['hr_verifier']],
+        'leave.holiday.manage'     => ['module' => 'Cuti', 'label' => 'Mengelola hari libur dan cuti bersama', 'roles' => ['hr_verifier']],
 
         // ---- Absensi
         'attendance.checkin'       => ['module' => 'Absensi', 'label' => 'Melakukan absen masuk/keluar, rapat, dan apel', 'roles' => ['employee', 'hr_verifier', 'approver']],

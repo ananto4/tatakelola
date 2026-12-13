@@ -1,7 +1,21 @@
 {
-    "build": 44,
-    "name": "1.0.43",
+    "build": 45,
+    "name": "1.0.44",
     "releases": [
+        {
+            "build": 45,
+            "name": "1.0.44",
+            "version": "2026-12-13",
+            "notes": "Tambah CRUD Hari Libur (panel/hari-libur, permission leave.holiday.manage)",
+            "files": [
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/HolidayController.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/holidays/form.php",
+                "app/Views/panel/holidays/index.php"
+            ]
+        },
         {
             "build": 44,
             "name": "1.0.43",

@@ -126,6 +126,15 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('(:num)/hapus', 'LeaveTypeController::delete/$1');
     });
 
+    $routes->group('hari-libur', ['filter' => 'permission:leave.holiday.manage'], static function ($routes) {
+        $routes->get('/', 'HolidayController::index');
+        $routes->get('tambah', 'HolidayController::create');
+        $routes->post('simpan', 'HolidayController::store');
+        $routes->get('(:num)/edit', 'HolidayController::edit/$1');
+        $routes->post('(:num)/update', 'HolidayController::update/$1');
+        $routes->post('(:num)/hapus', 'HolidayController::delete/$1');
+    });
+
     $routes->group('persetujuan', ['filter' => 'permission:leave.approval.access,leave.permit.issue'], static function ($routes) {
         $routes->get('/', 'ApprovalController::index');
         $routes->get('(:num)', 'ApprovalController::detail/$1');
