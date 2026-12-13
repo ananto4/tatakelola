@@ -100,6 +100,7 @@ class TravelController extends Controller
                 ->with('error', 'Pilih minimal satu peserta perjalanan.');
         }
 
+        if ($this->travelDateOrderInvalid(trim((string) $this->request->getPost('departure_date')), trim((string) $this->request->getPost('return_date')))) { return redirect()->back()->withInput()->with('error', 'Tanggal kembali tidak boleh lebih awal dari tanggal berangkat.'); }
         $signatory = $this->resolveSignatory($this->request->getPost('st_signature_employee_id'));
         $vehicle   = $this->resolveVehicle($this->request->getPost('vehicle_asset_id'));
         $empModel  = new EmployeeModel();
@@ -267,6 +268,7 @@ class TravelController extends Controller
                 ->with('error', 'Pilih minimal satu peserta perjalanan.');
         }
 
+        if ($this->travelDateOrderInvalid(trim((string) $this->request->getPost('departure_date')), trim((string) $this->request->getPost('return_date')))) { return redirect()->back()->withInput()->with('error', 'Tanggal kembali tidak boleh lebih awal dari tanggal berangkat.'); }
         $signatory = $this->resolveSignatory($this->request->getPost('st_signature_employee_id'));
         $vehicle   = $this->resolveVehicle($this->request->getPost('vehicle_asset_id'));
         $empModel  = new EmployeeModel();
@@ -775,6 +777,8 @@ class TravelController extends Controller
 
         return 'Siap Cetak';
     }
+
+    private function travelDateOrderInvalid(string $departure, string $return): bool { $a = strtotime($departure); $b = strtotime($return); return $a !== false && $b !== false && $b < $a; }
 
     private function durationDays(string $from, string $to): ?int
     {

@@ -1,7 +1,16 @@
 {
-    "build": 49,
-    "name": "1.0.48",
+    "build": 50,
+    "name": "1.0.49",
     "releases": [
+        {
+            "build": 50,
+            "name": "1.0.49",
+            "version": "2026-12-13",
+            "notes": "Perbaikan validasi tanggal Surat Tugas",
+            "files": [
+                "app/Controllers/TravelController.php"
+            ]
+        },
         {
             "build": 49,
             "name": "1.0.48",

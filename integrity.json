@@ -1,6 +1,6 @@
 {
-    "build": 49,
-    "name": "1.0.48",
+    "build": 50,
+    "name": "1.0.49",
     "files": {
         ".gitignore": "3cd99d78c0b1266148e1f5b2ebb49e57b15860a346f27405050582da784edf3e",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -83,7 +83,7 @@
         "app/Controllers/PositionController.php": "3517211d5c85a6a7cdf75f1fe58e39983312944da2cf10b0b0093ceefbd182d8",
         "app/Controllers/ProfileController.php": "0d32f392d6adc12a39a63c2ed87ea6c9e420d1b74902d49adf4a4768bd07e3f8",
         "app/Controllers/RoleController.php": "06032b0dc8b7e288beb07f65817e926118fe7ffebb970cd7e2e9d27dbba7520b",
-        "app/Controllers/TravelController.php": "88ef6c3fe907eb8cca206eeaa35efeb3bf63fa9af8c42925ae7e1a799897683a",
+        "app/Controllers/TravelController.php": "eee516128b68bd6b373d26742d00f881fcb2abedd541277ddb116d745137e7d2",
         "app/Controllers/UpdaterController.php": "235569be61ae87f24173587b36f029bbc9408174de07088b27f760838f7cbe6f",
         "app/Controllers/UserController.php": "cede49183f667015b4969912b9fa3f6bb58d1bc5cf728d65ca15831c48ac47d9",
         "app/Controllers/WorkUnitController.php": "c02c8ce350c7ee934b912f8a76c66915c7264ec2f9768c04cebd43c0758f9bd6",
