@@ -276,10 +276,11 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             </form>
 
             <?php
-            $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals', 'exit_permits', 'notifications', 'profile'];
+            $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals', 'exit_permits', 'exit_permits_approvals', 'notifications', 'profile'];
             $mainOpen = $hasActiveChild($mainKeys);
             $notifUnreadMenu = unread_notifications_count();
             $pendingApprovalsMenu = can('leave.approval.access') ? pending_approvals_count() : 0;
+            $pendingExitMenu = can('exitpermit.approve') ? pending_exit_permits_count() : 0;
             $unissuedPermitsMenu = can('leave.permit.issue') ? unissued_permits_count() : 0;
             ?>
             <div class="nav-dropdown <?= $mainOpen ? 'is-open has-active' : '' ?>">
@@ -308,7 +309,28 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                             </a>
                         <?php endif; ?>
                         <?php if (can('exitpermit.request', 'exitpermit.approve', 'exitpermit.report')): ?>
-                            <?= $menuLink('exit_permits', site_url('panel/izin-keluar'), 'Izin Keluar Kantor') ?>
+                            <a class="sidebar-link<?= $activeMenu === 'exit_permits' ? ' active' : '' ?>"
+                               href="<?= esc(site_url('panel/izin-keluar')) ?>"
+                               data-menu-item data-menu-label="izin keluar kantor"
+                               <?= $activeMenu === 'exit_permits' ? 'aria-current="page"' : '' ?>>
+                                <span class="nav-indicator" aria-hidden="true"></span>
+                                <span>Izin Keluar Kantor</span>
+                                <?php if ($pendingExitMenu > 0): ?>
+                                    <span class="sidebar-notif-count" title="<?= (int) $pendingExitMenu ?> izin keluar menunggu keputusan Anda" aria-label="<?= (int) $pendingExitMenu ?> izin keluar menunggu keputusan Anda"><?= $pendingExitMenu > 99 ? '99+' : (int) $pendingExitMenu ?></span>
+                                <?php endif; ?>
+                            </a>
+                        <?php endif; ?>
+                        <?php if (can('exitpermit.approve')): ?>
+                            <a class="sidebar-link<?= $activeMenu === 'exit_permits_approvals' ? ' active' : '' ?>"
+                               href="<?= esc(site_url('panel/izin-keluar/persetujuan')) ?>"
+                               data-menu-item data-menu-label="persetujuan izin keluar"
+                               <?= $activeMenu === 'exit_permits_approvals' ? 'aria-current="page"' : '' ?>>
+                                <span class="nav-indicator" aria-hidden="true"></span>
+                                <span>Persetujuan Izin Keluar</span>
+                                <?php if ($pendingExitMenu > 0): ?>
+                                    <span class="sidebar-notif-count" title="<?= (int) $pendingExitMenu ?> izin keluar menunggu keputusan Anda" aria-label="<?= (int) $pendingExitMenu ?> izin keluar menunggu keputusan Anda"><?= $pendingExitMenu > 99 ? '99+' : (int) $pendingExitMenu ?></span>
+                                <?php endif; ?>
+                            </a>
                         <?php endif; ?>
                         <a class="sidebar-link<?= $activeMenu === 'notifications' ? ' active' : '' ?>"
                            href="<?= esc(site_url('panel/notifikasi')) ?>"

@@ -228,6 +228,9 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
     // kepemilikan/putusan/pantau dicek ulang di controller.
     $routes->group('izin-keluar', ['filter' => 'permission:exitpermit.request,exitpermit.approve,exitpermit.report'], static function ($routes) {
         $routes->get('/', 'ExitPermitController::index');
+        // Antrean persetujuan atasan (khusus pending_supervisor yang bisa
+        // diputus pengguna). Route literal harus sebelum (:num).
+        $routes->get('persetujuan', 'ExitPermitController::approvals');
         $routes->get('pantau', 'ExitPermitController::monitor');
         $routes->get('rekap.csv', 'ExitPermitController::reportCsv');
         $routes->get('tambah', 'ExitPermitController::create');

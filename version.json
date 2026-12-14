@@ -1,7 +1,21 @@
 {
-    "build": 71,
-    "name": "1.0.70",
+    "build": 72,
+    "name": "1.0.71",
     "releases": [
+        {
+            "build": 72,
+            "name": "1.0.71",
+            "version": "2026-12-14",
+            "notes": "Menu antrean Persetujuan Izin Keluar terpisah: halaman panel/izin-keluar/persetujuan khusus pending_supervisor yang bisa diputus pengguna (urut jadwal keluar terdekat), badge jumlah pending di sidebar menu Izin Keluar Kantor & Persetujuan Izin Keluar (helper pending_exit_permits_count, definisi sama dengan canDecidePermit), putusan dari antrean kembali ke antrean",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/ExitPermitController.php",
+                "app/Helpers/approval_helper.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/exit-permits/approvals.php",
+                "app/Views/panel/exit-permits/show.php"
+            ]
+        },
         {
             "build": 71,
             "name": "1.0.70",

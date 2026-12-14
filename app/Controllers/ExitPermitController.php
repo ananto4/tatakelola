@@ -92,6 +92,67 @@ class ExitPermitController extends Controller
         ]);
     }
 
+    /**
+     * Antrean persetujuan atasan: hanya izin berstatus pending_supervisor
+     * yang benar-benar bisa diputus pengguna saat ini (definisi yang sama
+     * dengan canDecidePermit() + helper pending_exit_permits_count()):
+     *   - bukan milik sendiri,
+     *   - snapshot supervisor = saya (termasuk Plt/Plh), atau
+     *   - pemegang exitpermit.approve.
+     * Diurutkan exit_date + exit_time menaik agar yang jadwal keluarnya
+     * paling dekat berada di paling atas.
+     */
+    public function approvals()
+    {
+        helper(['url']);
+
+        $db         = Database::connect();
+        $employeeId = $this->employeeId();
+        $canApprove = can('exitpermit.approve');
+
+        if ($employeeId === null && ! $canApprove) {
+            return redirect()->to(site_url('panel/izin-keluar'))
+                ->with('error', 'Anda tidak berhak membuka antrean persetujuan izin keluar.');
+        }
+
+        $ids = $employeeId !== null ? $this->myOfficialIds($employeeId) : [0];
+
+        $builder = $db->table('office_exit_permits p')
+            ->select('p.*')
+            ->where('p.status', 'pending_supervisor')
+            ->orderBy('p.exit_date', 'ASC')
+            ->orderBy('p.exit_time', 'ASC')
+            ->orderBy('p.id', 'ASC');
+
+        // Izin milik sendiri tidak pernah masuk antrean (tidak boleh
+        // memutus izin sendiri — sama seperti canDecidePermit()).
+        if ($employeeId !== null) {
+            $builder->where('p.employee_id !=', $employeeId);
+        }
+
+        $builder->groupStart()
+            ->whereIn('p.snapshot_supervisor_employee_id', $ids);
+        if ($canApprove) {
+            $builder->orWhere('1 = 1', null, false);
+        }
+        $builder->groupEnd();
+
+        $permits = $builder->get()->getResultArray();
+
+        // Badge sidebar dihitung dari definisi yang sama
+        // (pending_exit_permits_count) agar angka dan isi daftar konsisten.
+        helper(['approval']);
+        $pendingCount = pending_exit_permits_count();
+
+        return view('panel/exit-permits/approvals', [
+            'title'        => 'Persetujuan Izin Keluar — Tata Kelola',
+            'pageHeading'  => 'Persetujuan Izin Keluar Kantor',
+            'activeMenu'   => 'exit_permits_approvals',
+            'permits'      => $permits,
+            'pendingCount' => $pendingCount,
+        ]);
+    }
+
     public function monitor()
     {
         helper(['url']);
@@ -513,7 +574,14 @@ class ExitPermitController extends Controller
             log_message('warning', 'Notifikasi exitpermit.decided gagal: ' . $e->getMessage());
         }
 
-        return redirect()->to(site_url('panel/izin-keluar/' . $id))
+        // Bila putusan dilakukan dari antrean persetujuan, kembali ke
+        // antrean agar atasan langsung bisa memproses berikutnya.
+        $fromApprovals = trim((string) ($this->request->getPost('from_approvals') ?? '')) === '1';
+        $target        = $fromApprovals
+            ? site_url('panel/izin-keluar/persetujuan')
+            : site_url('panel/izin-keluar/' . $id);
+
+        return redirect()->to($target)
             ->with('success', 'Izin keluar berhasil ' . ($decision === 'approved' ? 'disetujui.' : 'ditolak.'));
     }
 
@@ -629,6 +697,7 @@ class ExitPermitController extends Controller
             'canDecide'   => $this->canDecidePermit($permit),
             'canCancel'   => $canCancel,
             'canEdit'     => $this->canEditPermit($permit),
+            'fromApprovals' => trim((string) ($this->request->getGet('from') ?? '')) === 'approvals',
         ]);
     }
 

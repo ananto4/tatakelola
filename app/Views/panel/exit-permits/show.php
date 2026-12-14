@@ -42,7 +42,11 @@ if (($permit['type'] ?? '') === 'sementara') {
         </div>
 
         <div class="flex gap-1">
-            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/izin-keluar') ?>">&larr; Kembali</a>
+            <?php if (! empty($fromApprovals)): ?>
+                <a class="btn btn-outline btn-sm" href="<?= site_url('panel/izin-keluar/persetujuan') ?>">&larr; Kembali ke Antrean</a>
+            <?php else: ?>
+                <a class="btn btn-outline btn-sm" href="<?= site_url('panel/izin-keluar') ?>">&larr; Kembali</a>
+            <?php endif; ?>
             <?php if ($status === 'approved'): ?>
                 <a class="btn btn-outline btn-sm" href="<?= site_url('panel/izin-keluar/' . (int) $permit['id'] . '/surat/word') ?>">Unduh Word</a>
                 <a class="btn btn-primary btn-sm" href="<?= site_url('panel/izin-keluar/' . (int) $permit['id'] . '/surat/pdf') ?>">Surat Izin (PDF)</a>
@@ -115,6 +119,7 @@ if (($permit['type'] ?? '') === 'sementara') {
         </p>
         <form method="post" action="<?= site_url('panel/izin-keluar/' . (int) $permit['id'] . '/putusan') ?>">
             <?= csrf_field() ?>
+            <?php if (! empty($fromApprovals)): ?><input type="hidden" name="from_approvals" value="1"><?php endif; ?>
             <div class="form-group">
                 <label class="form-label" for="decision_note">Catatan / Alasan (wajib bila menolak)</label>
                 <textarea class="form-control" id="decision_note" name="decision_note" rows="2" maxlength="500"></textarea>

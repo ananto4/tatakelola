@@ -73,6 +73,59 @@ if (! function_exists('pending_approvals_count')) {
 }
 
 /**
+ * Hitung izin keluar kantor yang berstatus `pending_supervisor` dan
+ * BENAR-BENAR bisa diputus pengguna yang sedang login — definisi yang
+ * sama persis dengan ExitPermitController::canDecidePermit() dan
+ * daftar antrean persetujuan (method approvals()):
+ *   - izin milik sendiri selalu dikeluarkan (tidak boleh memutus sendiri),
+ *   - snapshot_supervisor_employee_id = saya (termasuk Plt/Plh), atau
+ *   - saya pemegang exitpermit.approve (menurut canDecidePermit, pemegang
+ *     permission ini boleh memutus izin siapa pun selama bukan miliknya
+ *     dan selama statusnya pending_supervisor).
+ *
+ * Berbeda dengan pending_approvals_count() (Cuti), di sini pemegang
+ * permission approve melihat SELURUH pending (kecuali miliknya) karena
+ * canDecidePermit memang mengizinkan itu — jadi angka badge dan isi
+ * antrean selalu konsisten.
+ *
+ * Aman dipanggil dari view mana pun: kegagalan query menghasilkan 0.
+ */
+if (! function_exists('pending_exit_permits_count')) {
+    function pending_exit_permits_count(): int
+    {
+        $session    = session();
+        $employeeId = $session->get('employee_id') ? (int) $session->get('employee_id') : null;
+        $canApprove = can('exitpermit.approve');
+
+        if ($employeeId === null && ! $canApprove) {
+            return 0;
+        }
+
+        try {
+            $db        = Database::connect();
+            $ids       = $employeeId !== null
+                ? array_merge([$employeeId], Delegations::activeActingFor($employeeId))
+                : [0];
+            $idList    = implode(',', array_map('intval', $ids));
+            $empSql    = $employeeId !== null ? (int) $employeeId : 0;
+            $apprSql   = $canApprove ? '1' : '0';
+
+            $sql = "SELECT COUNT(*) AS c FROM office_exit_permits
+                     WHERE status = 'pending_supervisor'
+                       AND employee_id <> {$empSql}
+                       AND (snapshot_supervisor_employee_id IN ({$idList}) OR {$apprSql} = 1)";
+            $row = $db->query($sql)->getRowArray();
+
+            return (int) ($row['c'] ?? 0);
+        } catch (Throwable $e) {
+            log_message('error', 'Hitung antrean izin keluar gagal: ' . $e->getMessage());
+
+            return 0;
+        }
+    }
+}
+
+/**
  * Hitung cuti yang sudah `approved` tetapi surat izinnya belum terbit
  * (belum ada baris apa pun di leave_permits) — definisi yang sama dengan
  * substatus "Belum Terbit" di ApprovalController.
