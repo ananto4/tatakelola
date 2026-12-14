@@ -32,6 +32,8 @@ class InstitutionSettingModel extends Model
         'effective_from',
         'effective_to',
         'is_active',
+        // URL API data pegawai (SIMTEPA); kosong = tombol import nonaktif.
+        'employee_api_url',
     ];
 
     protected array $casts = [

@@ -139,6 +139,24 @@ $selPpk = (string) (old('ppk_employee_id') ?? ($sch['ppk_employee_id'] ?? ''));
     </section>
 
     <section class="card" style="margin-bottom: 1.25rem;">
+        <h3 style="margin: 0 0 1rem; font-size: 1rem;">API Data Pegawai (SIMTEPA)</h3>
+        <p style="margin: 0 0 1rem; font-size: .86rem; color: var(--text-muted);">
+            Isi tautan API/share data pegawai SIMTEPA satker Anda, contoh:
+            <code>https://simtepa.mahkamahagung.go.id/share/data_pegawai/absen/{token}</code>.
+            Bila terisi, tombol <strong>“Import dari API”</strong> pada menu <strong>Data Pegawai</strong> menjadi aktif untuk menarik data pegawai.
+            Pegawai dengan <strong>NIP yang sudah ada tidak akan dibuat duplikat</strong> (dilewati, data lama tidak ditimpa).
+            Kosongkan field ini untuk menonaktifkan tombol impor.
+            Token pada URL bersifat rahasia — jangan bagikan ke pihak lain.
+        </p>
+
+        <div class="form-group">
+            <label class="form-label" for="employee_api_url">URL API Data Pegawai</label>
+            <input class="form-control" id="employee_api_url" name="employee_api_url" type="url" maxlength="500" value="<?= $val('employee_api_url') ?>" placeholder="https://simtepa.mahkamahagung.go.id/share/data_pegawai/absen/{token}">
+            <small style="color: var(--text-muted);">Harus diawali http:// atau https://. Disimpan hanya untuk satker ini; tidak ditampilkan di halaman lain.</small>
+        </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 1.25rem;">
         <h3 style="margin: 0 0 1rem; font-size: 1rem;">Lokasi Kantor (Titik Absensi)</h3>
         <p style="margin: 0 0 1rem; font-size: .86rem; color: var(--text-muted);">
             Titik ini menjadi <strong>default lokasi Jadwal Absensi</strong> (latitude/longitude + radius dihitung dari titik ini).

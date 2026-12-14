@@ -14,15 +14,68 @@
     </div>
 <?php endif; ?>
 
+<?php $importReport = session()->getFlashdata('importReport'); ?>
+<?php if (is_array($importReport) && ($importReport['ok'] ?? false)): ?>
+    <section class="card" style="margin-bottom: 1.25rem;">
+        <h2 style="margin: 0 0 .5rem; font-size: 1rem;">Laporan Import dari API</h2>
+        <p style="margin: 0 0 .75rem; font-size: .88rem;">
+            Total baris API: <strong><?= (int) ($importReport['total'] ?? 0) ?></strong> &bull;
+            Baru ditambahkan: <strong><?= (int) ($importReport['inserted'] ?? 0) ?></strong> &bull;
+            Dilewati (NIP sudah ada): <strong><?= (int) ($importReport['skipped'] ?? 0) ?></strong> &bull;
+            Tidak valid: <strong><?= (int) ($importReport['invalid'] ?? 0) ?></strong>
+        </p>
+
+        <?php if (! empty($importReport['duplicates'])): ?>
+            <details style="font-size: .86rem;">
+                <summary style="cursor: pointer;">Pegawai yang dilewati karena NIP sudah ada (<?= count($importReport['duplicates']) ?>)</summary>
+                <ul style="margin: .5rem 0 0; padding-left: 1.2rem; color: var(--text-muted);">
+                    <?php foreach ($importReport['duplicates'] as $dup): ?>
+                        <li><?= esc((string) ($dup['name'] ?? '-')) ?> — NIP <code><?= esc((string) ($dup['nip'] ?? '-')) ?></code></li>
+                    <?php endforeach; ?>
+                </ul>
+            </details>
+        <?php endif; ?>
+
+        <?php if (! empty($importReport['invalid_rows'])): ?>
+            <details style="font-size: .86rem; margin-top: .5rem;">
+                <summary style="cursor: pointer;">Baris tidak valid (<?= count($importReport['invalid_rows']) ?>)</summary>
+                <ul style="margin: .5rem 0 0; padding-left: 1.2rem; color: var(--text-muted);">
+                    <?php foreach ($importReport['invalid_rows'] as $bad): ?>
+                        <li><?= esc((string) $bad) ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            </details>
+        <?php endif; ?>
+
+        <p style="margin: .75rem 0 0; font-size: .82rem; color: var(--text-muted);">
+            Data hasil import: jenis kepegawaian PNS, peran sistem <code>employee</code>, tanpa akun login otomatis.
+            Periksa jabatan &amp; TMT pada menu Edit bila perlu disesuaikan.
+        </p>
+    </section>
+<?php endif; ?>
+
 <section class="card" style="margin-bottom: 1.25rem;">
     <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
         <div>
             <h2 style="margin: 0; font-size: 1.15rem;">Daftar Pegawai</h2>
             <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
                 Kelola profil PNS/PPPK, jabatan struktural/fungsional, dan akun login terkait.
+                <?php if (empty($apiImportEnabled)): ?>
+                    Tombol <strong>Import dari API</strong> nonaktif — isi URL API di <a href="<?= site_url('panel/pengaturan') ?>">Pengaturan Satker</a> untuk mengaktifkannya.
+                <?php endif; ?>
             </p>
         </div>
-        <a class="btn btn-primary btn-sm" href="<?= site_url('panel/pegawai/tambah') ?>">+ Tambah Pegawai</a>
+        <div class="flex gap-1" style="align-items: center;">
+            <form action="<?= site_url('panel/pegawai/impor-api') ?>" method="post" style="display: inline;" onsubmit="return confirm('Import data pegawai dari API SIMTEPA sekarang? Pegawai dengan NIP yang sudah ada akan dilewati (tidak dibuat duplikat).');">
+                <?= csrf_field() ?>
+                <?php if (! empty($apiImportEnabled)): ?>
+                    <button class="btn btn-outline btn-sm" type="submit">Import dari API</button>
+                <?php else: ?>
+                    <button class="btn btn-outline btn-sm" type="button" disabled title="Aktifkan dengan mengisi URL API data pegawai di Pengaturan Satker">Import dari API</button>
+                <?php endif; ?>
+            </form>
+            <a class="btn btn-primary btn-sm" href="<?= site_url('panel/pegawai/tambah') ?>">+ Tambah Pegawai</a>
+        </div>
     </div>
 
     <form method="get" action="<?= site_url('panel/pegawai') ?>" class="flex wrap gap-2" style="align-items: end;">

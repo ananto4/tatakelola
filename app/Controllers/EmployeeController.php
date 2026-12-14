@@ -4,6 +4,8 @@ namespace App\Controllers;
 
 use App\Models\EmployeeModel;
 use App\Libraries\AccessGuard;
+use App\Libraries\AuditLog;
+use App\Libraries\EmployeeApiImportService;
 use App\Models\UserModel;
 use CodeIgniter\Controller;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -64,7 +66,53 @@ class EmployeeController extends Controller
                 'type'   => $type,
                 'status' => $status,
             ],
+            // Tombol "Import dari API" hanya aktif bila URL API diisi admin
+            // satker di Pengaturan (institution_settings.employee_api_url).
+            // Nilai URL/token tidak diteruskan ke view daftar pegawai.
+            'apiImportEnabled' => trim((string) (institution('employee_api_url') ?? '')) !== '',
         ]);
+    }
+
+    /**
+     * Impor pegawai dari API SIMTEPA (URL dari Pengaturan Satker).
+     * NIP yang sudah ada di-skip (tidak ditimpa); lihat EmployeeApiImportService.
+     */
+    public function importFromApi()
+    {
+        helper(['url', 'form']);
+
+        $url = trim((string) (institution('employee_api_url') ?? ''));
+        if ($url === '') {
+            return redirect()->to(site_url('panel/pegawai'))
+                ->with('error', 'Import dari API belum aktif. Isi URL API data pegawai terlebih dahulu di menu Pengaturan Satker.');
+        }
+
+        $result = (new EmployeeApiImportService())->importFromUrl($url);
+
+        AuditLog::record('employee.import_api', 'employee', null, [
+            'ok'       => (bool) ($result['ok'] ?? false),
+            'total'    => (int) ($result['total'] ?? 0),
+            'inserted' => (int) ($result['inserted'] ?? 0),
+            'skipped'  => (int) ($result['skipped'] ?? 0),
+            'invalid'  => (int) ($result['invalid'] ?? 0),
+        ]);
+
+        if (! ($result['ok'] ?? false)) {
+            return redirect()->to(site_url('panel/pegawai'))
+                ->with('error', (string) ($result['message'] ?? 'Impor dari API gagal.'));
+        }
+
+        $message = sprintf(
+            'Impor selesai: %d pegawai baru dari %d baris API; %d dilewati karena NIP sudah ada; %d baris tidak valid.',
+            (int) $result['inserted'],
+            (int) $result['total'],
+            (int) $result['skipped'],
+            (int) $result['invalid'],
+        );
+
+        return redirect()->to(site_url('panel/pegawai'))
+            ->with('success', $message)
+            ->with('importReport', $result);
     }
 
     public function create()

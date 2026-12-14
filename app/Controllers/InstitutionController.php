@@ -52,6 +52,7 @@ class InstitutionController extends Controller
                 'logo_path'        => null,
                 'letterhead_mode'  => 'text',
                 'letterhead_path'  => null,
+                'employee_api_url' => null,
                 'latitude'         => null,
                 'longitude'        => null,
                 'location_name'    => '',
@@ -98,6 +99,7 @@ class InstitutionController extends Controller
             'effective_from'   => 'required|valid_date[Y-m-d]',
             'effective_to'     => 'permit_empty|valid_date[Y-m-d]',
             'letterhead_mode'  => 'permit_empty|in_list[text,image]',
+            'employee_api_url' => 'permit_empty|valid_url|max_length[500]',
         ];
 
         if (! $this->validate($rules)) {
@@ -146,8 +148,18 @@ class InstitutionController extends Controller
                 ->with('error', 'Tanggal berlaku akhir tidak boleh lebih awal dari tanggal mulai.');
         }
 
-        // Logo lama dipertahankan bila tidak ada upload/hapus baru.
+        // --- Logo lama dipertahankan bila tidak ada upload/hapus baru.
         $data['logo_path'] = $existing['logo_path'] ?? null;
+
+        // --- URL API data pegawai (SIMTEPA): kosong = tombol import nonaktif.
+        // Skema hanya http/https; valid_url sudah menyaring bentuk umum.
+        $apiUrlRaw = trim((string) $r->getPost('employee_api_url'));
+        $apiScheme = strtolower((string) (parse_url($apiUrlRaw, PHP_URL_SCHEME) ?? ''));
+        if ($apiUrlRaw !== '' && ! in_array($apiScheme, ['http', 'https'], true)) {
+            return redirect()->back()->withInput()
+                ->with('error', 'URL API data pegawai harus diawali http:// atau https://.');
+        }
+        $data['employee_api_url'] = $apiUrlRaw !== '' ? $apiUrlRaw : null;
 
         // --- Kop dokumen (hybrid): mode + berkas dipertahankan kecuali diubah ---
         $letterheadMode = trim((string) ($r->getPost('letterhead_mode') ?? ''));
@@ -250,6 +262,8 @@ class InstitutionController extends Controller
             'latitude'         => $data['latitude'],
             'longitude'        => $data['longitude'],
             'location_name'    => $data['location_name'],
+            // URL API berisi token satker: audit hanya mencatat status terisi, bukan nilainya.
+            'employee_api_set' => $data['employee_api_url'] !== null,
         ]);
 
         return redirect()->to(site_url('panel/pengaturan'))

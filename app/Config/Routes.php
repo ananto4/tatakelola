@@ -252,6 +252,9 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('(:num)/edit', 'EmployeeController::edit/$1');
         $routes->post('(:num)/update', 'EmployeeController::update/$1');
         $routes->post('(:num)/hapus', 'EmployeeController::delete/$1');
+        // Impor pegawai dari API SIMTEPA (URL dari Pengaturan; route tetap
+        // di grup employee.manage agar tidak bisa dipanggil role lain).
+        $routes->post('impor-api', 'EmployeeController::importFromApi');
     });
 
     // Sistem

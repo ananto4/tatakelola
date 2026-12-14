@@ -1,7 +1,25 @@
 {
-    "build": 65,
-    "name": "1.0.64",
+    "build": 66,
+    "name": "1.0.65",
     "releases": [
+        {
+            "build": 66,
+            "name": "1.0.65",
+            "version": "2026-12-14",
+            "notes": "Import pegawai dari API SIMTEPA: URL di Pengaturan Satker (migrasi 000046), tombol Import dari API aktif bila URL terisi, dedup NIP ternormalisasi (lewati tanpa timpa), mapping jabatan nama persis, TMT dari NIP, tanpa akun login otomatis",
+            "files": [
+                "README.md",
+                "app/Config/Routes.php",
+                "app/Controllers/EmployeeController.php",
+                "app/Controllers/InstitutionController.php",
+                "app/Database/Migrations/2026-12-14-000046_AddEmployeeApiUrlToInstitutionSettings.php",
+                "app/Libraries/EmployeeApiImportService.php",
+                "app/Models/InstitutionSettingModel.php",
+                "app/Views/home.php",
+                "app/Views/panel/employees/index.php",
+                "app/Views/panel/institution/index.php"
+            ]
+        },
         {
             "build": 65,
             "name": "1.0.64",
