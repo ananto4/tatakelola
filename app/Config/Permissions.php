@@ -51,6 +51,7 @@ class Permissions extends BaseConfig
         'delegation.manage'        => ['module' => 'Kepegawaian', 'label' => 'Mengelola penunjukan Plt/Plh dan delegasi wewenang (PPK)', 'roles' => ['hr_verifier']],
         'organization.manage'      => ['module' => 'Kepegawaian', 'label' => 'Mengelola unit kerja dan jabatan', 'roles' => ['hr_verifier']],
         'employee.manage'          => ['module' => 'Kepegawaian', 'label' => 'Mengelola data pegawai', 'roles' => ['hr_verifier']],
+        'hr.admin.manage'            => ['module' => 'Kepegawaian', 'label' => 'Administrator HR: membuat izin keluar atas nama pegawai lain', 'roles' => []],
         'bmn.manage'                 => ['module' => 'BMN', 'label' => 'Mengelola BMN: aset, ruangan, perawatan, SK pengguna, dan BAST (tanpa approval)', 'roles' => ['hr_verifier']],
         'travel.manage'              => ['module' => 'Surat Tugas & SPPD', 'label' => 'Mengelola Surat Tugas dan SPPD untuk pencetakan Word (tanpa approval)', 'roles' => ['hr_verifier']],
         'number.manage'              => ['module' => 'Penomoran', 'label' => 'Mengelola pola penomoran dokumen, nilai segmen, dan menguji penerbitan nomor (tanpa approval)', 'roles' => ['hr_verifier']],

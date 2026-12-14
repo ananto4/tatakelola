@@ -358,7 +358,7 @@ class AttendanceService
         $date ??= date('Y-m-d');
 
         $base = fn () => $this->db->table('office_exit_permits')
-            ->select('id, permit_number, category, type, exit_date, exit_time, expected_return_time, status, destination, reason')
+            ->select('id, category, type, exit_date, exit_time, expected_return_time, status, destination, reason')
             ->where('employee_id', $employeeId)
             ->where('exit_date', $date);
 

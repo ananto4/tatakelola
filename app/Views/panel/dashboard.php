@@ -106,7 +106,6 @@ $exitWindow = static function (array $r): string {
                         <strong><?= esc($exitTypeLabels[$ex['type'] ?? ''] ?? (string) ($ex['type'] ?? 'Izin Keluar')) ?></strong>
                         &mdash; <?= esc($exitWindow($ex)) ?> WITA
                         <?php if (! empty($ex['destination'])): ?> &bull; <?= esc((string) $ex['destination']) ?><?php endif; ?>
-                        <?php if (! empty($ex['permit_number'])): ?> &bull; <code><?= esc((string) $ex['permit_number']) ?></code><?php endif; ?>
                         <span class="badge <?= ($ex['status'] ?? '') === 'approved' ? 'badge-success' : 'badge-warning' ?>"><?= ($ex['status'] ?? '') === 'approved' ? 'Disetujui' : 'Menunggu Atasan' ?></span>
                     </li>
                 <?php endforeach; ?>

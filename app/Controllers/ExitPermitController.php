@@ -5,7 +5,6 @@ namespace App\Controllers;
 use App\Libraries\AttendanceService;
 use App\Libraries\AuditLog;
 use App\Libraries\Delegations;
-use App\Libraries\DocumentNumberService;
 use App\Libraries\ExitPermitDocx;
 use App\Libraries\ExitPermitPdf;
 use App\Libraries\Notifier;
@@ -19,16 +18,17 @@ use Throwable;
 /**
  * Izin Keluar Kantor — versi rencana (tanpa actual keluar/kembali).
  *
- * Alur: draft → diajukan (pending_supervisor, nomor terkunci) →
+ * Alur: draft → diajukan (pending_supervisor, tanpa nomor) →
  * diputuskan atasan langsung (approved/rejected) → batal oleh pemilik.
+ * Izin keluar tidak memakai nomor surat.
  * Izin "sementara" wajib jam kembali rencana; "pulang_awal" tanpa jam
  * kembali dan membuat check-out tidak ditandai pulang awal.
  *
  * Permission grup route: exitpermit.request,exitpermit.approve,
  * exitpermit.report (OR). Aksi mengelola dicek ulang di controller:
- * - pengajuan: hanya pemilik (atau pengelola bila membuat atas nama)
+ * - pengajuan: hanya pemilik (atau pemegang hr.admin.manage bila membuat atas nama)
  * - keputusan: hanya snapshot supervisor / Plt-Plh penggantinya (+approver bila berhak)
- * - pantau/rekap: exitpermit.report atau pengelola
+ * - pantau/rekap: exitpermit.report
  */
 class ExitPermitController extends Controller
 {
@@ -155,10 +155,9 @@ class ExitPermitController extends Controller
         $types  = OfficeExitPermitModel::typeLabels();
 
         $out = fopen('php://temp', 'r+b');
-        fputcsv($out, ['Nomor', 'Pegawai', 'NIP', 'Unit', 'Tanggal', 'Jam Keluar', 'Jam Kembali Rencana', 'Jenis', 'Keperluan', 'Tujuan', 'Alasan', 'Status', 'Atasan'], ';');
+        fputcsv($out, ['Pegawai', 'NIP', 'Unit', 'Tanggal', 'Jam Keluar', 'Jam Kembali Rencana', 'Jenis', 'Keperluan', 'Tujuan', 'Alasan', 'Status', 'Atasan'], ';');
         foreach ($rows as $r) {
             fputcsv($out, [
-                $r['permit_number'] ?? '',
                 $r['snapshot_employee_name'] ?? '',
                 $r['snapshot_employee_nip'] ?? '',
                 $r['snapshot_work_unit_name'] ?? '',
@@ -192,7 +191,7 @@ class ExitPermitController extends Controller
         helper(['url', 'form']);
 
         $employeeId = $this->employeeId();
-        if (! $employeeId && ! can('exitpermit.report')) {
+        if (! $employeeId && ! can('hr.admin.manage')) {
             return redirect()->to(site_url('panel/izin-keluar'))
                 ->with('error', 'Akun Anda belum terhubung ke data pegawai.');
         }
@@ -203,8 +202,8 @@ class ExitPermitController extends Controller
             'activeMenu'  => 'exit_permits_create',
             'permit'      => null,
             'pejabatList' => $this->activeEmployees($employeeId),
-            'patterns'    => $this->activePatterns(),
-            'canManageOthers' => can('exitpermit.report'),
+            'autoSupervisorName' => $this->autoSupervisorName($employeeId),
+            'canManageOthers' => can('hr.admin.manage'),
         ]);
     }
 
@@ -224,7 +223,7 @@ class ExitPermitController extends Controller
             return redirect()->back()->withInput()
                 ->with('error', 'Akun Anda belum terhubung ke data pegawai.');
         }
-        if ($targetId !== $employeeId && ! can('exitpermit.report')) {
+        if ($targetId !== $employeeId && ! can('hr.admin.manage')) {
             return redirect()->back()->withInput()
                 ->with('error', 'Anda hanya dapat membuat izin keluar untuk diri sendiri.');
         }
@@ -261,7 +260,7 @@ class ExitPermitController extends Controller
         ]);
 
         return redirect()->to(site_url('panel/izin-keluar/' . (int) $id))
-            ->with('success', 'Izin keluar disimpan sebagai draft. Lengkapi nomor lalu ajukan untuk persetujuan atasan.');
+            ->with('success', 'Izin keluar disimpan sebagai draft. Ajukan untuk persetujuan atasan.');
     }
 
     public function edit(int $id)
@@ -283,8 +282,8 @@ class ExitPermitController extends Controller
             'activeMenu'  => 'exit_permits',
             'permit'      => $permit,
             'pejabatList' => $this->activeEmployees((int) $permit['employee_id']),
-            'patterns'    => $this->activePatterns(),
-            'canManageOthers' => can('exitpermit.report'),
+            'autoSupervisorName' => $this->autoSupervisorName((int) $permit['employee_id']),
+            'canManageOthers' => can('hr.admin.manage'),
         ]);
     }
 
@@ -374,7 +373,6 @@ class ExitPermitController extends Controller
                 ->with('error', 'Pegawai sedang cuti disetujui pada tanggal izin. Izin keluar tidak diperlukan.');
         }
 
-        $mode = trim((string) ($this->request->getPost('number_mode') ?? 'manual'));
         $db = Database::connect();
         $db->transStart();
         try {
@@ -383,42 +381,6 @@ class ExitPermitController extends Controller
                 'submitted_at' => date('Y-m-d H:i:s'),
                 'updated_at'   => date('Y-m-d H:i:s'),
             ];
-
-            if ($mode === 'auto') {
-                $patternId = (int) ($this->request->getPost('number_pattern_id') ?? 0);
-                $pattern = $this->activePattern($patternId);
-                if (! $pattern) {
-                    throw new \RuntimeException('Pola penomoran tidak ditemukan atau tidak aktif. Pilih pola atau gunakan nomor manual.');
-                }
-                $segments = $this->postSegments($pattern);
-                $issued = (new DocumentNumberService())->issue(
-                    $patternId,
-                    (string) $permit['exit_date'],
-                    $segments,
-                    'office_exit_permit',
-                    $id
-                );
-                $update = array_merge($update, [
-                    'number_mode'        => 'auto',
-                    'permit_number'      => $issued['number_text'],
-                    'number_pattern_id'  => $patternId,
-                    'number_year'        => $issued['year'],
-                    'number_sequence_no' => $issued['sequence_no'],
-                    'number_issue_id'    => $issued['issue_id'],
-                    'segments_snapshot'  => $issued['segments_snapshot'],
-                ]);
-            } else {
-                $text = trim((string) ($this->request->getPost('number_text') ?? ''));
-                if ($text === '') {
-                    throw new \RuntimeException('Isi nomor izin (mode manual) atau pilih pola otomatis.');
-                }
-                $exists = $db->table('office_exit_permits')->where('permit_number', $text)->where('id !=', $id)->countAllResults() > 0;
-                if ($exists) {
-                    throw new \RuntimeException('Nomor izin sudah dipakai pengajuan lain.');
-                }
-                $update['number_mode']   = 'manual';
-                $update['permit_number'] = $text;
-            }
 
             $db->table('office_exit_permits')
                 ->where('id', $id)->where('status', 'draft')
@@ -435,9 +397,7 @@ class ExitPermitController extends Controller
                 ->with('error', 'Gagal mengajukan izin keluar: ' . $e->getMessage());
         }
 
-        AuditLog::record('exitpermit.submit', 'office_exit_permit', $id, [
-            'number' => $update['permit_number'] ?? '',
-        ]);
+        AuditLog::record('exitpermit.submit', 'office_exit_permit', $id, []);
 
         // Notifikasi ke atasan (snapshot); tanpa atasan → pemegang exitpermit.report.
         try {
@@ -447,11 +407,11 @@ class ExitPermitController extends Controller
             $supId   = (int) ($permit['snapshot_supervisor_employee_id'] ?? 0);
             if ($supId > 0) {
                 Notifier::notifyEmployees([$supId], 'exitpermit.submitted', 'Izin keluar menunggu persetujuan',
-                    $nama . ' mengajukan izin keluar (' . $update['permit_number'] . ', ' . $permit['exit_date'] . ' pukul ' . substr((string) $permit['exit_time'], 0, 5) . '). Mohon keputusan Anda.',
+                    $nama . ' mengajukan izin keluar pada ' . $permit['exit_date'] . ' pukul ' . substr((string) $permit['exit_time'], 0, 5) . '. Mohon keputusan Anda.',
                     $url, $actorId, ['exit_permit_id' => $id]);
             } else {
                 Notifier::notifyPermissionHolders('exitpermit.report', 'exitpermit.submitted', 'Izin keluar menunggu persetujuan',
-                    $nama . ' mengajukan izin keluar (' . $update['permit_number'] . '). Mohon keputusan atasan terkait.',
+                    $nama . ' mengajukan izin keluar pada ' . $permit['exit_date'] . ' pukul ' . substr((string) $permit['exit_time'], 0, 5) . '. Mohon keputusan atasan terkait.',
                     $url, $actorId, ['exit_permit_id' => $id]);
             }
         } catch (Throwable $e) {
@@ -459,7 +419,7 @@ class ExitPermitController extends Controller
         }
 
         return redirect()->to(site_url('panel/izin-keluar/' . $id))
-            ->with('success', 'Izin keluar berhasil diajukan dengan nomor ' . ($update['permit_number'] ?? '') . ' dan menunggu persetujuan atasan.');
+            ->with('success', 'Izin keluar berhasil diajukan dan menunggu persetujuan atasan.');
     }
 
     /* ------------------------------------------------------------------
@@ -528,13 +488,12 @@ class ExitPermitController extends Controller
 
         AuditLog::record('exitpermit.decide', 'office_exit_permit', $id, [
             'decision' => $decision,
-            'number'   => $permit['permit_number'] ?? '',
         ]);
 
         try {
             $actorId  = session()->get('user_id') ? (int) session()->get('user_id') : null;
             $label    = $decision === 'approved' ? 'Disetujui' : 'Ditolak';
-            $bodyText = 'Izin keluar ' . (string) ($permit['permit_number'] ?? ('#' . $id)) . ' ' . mb_strtolower($label)
+            $bodyText = 'Izin keluar ' . mb_strtolower($label)
                 . ($note !== '' ? '. Catatan: ' . mb_substr($note, 0, 200) : '.');
             Notifier::notifyEmployees(
                 [(int) $permit['employee_id']],
@@ -564,7 +523,7 @@ class ExitPermitController extends Controller
 
         $employeeId = $this->employeeId();
         $isOwner    = $employeeId !== null && (int) $permit['employee_id'] === $employeeId;
-        if (! $isOwner && ! can('exitpermit.report')) {
+        if (! $isOwner && ! can('hr.admin.manage')) {
             return redirect()->to(site_url('panel/izin-keluar/' . $id))
                 ->with('error', 'Hanya pemilik yang dapat membatalkan izin ini.');
         }
@@ -617,7 +576,7 @@ class ExitPermitController extends Controller
             $supId = (int) ($permit['snapshot_supervisor_employee_id'] ?? 0);
             if ($supId > 0 && $supId !== $employeeId) {
                 Notifier::notifyEmployees([$supId], 'exitpermit.cancelled', 'Izin keluar dibatalkan',
-                    'Izin keluar ' . (string) ($permit['permit_number'] ?? ('#' . $id)) . ' dibatalkan. Alasan: ' . mb_substr($reason, 0, 200),
+                    'Izin keluar dibatalkan. Alasan: ' . mb_substr($reason, 0, 200),
                     Notifier::relativePath(site_url('panel/izin-keluar/' . $id)),
                     session()->get('user_id') ? (int) session()->get('user_id') : null,
                     ['exit_permit_id' => $id]);
@@ -652,8 +611,9 @@ class ExitPermitController extends Controller
         $status     = (string) ($permit['status'] ?? '');
         $now        = date('Y-m-d H:i:s');
         $start      = (string) $permit['exit_date'] . ' ' . (string) $permit['exit_time'];
+        $canManage  = can('hr.admin.manage');
 
-        $canCancel = $isOwner && ($status === 'draft' || $status === 'pending_supervisor'
+        $canCancel = ($isOwner || $canManage) && ($status === 'draft' || $status === 'pending_supervisor'
             || ($status === 'approved' && $now < $start));
 
         return view('panel/exit-permits/show', [
@@ -661,7 +621,6 @@ class ExitPermitController extends Controller
             'pageHeading' => 'Detail Izin Keluar Kantor',
             'activeMenu'  => 'exit_permits',
             'permit'      => $permit,
-            'patterns'    => $this->activePatterns(),
             'canDecide'   => $this->canDecidePermit($permit),
             'canCancel'   => $canCancel,
             'canEdit'     => $this->canEditPermit($permit),
@@ -953,36 +912,26 @@ class ExitPermitController extends Controller
         return $rows;
     }
 
-    /** @return list<array<string,mixed>> */
-    private function activePatterns(): array
+    /** Nama atasan langsung otomatis (pemegang jabatan induk, termasuk Plt/Plh) untuk label form. */
+    private function autoSupervisorName(?int $employeeId): string
     {
-        return Database::connect()->table('document_number_patterns')
-            ->select('id, code, name, template, is_active')
-            ->where('is_active', 1)->orderBy('name', 'ASC')->get()->getResultArray();
-    }
-
-    /** @return array<string,mixed>|null */
-    private function activePattern(int $id): ?array
-    {
-        if ($id <= 0) {
-            return null;
+        if (! $employeeId) {
+            return '';
         }
-        $row = Database::connect()->table('document_number_patterns')
-            ->where('id', $id)->where('is_active', 1)->get()->getRowArray();
-        return $row ?: null;
-    }
-
-    /** @param array<string,mixed> $pattern @return array<string,string> */
-    private function postSegments(array $pattern): array
-    {
-        $segments = [];
-        foreach (DocumentNumberService::segmentTokens((string) $pattern['template']) as $token) {
-            $v = trim((string) ($this->request->getPost('seg_' . $token) ?? ''));
-            if ($v !== '') {
-                $segments[$token] = $v;
-            }
+        $db = Database::connect();
+        $empRow = $db->table('employees e')
+            ->select('e.id, p.parent_position_id')
+            ->join('positions p', 'p.id = e.position_id', 'left')
+            ->where('e.id', $employeeId)
+            ->get()->getRowArray();
+        if (empty($empRow['parent_position_id'])) {
+            return '';
         }
-        return $segments;
+        $supervisorRow = Delegations::holderOfPosition((int) $empRow['parent_position_id']);
+        if (! $supervisorRow) {
+            return '';
+        }
+        return (new EmployeeModel())->formatDisplayName($supervisorRow);
     }
 
     /** @return array{name:string,address:string,city:string,logo_path:string} */

@@ -31,7 +31,7 @@ class ExitPermitPdf
         $options->set('isRemoteEnabled', false);
 
         $dompdf = new Dompdf($options);
-        $dompdf->addInfo('Title', 'Surat Izin Keluar Kantor ' . (string) ($permit['permit_number'] ?? ''));
+        $dompdf->addInfo('Title', 'Surat Izin Keluar Kantor — ' . trim((string) ($permit['snapshot_employee_name'] ?? '')));
         $dompdf->addInfo('Author', (string) ($institution['name'] ?? ''));
         $dompdf->addInfo('Subject', 'Surat Izin Keluar Kantor');
         $dompdf->loadHtml($html, 'UTF-8');
@@ -66,7 +66,6 @@ class ExitPermitPdf
         $kop .= '<div class="kop-sep"></div>';
         $logoHtml = $logoUri !== '' ? '<img class="logo" src="' . $logoUri . '" alt="">' : '';
 
-        $number   = trim((string) ($permit['permit_number'] ?? ''));
         $typeLbl  = OfficeExitPermitModel::typeLabels()[(string) ($permit['type'] ?? '')] ?? (string) ($permit['type'] ?? '-');
         $catLbl   = OfficeExitPermitModel::categoryLabels()[(string) ($permit['category'] ?? '')] ?? (string) ($permit['category'] ?? '-');
         $status   = (string) ($permit['status'] ?? '');
@@ -90,7 +89,6 @@ class ExitPermitPdf
         }
 
         $body = '<div class="title">SURAT IZIN KELUAR KANTOR</div>'
-            . '<div class="subtitle">Nomor: ' . $esc($number !== '' ? $number : '…………………………') . '</div>'
             . '<table class="meta">'
             . '<tr><td class="k">Tanggal Izin</td><td>: ' . $esc($fmtDate($permit['exit_date'] ?? '')) . '</td>'
             . '<td class="k">Jam Keluar</td><td>: ' . $esc($window) . ' WITA</td></tr>'

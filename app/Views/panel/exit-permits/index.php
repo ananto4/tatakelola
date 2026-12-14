@@ -64,7 +64,6 @@ $catLabels  = ['pribadi' => 'Pribadi', 'dinas_lokal' => 'Dinas Lokal', 'lainnya'
     <table class="data-table">
         <thead>
             <tr>
-                <th>Nomor</th>
                 <th>Pegawai</th>
                 <th>Tanggal &amp; Jam</th>
                 <th>Jenis / Keperluan</th>
@@ -75,7 +74,7 @@ $catLabels  = ['pribadi' => 'Pribadi', 'dinas_lokal' => 'Dinas Lokal', 'lainnya'
         <tbody>
             <?php if (($permits ?? []) === []): ?>
                 <tr>
-                    <td colspan="6" style="text-align: center; padding: 1.75rem; color: var(--text-muted);">
+                    <td colspan="5" style="text-align: center; padding: 1.75rem; color: var(--text-muted);">
                         Belum ada data izin keluar.
                     </td>
                 </tr>
@@ -83,7 +82,6 @@ $catLabels  = ['pribadi' => 'Pribadi', 'dinas_lokal' => 'Dinas Lokal', 'lainnya'
                 <?php foreach ($permits as $r): ?>
                     <?php [$badgeClass, $statusLabel] = $statusMap[$r['status'] ?? ''] ?? ['badge-primary', (string) ($r['status'] ?? '')]; ?>
                     <tr>
-                        <td><code><?= esc((string) ($r['permit_number'] ?: '—')) ?></code></td>
                         <td>
                             <?= esc((string) ($r['snapshot_employee_name'] ?? '-')) ?>
                             <?php if (! empty($r['snapshot_employee_nip'])): ?>

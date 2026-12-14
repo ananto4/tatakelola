@@ -181,7 +181,7 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
                 <article class="card feature-card">
                     <div class="feature-icon">13</div>
                     <h3>Izin Keluar Kantor</h3>
-                    <p>Keluar sementara atau pulang lebih awal dalam satu hari kerja: persetujuan atasan langsung, nomor terkunci, Surat Izin Keluar PDF/Word, pantau &amp; rekap — tanpa memotong cuti.</p>
+                    <p>Keluar sementara atau pulang lebih awal dalam satu hari kerja: persetujuan atasan langsung, tanpa nomor surat, Surat Izin Keluar PDF/Word, pantau &amp; rekap — tanpa memotong cuti.</p>
                 </article>
 
                 <article class="card feature-card">

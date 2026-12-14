@@ -1,7 +1,30 @@
 {
-    "build": 62,
-    "name": "1.0.61",
+    "build": 63,
+    "name": "1.0.62",
     "releases": [
+        {
+            "build": 63,
+            "name": "1.0.62",
+            "version": "2026-12-14",
+            "notes": "Izin Keluar tanpa nomor surat (drop kolom via migrasi 000043), dropdown pegawai hanya hr.admin.manage, label atasan {nama} (otomatis)",
+            "files": [
+                "README.md",
+                "app/Config/Permissions.php",
+                "app/Controllers/ExitPermitController.php",
+                "app/Database/Migrations/2026-12-14-000043_DropExitPermitNumberColumns.php",
+                "app/Libraries/AttendanceService.php",
+                "app/Libraries/ExitPermitDocx.php",
+                "app/Libraries/ExitPermitPdf.php",
+                "app/Models/OfficeExitPermitModel.php",
+                "app/Views/home.php",
+                "app/Views/panel/attendance/mine.php",
+                "app/Views/panel/dashboard.php",
+                "app/Views/panel/exit-permits/form.php",
+                "app/Views/panel/exit-permits/index.php",
+                "app/Views/panel/exit-permits/monitor.php",
+                "app/Views/panel/exit-permits/show.php"
+            ]
+        },
         {
             "build": 62,
             "name": "1.0.61",

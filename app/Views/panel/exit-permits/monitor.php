@@ -62,13 +62,12 @@ $isInWindow = static function (array $r) use ($nowTime) {
         <div class="table-wrap">
             <table class="data-table">
                 <thead>
-                    <tr><th>Nomor</th><th>Pegawai</th><th>Jam</th><th>Jenis</th><th>Status Jendela</th><th style="text-align:right;">Aksi</th></tr>
+                    <tr><th>Pegawai</th><th>Jam</th><th>Jenis</th><th>Status Jendela</th><th style="text-align:right;">Aksi</th></tr>
                 </thead>
                 <tbody>
                     <?php foreach ($approved as $r): ?>
                         <tr>
-                            <td><code><?= esc((string) ($r['permit_number'] ?: '—')) ?></code></td>
-                            <td>
+                                                        <td>
                                 <?= esc((string) ($r['snapshot_employee_name'] ?? '-')) ?>
                                 <div style="font-size: 0.8rem; color: var(--text-muted);"><?= esc((string) ($r['snapshot_work_unit_name'] ?? '-')) ?></div>
                             </td>
@@ -105,13 +104,12 @@ $isInWindow = static function (array $r) use ($nowTime) {
         <div class="table-wrap">
             <table class="data-table">
                 <thead>
-                    <tr><th>Nomor</th><th>Pegawai</th><th>Jam</th><th>Atasan</th><th style="text-align:right;">Aksi</th></tr>
+                    <tr><th>Pegawai</th><th>Jam</th><th>Atasan</th><th style="text-align:right;">Aksi</th></tr>
                 </thead>
                 <tbody>
                     <?php foreach ($pending as $r): ?>
                         <tr>
-                            <td><code><?= esc((string) ($r['permit_number'] ?: '—')) ?></code></td>
-                            <td><?= esc((string) ($r['snapshot_employee_name'] ?? '-')) ?></td>
+                                                        <td><?= esc((string) ($r['snapshot_employee_name'] ?? '-')) ?></td>
                             <td><?= esc($rowWindow($r)) ?> WITA</td>
                             <td><?= esc((string) ($r['snapshot_supervisor_name'] ?? '-')) ?></td>
                             <td style="text-align:right;">

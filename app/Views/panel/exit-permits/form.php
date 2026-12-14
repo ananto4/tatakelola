@@ -89,9 +89,9 @@ $safeTime = static function (string $v): string {
             </div>
 
             <div class="form-group">
-                <label class="form-label" for="supervisor_emp_id">Atasan Langsung (opsional — otomatis dari struktur)</label>
+                <label class="form-label" for="supervisor_emp_id">Atasan Langsung</label>
                 <select class="form-control" id="supervisor_emp_id" name="supervisor_emp_id">
-                    <option value="">-- Otomatis Sesuai Jabatan Atasan --</option>
+                    <option value=""><?= ! empty($autoSupervisorName) ? esc((string) $autoSupervisorName) . ' (otomatis)' : '-- Otomatis --' ?></option>
                     <?php foreach ($pejabatList as $pj): ?>
                         <option value="<?= (int) $pj['id'] ?>" <?= $val('supervisor_emp_id', '') === (string) $pj['id'] || ((string) old('supervisor_emp_id') === '' && (string) ($permit['snapshot_supervisor_employee_id'] ?? '') === (string) $pj['id']) ? 'selected' : '' ?>>
                             <?= esc((string) $pj['display_name']) ?> — <?= esc((string) ($pj['position_name'] ?? '-')) ?>

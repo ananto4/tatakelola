@@ -22,7 +22,6 @@ class ExitPermitDocx
         $body = '';
         $body .= $this->kopBlock($institution);
 
-        $number  = trim((string) ($permit['permit_number'] ?? ''));
         $typeLbl = OfficeExitPermitModel::typeLabels()[(string) ($permit['type'] ?? '')] ?? (string) ($permit['type'] ?? '-');
         $catLbl  = OfficeExitPermitModel::categoryLabels()[(string) ($permit['category'] ?? '')] ?? (string) ($permit['category'] ?? '-');
         $status  = (string) ($permit['status'] ?? '');
@@ -37,8 +36,7 @@ class ExitPermitDocx
             $window .= ' (pulang)';
         }
 
-        $body .= $this->p([$this->r('SURAT IZIN KELUAR KANTOR', ['b' => true, 'sz' => 28])], ['jc' => 'center', 'after' => 60]);
-        $body .= $this->p([$this->r('Nomor: ' . ($number !== '' ? $number : '…………………………'))], ['jc' => 'center', 'after' => 240]);
+        $body .= $this->p([$this->r('SURAT IZIN KELUAR KANTOR', ['b' => true, 'sz' => 28])], ['jc' => 'center', 'after' => 240]);
 
         $body .= $this->kv('Tanggal Izin', LeaveFormDocx::formatDate((string) ($permit['exit_date'] ?? '')));
         $body .= $this->kv('Jam Keluar', $window . ' WITA');

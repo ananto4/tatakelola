@@ -34,7 +34,7 @@ if (($permit['type'] ?? '') === 'sementara') {
     <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
         <div>
             <h2 style="margin: 0; font-size: 1.2rem;">
-                Izin Keluar <code><?= esc((string) ($permit['permit_number'] ?: '—')) ?></code>
+                Izin Keluar Kantor
             </h2>
             <p style="margin: 0.25rem 0 0; font-size: 0.88rem; color: var(--text-muted);">
                 Status saat ini: <span class="badge <?= esc($badgeClass, 'attr') ?>"><?= esc($statusLabel) ?></span>
@@ -95,35 +95,12 @@ if (($permit['type'] ?? '') === 'sementara') {
     <section class="card" style="margin-bottom: 1.25rem;">
         <h3 style="margin: 0 0 0.4rem; font-size: 1.05rem;">Ajukan untuk Persetujuan</h3>
         <p style="margin: 0 0 0.85rem; font-size: 0.88rem; color: var(--text-secondary);">
-            Pilih nomor manual atau otomatis dari pola penomoran. Nomor terkunci setelah diajukan dan diteruskan ke atasan langsung.
+            Ajukan izin ini ke atasan langsung. Setelah diajukan, izin diteruskan ke atasan langsung untuk diputus.
         </p>
         <form method="post" action="<?= site_url('panel/izin-keluar/' . (int) $permit['id'] . '/ajukan') ?>">
             <?= csrf_field() ?>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
-                <div class="form-group">
-                    <label class="form-label" for="number_mode">Mode Nomor *</label>
-                    <select class="form-control" id="number_mode" name="number_mode" onchange="document.getElementById('manual_wrap').style.display = this.value === 'manual' ? 'block' : 'none'; document.getElementById('auto_wrap').style.display = this.value === 'auto' ? 'block' : 'none';">
-                        <option value="manual">Manual</option>
-                        <option value="auto">Otomatis (Pola Penomoran)</option>
-                    </select>
-                </div>
-                <div class="form-group" id="manual_wrap">
-                    <label class="form-label" for="number_text">Nomor Izin Manual *</label>
-                    <input class="form-control" id="number_text" name="number_text" type="text" maxlength="100" placeholder="mis. IK/2026/001">
-                </div>
-                <div class="form-group" id="auto_wrap" style="display: none;">
-                    <label class="form-label" for="number_pattern_id">Pola Penomoran *</label>
-                    <select class="form-control" id="number_pattern_id" name="number_pattern_id">
-                        <option value="">-- Pilih Pola --</option>
-                        <?php foreach (($patterns ?? []) as $pat): ?>
-                            <option value="<?= (int) $pat['id'] ?>"><?= esc((string) ($pat['name'] ?? $pat['code'] ?? ('Pola #' . $pat['id']))) ?> — <?= esc((string) ($pat['template'] ?? '')) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                    <p style="margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--text-muted);">Segmen pola (bila ada) diisi dengan nama field <code>seg_&lt;token&gt;</code> pada form lanjutan / pengujian.</p>
-                </div>
-            </div>
             <div class="flex gap-1">
-                <button class="btn btn-primary" type="submit" onclick="return confirm('Ajukan izin ini ke atasan langsung? Nomor akan terkunci.');">Ajukan Sekarang</button>
+                <button class="btn btn-primary" type="submit" onclick="return confirm('Ajukan izin ini ke atasan langsung?');">Ajukan Sekarang</button>
                 <a class="btn btn-outline" href="<?= site_url('panel/izin-keluar/' . (int) $permit['id'] . '/edit') ?>">Ubah Terlebih Dahulu</a>
             </div>
         </form>

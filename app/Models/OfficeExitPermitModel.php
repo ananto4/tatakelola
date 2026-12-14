@@ -13,13 +13,6 @@ class OfficeExitPermitModel extends Model
     protected $useTimestamps    = true;
 
     protected $allowedFields = [
-        'permit_number',
-        'number_mode',
-        'number_pattern_id',
-        'number_year',
-        'number_sequence_no',
-        'number_issue_id',
-        'segments_snapshot',
         'employee_id',
         'snapshot_employee_name',
         'snapshot_employee_nip',
@@ -47,10 +40,6 @@ class OfficeExitPermitModel extends Model
 
     protected array $casts = [
         'id'                              => 'integer',
-        'number_pattern_id'               => '?integer',
-        'number_year'                     => '?integer',
-        'number_sequence_no'              => '?integer',
-        'number_issue_id'                 => '?integer',
         'employee_id'                     => 'integer',
         'snapshot_supervisor_employee_id' => '?integer',
         'decided_by_employee_id'          => '?integer',
