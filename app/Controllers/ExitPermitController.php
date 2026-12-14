@@ -463,15 +463,20 @@ class ExitPermitController extends Controller
         $db = Database::connect();
         $db->transStart();
         try {
+            $fields = [
+                'status'                   => $decision,
+                'decided_at'               => date('Y-m-d H:i:s'),
+                'decided_by_employee_id'   => $employeeId,
+                'decision_note'            => $note !== '' ? $note : null,
+                'updated_at'               => date('Y-m-d H:i:s'),
+            ];
+            if ($decision === 'approved' && trim((string) ($permit['verify_token'] ?? '')) === '') {
+                $fields['verify_token'] = $this->newVerifyToken();
+            }
+
             $db->table('office_exit_permits')
                 ->where('id', $id)->where('status', 'pending_supervisor')
-                ->update([
-                    'status'                   => $decision,
-                    'decided_at'               => date('Y-m-d H:i:s'),
-                    'decided_by_employee_id'   => $employeeId,
-                    'decision_note'            => $note !== '' ? $note : null,
-                    'updated_at'               => date('Y-m-d H:i:s'),
-                ]);
+                ->update($fields);
             if ($db->affectedRows() !== 1) {
                 $db->transRollback();
                 return redirect()->to(site_url('panel/izin-keluar/' . $id))
@@ -644,6 +649,14 @@ class ExitPermitController extends Controller
                 ->with('error', 'Surat izin hanya dapat dicetak setelah disetujui atasan.');
         }
 
+        // QR verifikasi: token dibuat sekali (permanen) bila belum ada.
+        if (trim((string) ($permit['verify_token'] ?? '')) === '') {
+            $token = $this->newVerifyToken();
+            Database::connect()->table('office_exit_permits')->where('id', $id)
+                ->where('status', 'approved')->update(['verify_token' => $token]);
+            $permit['verify_token'] = $token;
+        }
+
         $bytes = (new ExitPermitPdf())->render($permit, $this->institutionData());
 
         return $this->response
@@ -685,6 +698,25 @@ class ExitPermitController extends Controller
     {
         $id = session()->get('employee_id');
         return $id ? (int) $id : null;
+    }
+
+    /** UUID v4 untuk QR verifikasi publik (pola BmnController::newToken()). */
+    private function newVerifyToken(): string
+    {
+        if (function_exists('random_bytes')) {
+            try {
+                $bytes = random_bytes(16);
+                $bytes[6] = chr(ord($bytes[6]) & 0x0f | 0x40);
+                $bytes[8] = chr(ord($bytes[8]) & 0x3f | 0x80);
+                $hex = bin2hex($bytes);
+
+                return substr($hex, 0, 8) . '-' . substr($hex, 8, 4) . '-' . substr($hex, 12, 4) . '-' . substr($hex, 16, 4) . '-' . substr($hex, 20, 12);
+            } catch (Throwable $e) {
+                log_message('warning', 'random_bytes gagal untuk verify token izin keluar: ' . $e->getMessage());
+            }
+        }
+
+        return sprintf('%08x-%04x-%04x-%04x-%04x%08x', mt_rand(), mt_rand(0, 0xffff), mt_rand(0, 0x0fff) | 0x4000, mt_rand(0, 0x3fff) | 0x8000, mt_rand(0, 0xffff), mt_rand());
     }
 
     /** @param array<string,mixed> $permit */

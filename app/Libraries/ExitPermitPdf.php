@@ -3,15 +3,24 @@
 namespace App\Libraries;
 
 use App\Models\OfficeExitPermitModel;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use Throwable;
 
 /**
  * PDF Surat Izin Keluar Kantor — A4 portrait, Dompdf server-side.
  * Pola sama StockBonPdf; seluruh isi dari snapshot office_exit_permits
  * agar dokumen tetap benar walau master pegawai berubah kemudian.
  *
- * @see ExitPermitDocx untuk versi Word dari data yang sama.
+ * QR verifikasi publik tertanam server-side (base64 PNG, pola sama
+ * LeavePermitPdf/BmnCardPdf): memuat URL verify-exitpermit/{token}.
+ * Isi QR ($verifyUrl) dihitung di html() dari $permit['verify_token'];
+ * bila token kosong, QR tidak digambar (controller memastikan token
+ * dibuat sebelum render untuk izin approved).
+ *
+ * @see ExitPermitDocx untuk versi Word dari data yang sama (tanpa QR).
  */
 class ExitPermitPdf
 {
@@ -51,6 +60,10 @@ class ExitPermitPdf
     {
         $esc     = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
         $fmtDate = static fn (?string $d): string => LeaveFormDocx::formatDate((string) ($d ?? ''));
+
+        $verifyToken = trim((string) ($permit['verify_token'] ?? ''));
+        $verifyUrl   = $verifyToken !== '' ? site_url('verify-exitpermit/' . $verifyToken) : '';
+        $qrDataUri   = $verifyUrl !== '' ? $this->qrDataUri($verifyUrl) : '';
 
         $instName = trim((string) ($institution['name'] ?? ''));
         $instAddr = trim((string) ($institution['address'] ?? ''));
@@ -100,6 +113,7 @@ class ExitPermitPdf
             . '<tr><td class="k">Status</td><td colspan="3">: ' . $esc($statusLbl !== '' ? $statusLbl : '—') . '</td></tr>'
             . '</table>'
             . '<p class="note">Surat ini diterbitkan berdasarkan persetujuan atasan langsung dan berlaku hanya pada tanggal dan jam sebagaimana tercantum di atas. Pegawai wajib kembali ke kantor sesuai waktu yang disetujui (untuk izin sementara).</p>'
+            . ($qrDataUri !== '' ? '<div class="verify"><img class="qr" src="' . $esc($qrDataUri) . '" alt="QR Verifikasi"><div class="qr-caption">Pindai untuk verifikasi keaslian surat ini</div><div class="qr-url">' . $esc($verifyUrl) . '</div></div>' : '')
             . '<div class="sign-grid">'
             . '<div class="sign"><div>Pegawai yang Bersangkutan,</div><div class="sign-space"></div>'
             . '<div class="sign-name">' . $esc((string) ($permit['snapshot_employee_name'] ?? '…………………………')) . '</div>'
@@ -123,6 +137,10 @@ class ExitPermitPdf
             . 'table.meta td { padding: 4px 6px; vertical-align: top; }'
             . 'table.meta td.k { width: 22%; font-weight: bold; }'
             . '.note { font-size: 9.5pt; color: #333; margin: 10px 0 4px 0; text-align: justify; }'
+            . '.verify { margin-top: 10px; }'
+            . '.qr { width: 84px; height: 84px; border: 1px solid #999; padding: 2px; background: #fff; }'
+            . '.qr-caption { font-size: 8pt; color: #444; margin-top: 3px; }'
+            . '.qr-url { font-size: 7.5pt; color: #555; word-break: break-all; margin-top: 2px; }'
             . '.sign-grid { display: table; width: 100%; margin-top: 34px; }'
             . '.sign { display: table-cell; width: 50%; text-align: center; vertical-align: top; padding: 0 12px; }'
             . '.sign-space { height: 64px; }'
@@ -134,6 +152,26 @@ class ExitPermitPdf
             . '<div class="kop-wrap">' . $kop . '</div>'
             . $body
             . '</body></html>';
+    }
+
+    private function qrDataUri(string $url): string
+    {
+        $options = new QROptions([
+            'outputType'  => QRCode::OUTPUT_IMAGE_PNG,
+            'eccLevel'    => QRCode::ECC_M,
+            'imageBase64' => false,
+            'scale'       => 6,
+        ]);
+
+        try {
+            $png = (new QRCode($options))->render($url);
+        } catch (Throwable $e) {
+            log_message('error', 'QR izin keluar gagal: ' . $e->getMessage());
+
+            return '';
+        }
+
+        return 'data:image/png;base64,' . base64_encode((string) $png);
     }
 
     private function logoDataUri(string $relativePath): string

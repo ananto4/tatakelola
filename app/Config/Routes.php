@@ -39,6 +39,10 @@ $routes->get('verify-leave/([a-f0-9-]{36})', 'LeaveVerifyController::verify/$1')
 
 // Verifikasi publik Kartu Perawatan BMN via QR/token (tanpa login; setiap akses tercatat).
 $routes->get('verify-bmn/([a-f0-9-]{36})', 'BmnVerifyController::verify/$1');
+
+// Verifikasi publik Surat Izin Keluar Kantor via QR/token (tanpa login; setiap akses tercatat).
+$routes->get('verify-exitpermit/([a-f0-9-]{36})', 'ExitPermitVerifyController::verify/$1');
+$routes->get('verify-exitpermit', 'ExitPermitVerifyController::verify/');
 $routes->get('verify-bmn', 'BmnVerifyController::verify/');
 $routes->get('verify-leave', 'LeaveVerifyController::verify/');
 

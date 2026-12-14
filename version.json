@@ -1,7 +1,25 @@
 {
-    "build": 63,
-    "name": "1.0.62",
+    "build": 64,
+    "name": "1.0.63",
     "releases": [
+        {
+            "build": 64,
+            "name": "1.0.63",
+            "version": "2026-12-14",
+            "notes": "QR verifikasi publik pada PDF Surat Izin Keluar: verify_token permanen (migrasi 000044), halaman /verify-exitpermit tanpa login + log scan, status terkini (cancelled/rejected terlihat), Word tetap tanpa QR",
+            "files": [
+                "README.md",
+                "app/Config/Routes.php",
+                "app/Controllers/ExitPermitController.php",
+                "app/Controllers/ExitPermitVerifyController.php",
+                "app/Database/Migrations/2026-12-14-000044_AddExitPermitVerifyTokenAndLogs.php",
+                "app/Libraries/ExitPermitPdf.php",
+                "app/Models/ExitPermitVerifyLogModel.php",
+                "app/Models/OfficeExitPermitModel.php",
+                "app/Views/home.php",
+                "app/Views/public/verify_exitpermit.php"
+            ]
+        },
         {
             "build": 63,
             "name": "1.0.62",

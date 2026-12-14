@@ -36,6 +36,7 @@ class OfficeExitPermitModel extends Model
         'cancelled_at',
         'cancelled_by_employee_id',
         'cancel_reason',
+        'verify_token',
     ];
 
     protected array $casts = [
