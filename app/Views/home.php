@@ -6,7 +6,8 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= esc(app_name()) ?> — Sistem Kepegawaian, Struktur Organisasi &amp; Cuti ASN</title>
+    <title><?= esc(app_name()) ?> — Sistem Kepegawaian, Absensi, Dokumen &amp; Rapat Satker</title>
+    <meta name="description" content="Platform internal satuan kerja untuk cuti berjenjang, absensi GPS/QR, Surat Tugas &amp; SPPD, BMN, Penomoran, Surat Keluar, Dokumen &amp; SK, serta Rapat — dengan verifikasi publik QR dan pembaruan terverifikasi.">
     <link rel="stylesheet" href="<?= base_url('assets/css/tatakelola.css') ?>">
 </head>
 <body>
@@ -25,7 +26,7 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
 
         <nav class="nav-links" aria-label="Navigasi Utama">
             <a href="#fitur">Modul Utama</a>
-            <a href="#alur">Alur Cuti &amp; Delegasi</a>
+            <a href="#alur">Alur Rapat &amp; Cuti</a>
             <a href="#verifikasi">Verifikasi Dokumen</a>
             <a href="<?= site_url('updater') ?>">Pembaruan Sistem</a>
         </nav>
@@ -44,15 +45,17 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
     <section class="hero">
         <div class="container hero-grid">
             <div>
-                <span class="badge badge-primary">Sistem <?= esc(app_name()) ?> Kepegawaian ASN</span>
-                <h1 class="hero-title">Administrasi Cuti, Struktur Jabatan &amp; Surat Izin Terverifikasi</h1>
+                <span class="badge badge-primary">Sistem <?= esc(app_name()) ?> Satuan Kerja</span>
+                <h1 class="hero-title">Cuti, Absensi, Dokumen &amp; Rapat dalam Satu Panel Satker</h1>
                 <p class="hero-desc">
-                    Platform internal untuk pengelolaan struktur organisasi, pelimpahan wewenang Plt/Plh,
-                    perhitungan saldo cuti bertingkat (N, N-1, N-2), hingga penerbitan Surat Izin Cuti bertanda tangan QR Code.
+                    Platform internal untuk organisasi dan kepegawaian: cuti berjenjang dengan saldo FIFO (N, N-1, N-2),
+                    absensi GPS/QR untuk masuk–keluar dan apel, Surat Tugas &amp; SPPD, BMN, penomoran dokumen,
+                    Surat Keluar, Dokumen &amp; SK, hingga Rapat lengkap dengan undangan, daftar hadir, notulen, dan tindak lanjut PIC.
                 </p>
                 <div class="flex gap-2 wrap">
                     <a class="btn btn-primary" href="<?= site_url('login') ?>">Masuk ke Portal Pegawai &rarr;</a>
-                    <a class="btn btn-outline" href="#verifikasi">Cek Keaslian Surat Cuti</a>
+                    <a class="btn btn-outline" href="#fitur">Lihat Modul</a>
+                    <a class="btn btn-outline" href="#verifikasi">Cek Keaslian Dokumen</a>
                 </div>
             </div>
 
@@ -71,12 +74,20 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
                         <p class="stat-value">#<?= esc((string) ($local['build'] ?? 1)) ?></p>
                     </div>
                     <div class="stat-box">
+                        <div class="stat-label">Modul Operasional</div>
+                        <p class="stat-value">Cuti &bull; Absensi &bull; Rapat</p>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Dokumen &amp; Penomoran</div>
+                        <p class="stat-value">Manual / Otomatis</p>
+                    </div>
+                    <div class="stat-box">
                         <div class="stat-label">Verifikasi Paket</div>
                         <p class="stat-value">RSA + SHA-256</p>
                     </div>
                     <div class="stat-box">
-                        <div class="stat-label">Audit Dokumen</div>
-                        <p class="stat-value">QR Token UUID</p>
+                        <div class="stat-label">Skema Database</div>
+                        <p class="stat-value">40 Migrasi</p>
                     </div>
                 </div>
                 <div style="margin-top: 1rem;">
@@ -90,45 +101,111 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
         <div class="container">
             <div class="section-head">
                 <span class="badge badge-primary">Arsitektur Terintegrasi</span>
-                <h2>Enam Modul <?= esc(app_name()) ?> Kepegawaian</h2>
-                <p>Dirancang mengikuti ketentuan regulasi kepegawaian ASN dengan jejak persetujuan dan snapshot pejabat yang konsisten.</p>
+                <h2>Modul <?= esc(app_name()) ?> Satuan Kerja</h2>
+                <p>Dari pengajuan cuti hingga tindak lanjut rapat — semua tercatat dengan snapshot pejabat, nomor terkunci, dan jejak audit yang konsisten. Modul operasional pendukung berjalan tanpa approval terpisah.</p>
             </div>
 
             <div class="features-grid">
                 <article class="card feature-card">
                     <div class="feature-icon">01</div>
-                    <h3>Struktur &amp; Peta Jabatan</h3>
-                    <p>Hierarki unit kerja dan jabatan siap integrasi bagan organisasi serta pemetaan atasan struktural langsung.</p>
+                    <h3>Organisasi &amp; Kepegawaian</h3>
+                    <p>Unit kerja hierarkis, jabatan struktural/fungsional, pegawai (PNS/PPPK), dan peta atasan langsung untuk alur persetujuan.</p>
                 </article>
 
                 <article class="card feature-card">
                     <div class="feature-icon">02</div>
-                    <h3>Pelimpahan Plt / Plh</h3>
-                    <p>Penetapan Pejabat Pembina Kepegawaian (PPK) serta delegasi sementara Plt/Plh berbasis SK dan rentang tanggal.</p>
+                    <h3>Cuti Berjenjang &amp; Saldo FIFO</h3>
+                    <p>Persetujuan atasan → SDM → PyB dengan saldo tahunan N, N-1, N-2 terpotong berurutan FIFO, penangguhan, dan delegasi Plt/Plh.</p>
                 </article>
 
                 <article class="card feature-card">
                     <div class="feature-icon">03</div>
-                    <h3>Saldo Cuti N, N-1 &amp; N-2</h3>
-                    <p>Perhitungan kuota tahunan otomatis dengan urutan pemotongan FIFO, penangguhan dinas, dan plafon maksimal tahunan.</p>
+                    <h3>Surat Izin Cuti Terverifikasi</h3>
+                    <p>PDF resmi F4/A4 pas satu halaman dengan QR verifikasi publik, SHA-256, dan nomor manual yang terkunci setelah terbit.</p>
                 </article>
 
                 <article class="card feature-card">
                     <div class="feature-icon">04</div>
-                    <h3>Persetujuan Berjenjang</h3>
-                    <p>Alur verifikasi atasan langsung, verifikator SDM, hingga Pejabat Berwenang (PyB) dengan snapshot histori jabatan.</p>
+                    <h3>Absensi GPS &amp; QR</h3>
+                    <p>Jadwal→Sesi untuk masuk–keluar dan apel pagi/sore: geolokasi beradius, QR statis/rotating, atau keduanya; PJ membuka sesi dan mengoreksi manual dengan alasan.</p>
                 </article>
 
                 <article class="card feature-card">
                     <div class="feature-icon">05</div>
-                    <h3>Surat Izin Cuti QR Code</h3>
-                    <p>Penerbitan PDF resmi dengan token verifikasi publik UUID v4 dan sidik jari integritas dokumen SHA-256.</p>
+                    <h3>Rapat: Undangan–Notulen–Tindak Lanjut</h3>
+                    <p>Tanpa approval: undangan bernomor manual/otomatis, sesi absensi khusus per rapat, notulen bernomor independen, daftar hadir, lampiran materi, dan PIC tindak lanjut.</p>
                 </article>
 
                 <article class="card feature-card">
                     <div class="feature-icon">06</div>
-                    <h3>Self-Update Terverifikasi</h3>
-                    <p>Pembaruan aplikasi dan migrasi database otomatis berbasis manifes bertanda tangan kriptografis RSA.</p>
+                    <h3>Penomoran Dokumen</h3>
+                    <p>Pola fleksibel (urut, tahun, bulan, teks, kode satker), segmen, counter terkunci per tahun, dan log penerbitan — fondasi nomor Surat Keluar, Dokumen &amp; SK, dan Rapat.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">07</div>
+                    <h3>Surat Keluar</h3>
+                    <p>Draft surat keluar dengan penerbitan nomor otomatis dari pola penomoran dan cetak Word untuk penandatanganan.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">08</div>
+                    <h3>Dokumen &amp; SK Generik</h3>
+                    <p>Jenis dokumen fleksibel: template, draft, nomor manual/otomatis, masa berlaku SK tahunan, daftar anggota tim, dan Word. Template DOCX custom berversi dapat diunggah per jenis dokumen.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">09</div>
+                    <h3>Surat Tugas &amp; SPPD</h3>
+                    <p>Penyusunan Surat Tugas dan SPPD untuk pencetakan Word — tanpa approval terpisah, terpisah dari alur cuti.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">10</div>
+                    <h3>BMN</h3>
+                    <p>Ruangan dan aset, transaksi pemakaian/perawatan, SK pengguna, BAST serah terima, serta kartu aset dengan verifikasi publik.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">11</div>
+                    <h3>Notifikasi &amp; Dashboard</h3>
+                    <p>Inbox internal dan push FCM (undangan, notulen, tindak lanjut PIC), plus Dashboard: jam server WITA, antrean persetujuan, sisa cuti, rapat mendatang, dan tugas PIC yang mendesak.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">12</div>
+                    <h3>Pembaruan Terverifikasi &amp; RBAC</h3>
+                    <p>Updater khusus super admin dengan paket bertanda tangan RSA + SHA-256 (allowlist direktori), audit log, dan permission berbasis peran (<code>modul.aksi</code>).</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section id="alur" class="section" style="padding-top: 0;">
+        <div class="container">
+            <div class="section-head">
+                <span class="badge badge-primary">Alur Kerja</span>
+                <h2>Dari Pengajuan Cuti Hingga Tindak Lanjut Rapat</h2>
+                <p>Dua alur utama yang paling sering dipakai — keduanya memakai snapshot pejabat dan nomor yang terkunci setelah terbit.</p>
+            </div>
+
+            <div class="features-grid">
+                <article class="card feature-card">
+                    <div class="feature-icon">A</div>
+                    <h3>Cuti Berjenjang</h3>
+                    <p>Pegawai mengajukan cuti → atasan langsung → verifikator SDM (potong saldo FIFO) → PyB/Plt-Plh memberi keputusan final → petugas menerbitkan Surat Izin Cuti PDF ber-QR.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">R</div>
+                    <h3>Rapat Tanpa Approval</h3>
+                    <p>Draft rapat + peserta/agenda → terbitkan undangan (manual/otomatis) → jadwal absensi khusus rapat → PJ membuka sesi, pegawai check-in, tamu dicatat manual → notulen terbit → PIC menyelesaikan tindak lanjut.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">D</div>
+                    <h3>Dokumen &amp; Output</h3>
+                    <p>Nomor keluar dari Penomoran (manual/otomatis) lalu dicetak sebagai Word/PDF: undangan &amp; notulen rapat, daftar hadir (PDF/Word/CSV), Surat Keluar, Dokumen &amp; SK (termasuk template DOCX custom), Surat Tugas/SPPD, dan CSV tindak lanjut lintas rapat.</p>
                 </article>
             </div>
         </div>
@@ -138,15 +215,25 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
         <div class="container">
             <div class="verify-banner">
                 <div style="max-width: 520px;">
-                    <h2 style="margin: 0 0 0.35rem; font-size: 1.35rem;">Verifikasi Publik Surat Izin Cuti</h2>
+                    <h2 style="margin: 0 0 0.35rem; font-size: 1.35rem;">Verifikasi Publik Dokumen</h2>
                     <p style="margin: 0; opacity: 0.88; font-size: 0.94rem;">
-                        Masukkan kode token yang tertera di bawah QR Code Surat Izin Cuti untuk memeriksa status keabsahan dokumen.
+                        Masukkan kode token UUID pada QR Code dokumen untuk memeriksa status keabsahannya. Dua jenis dokumen dapat diverifikasi langsung dari halaman ini:
                     </p>
+                    <ul style="margin: 0.6rem 0 0; padding-left: 1.1rem; opacity: 0.92; font-size: 0.9rem;">
+                        <li><strong>Surat Izin Cuti</strong> — token pada QR surat cuti (status VALID/DICABUT, tanpa menampilkan NIP).</li>
+                        <li><strong>BMN</strong> — token kartu aset/ruangan BMN.</li>
+                    </ul>
                 </div>
-                <form class="verify-form" action="<?= site_url('verify-leave') ?>" method="get">
-                    <input type="text" name="token" placeholder="Contoh: 550e8400-e29b-41d4-a716..." required aria-label="Token Verifikasi Surat Cuti">
-                    <button type="submit" class="btn" style="background: #fff; color: var(--primary);">Verifikasi</button>
-                </form>
+                <div style="display: grid; gap: 0.75rem; width: min(100%, 460px);">
+                    <form class="verify-form" action="<?= site_url('verify-leave') ?>" method="get">
+                        <input type="text" name="token" placeholder="Token Surat Izin Cuti: 550e8400-e29b-41d4-a716..." required aria-label="Token Verifikasi Surat Cuti">
+                        <button type="submit" class="btn" style="background: #fff; color: var(--primary);">Verifikasi Cuti</button>
+                    </form>
+                    <form class="verify-form" action="<?= site_url('verify-bmn') ?>" method="get">
+                        <input type="text" name="token" placeholder="Token BMN: 550e8400-e29b-41d4-a716..." required aria-label="Token Verifikasi BMN">
+                        <button type="submit" class="btn" style="background: #fff; color: var(--primary);">Verifikasi BMN</button>
+                    </form>
+                </div>
             </div>
         </div>
     </section>
@@ -154,7 +241,7 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
 
 <footer class="footer">
     <div class="container flex-between wrap gap-2">
-        <span>&copy; <?= date('Y') ?> Aplikasi <?= esc(app_name()) ?> Kepegawaian.</span>
+        <span>&copy; <?= date('Y') ?> Aplikasi <?= esc(app_name()) ?> — Sistem Internal Satuan Kerja.</span>
         <span>CodeIgniter 4 &bull; Build #<?= esc((string) ($local['build'] ?? 1)) ?></span>
     </div>
 </footer>

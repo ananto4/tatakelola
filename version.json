@@ -1,7 +1,17 @@
 {
-    "build": 58,
-    "name": "1.0.57",
+    "build": 59,
+    "name": "1.0.58",
     "releases": [
+        {
+            "build": 59,
+            "name": "1.0.58",
+            "version": "2026-12-14",
+            "notes": "Update landing page: hero & katalog 12 modul terbaru (Organisasi, Cuti FIFO, Surat Izin QR, Absensi GPS/QR, Rapat, Penomoran, Surat Keluar, Dokumen & SK + template DOCX, Surat Tugas/SPPD, BMN, Notifikasi/FCM & Dashboard, RBAC/Updater); section Alur Rapat & Cuti; verifikasi publik Surat Izin Cuti + BMN; panel status 40 migrasi",
+            "files": [
+                "README.md",
+                "app/Views/home.php"
+            ]
+        },
         {
             "build": 58,
             "name": "1.0.57",

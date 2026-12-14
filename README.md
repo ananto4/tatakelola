@@ -206,7 +206,6 @@ php spark db:seed PegawaiSeeder
 php spark db:seed LeaveTypeSeeder
 ```
 
-> **Migrasi nama seeder lama:** `PaSengkangOrganizationSeeder` diganti `OrganisasiSeeder`, dan `PaSengkangPegawaiSeeder` diganti `PegawaiSeeder`. Skrip lama yang memanggil nama lama tidak akan menemukan kelasnya — perbarui ke nama baru. Rerun seeder baru tidak menghapus atau menimpa data pegawai/unit/jabatan yang sudah terlanjur ada; untuk database demo yang bersih, gunakan database kosong lalu jalankan migrasi + seed dari awal.
 
 ### 8. Verifikasi instalasi
 
