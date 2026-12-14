@@ -1,6 +1,6 @@
 {
-    "build": 67,
-    "name": "1.0.66",
+    "build": 68,
+    "name": "1.0.67",
     "files": {
         ".gitignore": "3cd99d78c0b1266148e1f5b2ebb49e57b15860a346f27405050582da784edf3e",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -194,8 +194,8 @@
         "app/Libraries/StockService.php": "059683a703e3d040c50fbb7cf5d7eed4b1fc353654596717b6fc33049ee06deb",
         "app/Libraries/TanggalMerahClient.php": "88f6329c117e0bec784a858cfaf13ca5dd0b33cfc16133bf005cd32d178118f9",
         "app/Libraries/TravelDocumentDocx.php": "6112c0902c0ce466a41b9d86d7537971b2d35f6037eb404e739cf6ee1e6572e0",
-        "app/Libraries/Updater.php": "03ecd54736a552429ae72cfad330a5ef87cd1b388a7103b6fae95bb05861a76c",
-        "app/Libraries/VersionCheck.php": "fa4b864f26e9f02b88ec9aef7e3e8434983dc3539cee5adbc4f2be45a39660f0",
+        "app/Libraries/Updater.php": "899a0d43f2cecf3b2ff41d7e608e59ea25a88a809672006513d000beb729a631",
+        "app/Libraries/VersionCheck.php": "fd422d414dc639721831e5a9ed044f9bca57695b626f0a9977f237bc539b37bc",
         "app/Libraries/VersionCheck.php2": "847cc3ae862b292dd5a12b846804d2bca26fdcdb6ff38cfb26e49c44b67dafb9",
         "app/Models/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         "app/Models/AnnualLeaveBalanceModel.php": "785d835c0b0d888736370dffc8c61063bef70f80a70350dec5940d69ef4e41de",

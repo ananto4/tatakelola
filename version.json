@@ -1,7 +1,17 @@
 {
-    "build": 67,
-    "name": "1.0.66",
+    "build": 68,
+    "name": "1.0.67",
     "releases": [
+        {
+            "build": 68,
+            "name": "1.0.67",
+            "version": "2026-12-14",
+            "notes": "Updater tahan cache CDN GitHub: resolve SHA branch via API lalu ambil trio+berkas dari SHA immutable (raw branch bisa basi per-file sesaat setelah push), fallback branch cache-busting, pesan gagal menjelaskan cache basi; perbaiki kegagalan Tanda tangan digital rilis tidak sah",
+            "files": [
+                "app/Libraries/Updater.php",
+                "app/Libraries/VersionCheck.php"
+            ]
+        },
         {
             "build": 67,
             "name": "1.0.66",

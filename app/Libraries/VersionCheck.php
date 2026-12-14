@@ -24,6 +24,82 @@ class VersionCheck
         );
     }
 
+    /** URL raw untuk ref spesifik (branch atau commit SHA). */
+    public function rawUrlFor(string $ref, string $relativePath): string
+    {
+        return sprintf(
+            'https://raw.githubusercontent.com/%s/%s/%s/%s',
+            $this->cfg->repoOwner,
+            $this->cfg->repoName,
+            $ref,
+            ltrim($relativePath, '/')
+        );
+    }
+
+    /**
+     * Resolve SHA commit terkini dari branch rilis lewat GitHub API.
+     * Mengambil berkas rilis dari SHA (immutable) menghindari cache CDN
+     * per-URL branch yang bisa basi (max-age=300, query-string diabaikan
+     * edge untuk URL branch). Null bila API tidak terjangkau/rate-limit.
+     */
+    public function resolveBranchSha(): ?string
+    {
+        static $cache = null;
+        static $tried = false;
+        if ($tried) {
+            return $cache;
+        }
+        $tried = true;
+
+        $url = sprintf(
+            'https://api.github.com/repos/%s/%s/branches/%s',
+            $this->cfg->repoOwner,
+            $this->cfg->repoName,
+            rawurlencode($this->cfg->branch)
+        );
+
+        $body = $this->httpGet($url, ['Accept: application/vnd.github+json']);
+        if ($body === null || $body === '') {
+            return null;
+        }
+
+        $data = json_decode($body, true);
+        $sha  = (string) ($data['commit']['sha'] ?? '');
+        if (preg_match('/^[0-9a-f]{40}$/', $sha) === 1) {
+            $cache = $sha;
+        }
+
+        return $cache;
+    }
+
+    /** Nabrak HTTP GET sederhana (dipakai resolveBranchSha). */
+    private function httpGet(string $url, array $headers = []): ?string
+    {
+        if (! function_exists('curl_init')) {
+            return null;
+        }
+        $isDev = defined('ENVIRONMENT') && ENVIRONMENT === 'development';
+        $ch    = curl_init($url);
+        if ($ch === false) {
+            return null;
+        }
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT        => 25,
+            CURLOPT_USERAGENT      => 'Tatakelola-CI4-Updater/1.0',
+            CURLOPT_HTTPHEADER     => $headers,
+            CURLOPT_SSL_VERIFYPEER => ! $isDev,
+            CURLOPT_SSL_VERIFYHOST => $isDev ? 0 : 2,
+        ]);
+        $body = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        return ($body !== false && $code === 200) ? (string) $body : null;
+    }
+
     /**
      * @return array{build:int,name:string,version:string,releases:array}
      */
@@ -83,9 +159,21 @@ class VersionCheck
         ];
     }
 
-    public function fetchRaw(string $relativePath): string
+    public function fetchRaw(string $relativePath, ?string $ref = null): string
     {
-        $url   = $this->rawBaseUrl() . '/' . ltrim($relativePath, '/');
+        // CDN raw GitHub meng-cache per-URL branch (max-age=300) dan
+        // query-string/cache header TIDAK selalu melewati edge; sesaat
+        // setelah push version.json bisa masih versi lama sementara
+        // integrity.json sudah baru (terbukti 2026-12-14). Karena itu,
+        // bila pemanggil memberi ref SHA (resolveBranchSha), ambil dari
+        // SHA yang immutable. Tanpa ref, tetap sertakan cache-busting
+        // sebagai upaya pertama.
+        if ($ref !== null && preg_match('/^[0-9a-f]{40}$/', $ref) === 1) {
+            $url = $this->rawUrlFor($ref, $relativePath);
+        } else {
+            $url = $this->rawBaseUrl() . '/' . ltrim($relativePath, '/')
+                . '?v=' . time() . random_int(100, 999);
+        }
         $isDev = defined('ENVIRONMENT') && ENVIRONMENT === 'development';
 
         $ch = curl_init($url);
@@ -96,6 +184,7 @@ class VersionCheck
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT        => 25,
             CURLOPT_USERAGENT      => 'Tatakelola-CI4-Updater/1.0',
+            CURLOPT_HTTPHEADER     => ['Cache-Control: no-cache', 'Pragma: no-cache'],
             CURLOPT_SSL_VERIFYPEER => ! $isDev,
             CURLOPT_SSL_VERIFYHOST => $isDev ? 0 : 2,
         ]);
