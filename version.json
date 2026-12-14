@@ -1,7 +1,18 @@
 {
-    "build": 55,
-    "name": "1.0.54",
+    "build": 56,
+    "name": "1.0.55",
     "releases": [
+        {
+            "build": 56,
+            "name": "1.0.55",
+            "version": "2026-12-14",
+            "notes": "Update Dashboard ringkasan Rapat + README (modul BMN, Surat Tugas/SPPD, Penomoran, Surat Keluar, Dokumen & SK template DOCX, Rapat, notifikasi/FCM; migrasi 40; folder runtime writable/uploads lengkap)",
+            "files": [
+                "README.md",
+                "app/Controllers/Dashboard.php",
+                "app/Views/panel/dashboard.php"
+            ]
+        },
         {
             "build": 55,
             "name": "1.0.54",

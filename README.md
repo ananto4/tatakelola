@@ -1,6 +1,6 @@
 # Tata Kelola
 
-Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & persetujuan cuti, absensi, dan penerbitan Surat Izin Cuti resmi. Dibangun dengan **CodeIgniter 4** dan **PHP 8.2+**, dirancang ringan dan dapat berjalan di VPS/shared hosting dengan document root di `public/`.
+Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & persetujuan cuti, absensi, penerbitan Surat Izin Cuti resmi, serta modul pendukung operasional (BMN, Surat Tugas & SPPD, Penomoran, Surat Keluar, Dokumen & SK, dan Rapat). Dibangun dengan **CodeIgniter 4** dan **PHP 8.2+**, dirancang ringan dan dapat berjalan di VPS/shared hosting dengan document root di `public/`.
 
 ## Gambaran Aplikasi
 
@@ -16,6 +16,13 @@ Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & per
 - **Formulir Word (.docx)**: unduh *Formulir Permintaan dan Pemberian Cuti* format BKN dari detail pengajuan. Kertas formulir mengikuti pengaturan `leave.formPaper` (`A4`/`F4`).
 - **Surat Izin Cuti & PDF Resmi**: setelah disetujui final, petugas berizin (`leave.permit.issue`) menerbitkan surat dengan **penomoran manual yang terkunci** (nomor unik, tidak dapat diubah/di-edit). PDF digenerate di server (Dompdf) mengikuti struktur formulir Word seksi I–VIII, dengan pilihan kertas **Folio (F4, default)** atau **A4** per surat — keduanya pas 1 halaman — disimpan privat beserta SHA-256 dan dapat diunduh/dicetak dari panel. Setiap surat memiliki QR verifikasi publik di `/verify-leave/{token}` (tanpa NIP); semua upaya verifikasi tercatat di log.
 - **Modul Absensi**: satu modul dengan pola Jadwal → Sesi untuk 4 jenis kegiatan — *rapat* (tanggal ditentukan, buka manual oleh Penanggung Jawab/PJ), *masuk–keluar*, *apel pagi*, dan *apel sore* (mingguan, hari ditentukan). Metode per jadwal dapat berupa geolokasi saja (radius custom 10–5.000 m, default 100 m, **auto-open** mengikuti jendela waktu), QR saja (**tanpa GPS/radius**, cukup pindai token QR — statis atau rotating tiap 60 detik), atau keduanya (buka manual PJ + GPS + QR). Peserta default semua pegawai aktif, dikecualikan yang cuti/dinas disetujui; keterlambatan/pulang awal ditandai otomatis; koreksi manual PJ wajib alasan dan tercatat di audit log; rekap dapat diekspor ke CSV.
+- **BMN (Barang Milik Negara)**: pengelolaan ruangan dan aset, transaksi pemakaian/perawatan, SK pengguna, dan Berita Acara Serah Terima (BAST) — tanpa approval (`bmn.manage`).
+- **Surat Tugas & SPPD**: penyusunan Surat Tugas dan SPPD untuk pencetakan Word — tanpa approval (`travel.manage`).
+- **Penomoran Dokumen**: pola penomoran fleksibel (segmen urut/tahun/bulan/teks/kode satker), nilai segmen, counter terkunci per tahun, dan log penerbitan nomor (`number.manage`) — dipakai ulang oleh Surat Keluar, Dokumen & SK, dan Rapat.
+- **Surat Keluar**: draft surat keluar, penerbitan nomor otomatis dari pola, dan cetak Word — tanpa approval (`outgoing.manage`).
+- **Dokumen & SK generik**: jenis dokumen/template, draft, nomor manual/otomatis, masa berlaku untuk SK tahunan, daftar anggota (mis. tim SK), dan cetak Word — tanpa approval (`documents.manage`). Template DOCX custom per jenis dokumen dapat diunggah (versi immutable, validasi ZIP/makro/XXE, variabel `{{...}}` dari `word/document.xml`), disimpan privat di `writable/uploads/document-templates/`, dan dikunci versinya saat dokumen diterbitkan; bila tidak ada template custom, dipakai layout standar.
+- **Rapat**: pengelolaan rapat tanpa approval (`meeting.manage` untuk pengelola, `meeting.view` untuk peserta) — undangan (nomor manual/otomatis dari pola penomoran), agenda & peserta (snapshot pegawai/pihak luar), jadwal & sesi absensi khusus per rapat (`kind=rapat`, `once`, peserta dari undangan; PJ membuka sesi dari layar Absensi yang ada, kehadiran pegawai dari `attendance_records`, pihak luar dicatat manual PJ), notulen (nomor manual/otomatis independen dari undangan), tindak lanjut dengan PIC dan tenggat, serta lampiran materi privat di `writable/uploads/meetings/{id}/`. Output: undangan & notulen PDF/Word, daftar hadir PDF landscape/Word/CSV, CSV tindak lanjut lintas rapat, dan notifikasi inbox/FCM kepada peserta & PIC. Ringkasan rapat mendatang dan tindak lanjut mendesak tampil di Dashboard.
+- **Notifikasi Inbox & Push (FCM)**: notifikasi internal per pengguna (undangan rapat, notulen, tindak lanjut PIC, dsb.) dengan pelacakan pengiriman push.
 - **Pengaturan Satker (admin saja)**: identitas aplikasi/satuan kerja, alamat, kota, PPK, dan **logo** di menu *Pengaturan Satker* (permission `institution.manage`). Logo disimpan privat di `writable/uploads/branding/` dan ditampilkan pada sidebar, login, dan dokumen.
 - **Delegasi Plt/Plh**: pendelegasian wewenang pejabat berwenang selama berhalangan (menu Kepegawaian, permission `delegation.manage`), dipakai otomatis saat persetujuan dan dashboard.
 - **Zona Waktu & Jam Server**: seluruh aplikasi memakai satu zona waktu satker (`Asia/Makassar`/WITA, diatur di `app/Config/App.php`). Jam yang tampil di dashboard/absensi adalah jam server yang dihitung maju di browser — bukan jam HP pengguna — agar konsisten dengan validasi server dan tidak dapat dimanipulasi.
@@ -31,7 +38,7 @@ app/
   Libraries/                Service: LeaveCalculator, LeavePermitService/Pdf,
                             LeaveFormDocx, AttendanceService, InstallerService, dsb.
   Views/panel/              View panel (extend layouts/panel)
-  Database/Migrations/      Migrasi skema (27 migrasi s.d. pdf_paper Surat Izin)
+  Database/Migrations/      Migrasi skema (40 migrasi s.d. modul Rapat)
   Database/Seeds/           Seeder data awal & opsional
   Config/Permissions.php    Katalog RBAC
 public/                     Satu-satunya document root web server
@@ -93,7 +100,9 @@ Nama database/user bebas — nilai ini akan diisi pada form wizard (atau `.env` 
 
 ```bash
 mkdir -p writable/cache writable/logs writable/session \
-         writable/uploads/permits writable/uploads/branding writable/uploads/employees
+         writable/uploads/permits writable/uploads/branding writable/uploads/employees \
+         writable/uploads/leave-attachments writable/uploads/documents \
+         writable/uploads/document-templates writable/uploads/meetings
 chown -R www-data:www-data writable
 chmod -R 755 writable
 ```
@@ -203,7 +212,7 @@ Buka `/login`, masuk dengan **username atau NIP** + kata sandi. Setelah 5 kali g
 
 ### Dashboard
 
-Menampilkan ringkasan pengajuan, persetujuan yang menunggu tindakan Anda, sisa cuti, dan **jam berjalan sesuai jam server (WITA)**. Jam ini sama dengan yang dipakai validasi absensi — mengubah jam HP tidak berpengaruh.
+Menampilkan ringkasan pengajuan, persetujuan yang menunggu tindakan Anda, sisa cuti, **jam berjalan sesuai jam server (WITA)**, dan (bila Anda pengelola/peserta rapat) **ringkasan Rapat**: rapat mendatang serta tindak lanjut mendesak/lewat tenggat termasuk tugas PIC Anda. Jam ini sama dengan yang dipakai validasi absensi — mengubah jam HP tidak berpengaruh.
 
 ### Master Data (menu Kepegawaian/Organisasi)
 
@@ -250,6 +259,17 @@ Menu *Saldo Cuti* menampilkan kuota dan sisa per pegawai per tahun (tahun berjal
 4. **Rekap** tersedia per sesi/jadwal dengan export CSV.
 
 > Absensi GPS dan pemindaian QR kamera mensyaratkan **HTTPS** (atau `localhost` untuk uji lokal). Radius dan durasi token QR diatur per jadwal.
+
+### Rapat
+
+Tanpa approval — pengelola (`meeting.manage`) mengelola penuh; peserta (`meeting.view`) hanya melihat rapat yang mengundangnya.
+
+1. **Buat draft rapat**: judul, tanggal/jam, tempat, pimpinan rapat, notulis, penandatangan undangan, peserta (pegawai atau pihak luar nama bebas), serta agenda bahasan dengan penyaji. Identitas pimpinan/notulis/penandatangan/PIC/penyaji disimpan sebagai **snapshot** — perubahan master tidak mengubah rapat lama.
+2. **Terbitkan undangan**: nomor **manual** atau **otomatis** dari pola penomoran (terkunci setelah terbit, unik di database). Saat undangan terbit, sistem membuat **jadwal absensi khusus** (`kind=rapat`, sekali jalan) dengan peserta = pegawai undangan; sesi dibuat lazy oleh `AttendanceService` pada tanggal rapat dan dibuka PJ dari layar Absensi yang ada.
+3. **Pelaksanaan**: pegawai check-in lewat Absensi seperti biasa (GPS/QR/keduanya sesuai jadwal); PJ dapat membuka sesi QR dan mencatat **kehadiran manual pihak luar** (hadir/terlambat/tidak hadir) dengan catatan. Tandai rapat **selesai** bila agenda tuntas.
+4. **Notulen**: susun notulen per agenda (pembahasan, keputusan, tindak lanjut, PIC pegawai, tenggat), lalu terbitkan dengan nomor **manual/otomatis independen** dari undangan (terkunci). Isi notulen yang terbit terkunci; status tindak lanjut tetap dapat diperbarui PIC hingga selesai.
+5. **Tindak lanjut & lampiran**: PIC memperbarui status tindak lanjut dengan catatan penyelesaian; peserta & PIC menerima notifikasi inbox/FCM saat undangan terbit, notulen terbit, dan tindak lanjut ditugaskan. Lampiran materi rapat disimpan privat (`writable/uploads/meetings/{id}/`, maks. 10 MB) dan hanya dapat diunduh lewat panel berpermission.
+6. **Output**: undangan & notulen PDF A4/Word, daftar hadir PDF landscape/Word/CSV, serta CSV tindak lanjut lintas rapat (`panel/rapat/tindak-lanjut.csv`). Pembatalan rapat tidak menghapus nomor yang sudah terbit dan menonaktifkan jadwal absensinya.
 
 ### Pengaturan Satker
 

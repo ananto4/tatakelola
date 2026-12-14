@@ -70,6 +70,121 @@ class Dashboard extends Controller
 
         $versionInfo = (new VersionCheck())->localVersion();
 
+        // Ringkasan Rapat (tanpa approval): rapat mendatang + tindak lanjut.
+        // Pemegang meeting.manage melihat semua; pemegang meeting.view hanya
+        // rapat yang mengundangnya (peserta / pimpinan / notulis).
+        $meetingSummary = [
+            'visible'      => false,
+            'canManage'    => can('meeting.manage'),
+            'upcoming'     => 0,
+            'openFollowup' => 0,
+            'myFollowup'   => 0,
+            'overdue'      => 0,
+            'upcomingList' => [],
+            'followupList' => [],
+        ];
+
+        if ($meetingSummary['canManage'] || can('meeting.view') || can('attendance.checkin')) {
+            $today = date('Y-m-d');
+
+            $scopeMeetingIds = static function ($builder) use ($employeeId): void {
+                if (! can('meeting.manage')) {
+                    $emp = (int) ($employeeId ?? 0);
+                    $builder->where(
+                        'EXISTS (SELECT 1 FROM meeting_participants p WHERE p.meeting_id = meetings.id AND p.employee_id = ' . $emp . ')'
+                            . ' OR meetings.chair_employee_id = ' . $emp
+                            . ' OR meetings.note_taker_employee_id = ' . $emp
+                    );
+                }
+            };
+
+            $upcomingBuilder = $db->table('meetings')
+                ->select('id, title, meeting_date, start_time, place_name, status')
+                ->where('status !=', 'cancelled')
+                ->where('meeting_date >=', $today);
+            $scopeMeetingIds($upcomingBuilder);
+
+            $meetingSummary['upcoming'] = (int) $upcomingBuilder->countAllResults();
+
+            $upcomingListBuilder = $db->table('meetings')
+                ->select('id, title, meeting_date, start_time, end_time, place_name, status')
+                ->where('status !=', 'cancelled')
+                ->where('meeting_date >=', $today)
+                ->orderBy('meeting_date', 'ASC')
+                ->orderBy('start_time', 'ASC')
+                ->limit(5);
+            $scopeMeetingIds($upcomingListBuilder);
+
+            $meetingSummary['upcomingList'] = $upcomingListBuilder->get()->getResultArray();
+
+            $followBuilder = $db->table('meeting_minute_items i')
+                ->join('meeting_minutes mm', 'mm.id = i.minutes_id', 'inner')
+                ->join('meetings m', 'm.id = mm.meeting_id', 'inner')
+                ->where('m.status !=', 'cancelled')
+                ->where('i.follow_up_status', 'open');
+            if (! $meetingSummary['canManage']) {
+                $emp = (int) ($employeeId ?? 0);
+                $followBuilder->where(
+                    'EXISTS (SELECT 1 FROM meeting_participants p WHERE p.meeting_id = m.id AND p.employee_id = ' . $emp . ')'
+                        . ' OR m.chair_employee_id = ' . $emp
+                        . ' OR m.note_taker_employee_id = ' . $emp
+                );
+            }
+
+            $meetingSummary['openFollowup'] = (int) $followBuilder->countAllResults();
+
+            $followListBuilder = $db->table('meeting_minute_items i')
+                ->select('i.id, i.follow_up_text, i.pic_name, i.due_date, m.title AS meeting_title, mm.number_text AS minutes_number')
+                ->join('meeting_minutes mm', 'mm.id = i.minutes_id', 'inner')
+                ->join('meetings m', 'm.id = mm.meeting_id', 'inner')
+                ->where('m.status !=', 'cancelled')
+                ->where('i.follow_up_status', 'open')
+                ->groupStart()
+                ->where('i.due_date IS NULL', null, false)
+                ->orWhere('i.due_date <=', $today)
+                ->groupEnd()
+                ->orderBy('i.due_date', 'ASC')
+                ->limit(5);
+            if (! $meetingSummary['canManage']) {
+                $emp = (int) ($employeeId ?? 0);
+                $followListBuilder->where(
+                    'EXISTS (SELECT 1 FROM meeting_participants p WHERE p.meeting_id = m.id AND p.employee_id = ' . $emp . ')'
+                        . ' OR m.chair_employee_id = ' . $emp
+                        . ' OR m.note_taker_employee_id = ' . $emp
+                );
+            }
+
+            $meetingSummary['followupList'] = $followListBuilder->get()->getResultArray();
+
+            if ($employeeId) {
+                $meetingSummary['myFollowup'] = (int) $db->table('meeting_minute_items i')
+                    ->join('meeting_minutes mm', 'mm.id = i.minutes_id', 'inner')
+                    ->join('meetings m', 'm.id = mm.meeting_id', 'inner')
+                    ->where('m.status !=', 'cancelled')
+                    ->where('i.pic_employee_id', (int) $employeeId)
+                    ->where('i.follow_up_status', 'open')
+                    ->countAllResults();
+
+                $meetingSummary['overdue'] = (int) $db->table('meeting_minute_items i')
+                    ->join('meeting_minutes mm', 'mm.id = i.minutes_id', 'inner')
+                    ->join('meetings m', 'm.id = mm.meeting_id', 'inner')
+                    ->where('m.status !=', 'cancelled')
+                    ->where('i.pic_employee_id', (int) $employeeId)
+                    ->where('i.follow_up_status', 'open')
+                    ->groupStart()
+                    ->where('i.due_date IS NULL', null, false)
+                    ->orWhere('i.due_date <', $today)
+                    ->groupEnd()
+                    ->countAllResults();
+            }
+
+            $meetingSummary['visible'] = $meetingSummary['canManage']
+                || can('meeting.view')
+                || $meetingSummary['upcoming'] > 0
+                || $meetingSummary['openFollowup'] > 0
+                || $meetingSummary['myFollowup'] > 0;
+        }
+
         return view('panel/dashboard', [
             'title'                => 'Dashboard — Tata Kelola',
             'pageHeading'          => 'Dashboard Tata Kelola',
@@ -80,6 +195,7 @@ class Dashboard extends Controller
             'pendingApprovalCount' => $pendingApprovalCount,
             'activeEmployeesCount' => $activeEmployeesCount,
             'recentRequests'       => $recentRequests,
+            'meetingSummary'       => $meetingSummary,
             'versionInfo'          => $versionInfo,
             'serverNow'            => date('Y-m-d H:i:s'),
             'serverTimezone'       => app_timezone(),

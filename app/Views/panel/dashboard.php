@@ -67,6 +67,71 @@
     </article>
 </section>
 
+<?php if (! empty($meetingSummary) && ! empty($meetingSummary['visible'])): ?>
+<section class="card" style="margin-bottom: 1.25rem;" aria-label="Ringkasan Rapat">
+    <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
+        <div>
+            <h2 style="margin: 0; font-size: 1.1rem;">Rapat</h2>
+            <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
+                <?= esc((string) ($meetingSummary['upcoming'] ?? 0)) ?> rapat mendatang &bull;
+                <?= esc((string) ($meetingSummary['openFollowup'] ?? 0)) ?> tindak lanjut terbuka
+                <?php if (! empty($meetingSummary['myFollowup'])): ?>
+                    &bull; tugas PIC Anda: <?= esc((string) $meetingSummary['myFollowup']) ?>
+                    <?php if (! empty($meetingSummary['overdue'])): ?> (<?= esc((string) $meetingSummary['overdue']) ?> lewat tenggat)<?php endif; ?>
+                <?php endif; ?>
+            </p>
+        </div>
+        <?php if (! empty($meetingSummary['canManage'])): ?>
+            <a class="btn btn-primary btn-sm" href="<?= site_url('panel/rapat/tambah') ?>">+ Rapat Baru</a>
+        <?php endif; ?>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 1.25rem;">
+        <div>
+            <h3 style="margin: 0 0 0.6rem; font-size: 0.98rem;">Rapat Mendatang</h3>
+            <?php if (($meetingSummary['upcomingList'] ?? []) === []): ?>
+                <p style="margin: 0; font-size: 0.86rem; color: var(--text-muted);">Belum ada rapat mendatang.</p>
+            <?php else: ?>
+                <ul style="margin: 0; padding-left: 1.1rem;">
+                    <?php foreach ($meetingSummary['upcomingList'] as $m): ?>
+                        <li style="margin-bottom: 0.45rem;">
+                            <a href="<?= site_url('panel/rapat/' . (int) $m['id']) ?>"><strong><?= esc((string) ($m['title'] ?? '-')) ?></strong></a><br>
+                            <span style="font-size: 0.84rem; color: var(--text-muted);">
+                                <?= esc((string) ($m['meeting_date'] ?? '-')) ?> &bull; <?= esc((string) ($m['start_time'] ?? '-')) ?>
+                                <?php if (! empty($m['place_name'])): ?> &bull; <?= esc((string) $m['place_name']) ?><?php endif; ?>
+                                &bull; <?= esc((string) ($m['status'] ?? '')) ?>
+                            </span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+            <p style="margin: 0.6rem 0 0;"><a href="<?= site_url('panel/rapat') ?>">Lihat semua rapat</a></p>
+        </div>
+
+        <div>
+            <h3 style="margin: 0 0 0.6rem; font-size: 0.98rem;">Tindak Lanjut Mendesak / Lewat Tenggat</h3>
+            <?php if (($meetingSummary['followupList'] ?? []) === []): ?>
+                <p style="margin: 0; font-size: 0.86rem; color: var(--text-muted);">Tidak ada tindak lanjut mendesak.</p>
+            <?php else: ?>
+                <ul style="margin: 0; padding-left: 1.1rem;">
+                    <?php foreach ($meetingSummary['followupList'] as $f): ?>
+                        <li style="margin-bottom: 0.45rem;">
+                            <strong><?= esc((string) ($f['meeting_title'] ?? '-')) ?></strong><br>
+                            <span style="font-size: 0.84rem; color: var(--text-muted);">
+                                <?= esc((string) ($f['follow_up_text'] ?? '-')) ?>
+                                <?php if (! empty($f['pic_name'])): ?> &bull; PIC: <?= esc((string) $f['pic_name']) ?><?php endif; ?>
+                                &bull; tenggat: <?= esc((string) ($f['due_date'] ?? '-')) ?>
+                            </span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+            <p style="margin: 0.6rem 0 0;"><a href="<?= site_url('panel/rapat/tindak-lanjut.csv') ?>">Unduh CSV tindak lanjut</a></p>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+
 <section class="card" aria-label="Pengajuan Cuti Terbaru">
     <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
         <div>
