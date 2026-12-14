@@ -1,7 +1,16 @@
 {
-    "build": 70,
-    "name": "1.0.69",
+    "build": 71,
+    "name": "1.0.70",
     "releases": [
+        {
+            "build": 71,
+            "name": "1.0.70",
+            "version": "2026-12-14",
+            "notes": "Bersihkan komentar InstallSeeder (tanpa perubahan perilaku)",
+            "files": [
+                "app/Database/Seeds/InstallSeeder.php"
+            ]
+        },
         {
             "build": 70,
             "name": "1.0.69",

@@ -1,6 +1,6 @@
 {
-    "build": 70,
-    "name": "1.0.69",
+    "build": 71,
+    "name": "1.0.70",
     "files": {
         ".gitignore": "3cd99d78c0b1266148e1f5b2ebb49e57b15860a346f27405050582da784edf3e",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -143,7 +143,7 @@
         "app/Database/Migrations/2026-12-14-000046_AddEmployeeApiUrlToInstitutionSettings.php": "165ac786cd7e3446b0d7e5f2fa3a32da373c5bcf69859be5b7bd239a24f64173",
         "app/Database/Seeds/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         "app/Database/Seeds/DatabaseSeeder.php": "07555dd8054fc311525ad8418763449c6d31d3600c46ca9760e3b9eca63a445c",
-        "app/Database/Seeds/InstallSeeder.php": "6710cb332f1fd9a2f43fe63b7ae9e60b4e47d67c5769bbfa3d4cfacb8d398eb7",
+        "app/Database/Seeds/InstallSeeder.php": "7d7e0c01253867039eb2af94ca35533065b9524e3765e594aa9fa7077f3aae2f",
         "app/Database/Seeds/LeaveTypeSeeder.php": "91f00ca9b44da987d6ba1669cbc1485730fb8ca28236b753c0f3bc805cea3766",
         "app/Database/Seeds/OrganisasiSeeder.php": "44d6ce589a04f89c74910910a3bac5cffa8d3d40bcde8b4eadad2c19465370e7",
         "app/Filters/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
