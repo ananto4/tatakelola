@@ -43,10 +43,15 @@ PEM,
 
     /**
      * Berkas spesifik di root yang diizinkan untuk diperbarui.
+     * README.md disertakan agar pembaruan dokumentasi ikut terunduh;
+     * berkas teks biasa (tidak dieksekusi PHP) sehingga risiko rendah.
+     * Berkas root lain (composer.*, spark, .env/env) SENGAJA tidak
+     * diizinkan agar updater tidak bisa menimpanya.
      */
     public array $allowFiles = [
         'version.json',
         'integrity.json',
         'version.sig',
+        'README.md',
     ];
 }

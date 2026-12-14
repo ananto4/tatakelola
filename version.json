@@ -1,7 +1,16 @@
 {
-    "build": 66,
-    "name": "1.0.65",
+    "build": 67,
+    "name": "1.0.66",
     "releases": [
+        {
+            "build": 67,
+            "name": "1.0.66",
+            "version": "2026-12-14",
+            "notes": "Perbaiki updater menolak README.md: tambah README.md ke allowFiles Release (teks, bukan executable) dan selaraskan deploy/rilis.php dengan allowlist updater agar rilis depan tidak memasukkan jalur terlarang",
+            "files": [
+                "app/Config/Release.php"
+            ]
+        },
         {
             "build": 66,
             "name": "1.0.65",

@@ -51,6 +51,22 @@ if ($last !== '') {
 $changed = array_values(array_filter(array_unique($changed), static fn ($f) => ! preg_match($skip, $f)));
 $removed = array_values(array_filter(array_unique($removed), static fn ($f) => ! preg_match($skip, $f)));
 
+// Selaraskan dengan allowlist Updater (app/Config/Release.php):
+// rilis tidak boleh memasukkan jalur yang akan ditolak updater di
+// server satker. README.md diizinkan (allowFiles); jalur root lain
+// (composer.*, spark, deploy/, tests/, public/ di luar assets) dilewati
+// dari daftar unduhan — berkasnya tetap ter-commit di git untuk
+// pengembangan, hanya tidak ikut paket update. integrity.json tetap
+// menandatangani seluruh repo; updater hanya mengunduh yang terdaftar.
+$updaterAllowed = static function (string $f): bool {
+    if (in_array($f, ['version.json', 'integrity.json', 'version.sig', 'README.md'], true)) {
+        return true;
+    }
+    return str_starts_with($f, 'app/') || str_starts_with($f, 'public/assets/');
+};
+$changed = array_values(array_filter($changed, $updaterAllowed));
+$removed = array_values(array_filter($removed, $updaterAllowed));
+
 if (! $changed && ! $removed) {
     $fail('Tidak ada perubahan berkas untuk dirilis.');
 }
