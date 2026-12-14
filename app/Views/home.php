@@ -87,7 +87,7 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
                     </div>
                     <div class="stat-box">
                         <div class="stat-label">Skema Database</div>
-                        <p class="stat-value">41 Migrasi</p>
+                        <p class="stat-value">42 Migrasi</p>
                     </div>
                 </div>
                 <div style="margin-top: 1rem;">
@@ -180,6 +180,12 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
 
                 <article class="card feature-card">
                     <div class="feature-icon">13</div>
+                    <h3>Izin Keluar Kantor</h3>
+                    <p>Keluar sementara atau pulang lebih awal dalam satu hari kerja: persetujuan atasan langsung, nomor terkunci, Surat Izin Keluar PDF/Word, pantau &amp; rekap — tanpa memotong cuti.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">14</div>
                     <h3>Pembaruan Terverifikasi &amp; RBAC</h3>
                     <p>Updater khusus super admin dengan paket bertanda tangan RSA + SHA-256 (allowlist direktori), audit log, dan permission berbasis peran (<code>modul.aksi</code>).</p>
                 </article>

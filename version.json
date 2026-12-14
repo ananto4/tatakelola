@@ -1,7 +1,34 @@
 {
-    "build": 61,
-    "name": "1.0.60",
+    "build": 62,
+    "name": "1.0.61",
     "releases": [
+        {
+            "build": 62,
+            "name": "1.0.61",
+            "version": "2026-12-14",
+            "notes": "Modul Izin Keluar Kantor (versi rencana, tanpa actual/Lewat Waktu): migrasi 000042, permission exitpermit.request/approve/report, persetujuan atasan langsung, nomor manual/otomatis terkunci, pantau & rekap, Surat Izin PDF/Word, banner Dashboard & Absensi Saya, pulang_awal tidak ditandai early_checkout",
+            "files": [
+                "README.md",
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/AttendanceController.php",
+                "app/Controllers/Dashboard.php",
+                "app/Controllers/ExitPermitController.php",
+                "app/Database/Migrations/2026-12-14-000042_CreateOfficeExitPermitsTable.php",
+                "app/Libraries/AttendanceService.php",
+                "app/Libraries/ExitPermitDocx.php",
+                "app/Libraries/ExitPermitPdf.php",
+                "app/Models/OfficeExitPermitModel.php",
+                "app/Views/home.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/attendance/mine.php",
+                "app/Views/panel/dashboard.php",
+                "app/Views/panel/exit-permits/form.php",
+                "app/Views/panel/exit-permits/index.php",
+                "app/Views/panel/exit-permits/monitor.php",
+                "app/Views/panel/exit-permits/show.php"
+            ]
+        },
         {
             "build": 61,
             "name": "1.0.60",

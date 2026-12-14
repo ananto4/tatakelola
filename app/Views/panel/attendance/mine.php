@@ -80,6 +80,47 @@ $leaveStatusLabels = [
 </section>
 <?php endif; ?>
 
+<?php if (! empty($exitToday) && (! empty($exitToday['has_approved']) || ! empty($exitToday['has_pending']))): ?>
+<?php
+$exitTypeLabels = ['sementara' => 'Keluar Sementara', 'pulang_awal' => 'Pulang Lebih Awal'];
+$exitWindow = static function (array $r): string {
+    $w = substr((string) ($r['exit_time'] ?? ''), 0, 5);
+    if (($r['type'] ?? '') === 'sementara') {
+        $w .= ' s/d ' . substr((string) ($r['expected_return_time'] ?? ''), 0, 5);
+    } else {
+        $w .= ' (pulang)';
+    }
+    return $w;
+};
+?>
+<section class="card att-card" style="margin-bottom: 1.25rem; background:#eff6ff; border:1px solid #3b82f6;" aria-label="Izin Keluar Hari Ini">
+    <h2 style="margin: 0; font-size: 1.05rem;">
+        <?= ! empty($exitToday['has_approved']) ? 'Izin Keluar Hari Ini (Disetujui)' : 'Izin Keluar Menunggu Persetujuan' ?>
+    </h2>
+    <?php if (! empty($exitToday['has_approved'])): ?>
+        <p style="margin: 0.35rem 0 0; font-size: 0.9rem; color: var(--text-muted);">
+            Anda memiliki izin keluar yang disetujui hari ini. Anda tetap terdaftar sebagai peserta absensi.
+        </p>
+    <?php else: ?>
+        <p style="margin: 0.35rem 0 0; font-size: 0.9rem; color: var(--text-muted);">
+            Izin keluar Anda hari ini masih menunggu persetujuan atasan langsung.
+        </p>
+    <?php endif; ?>
+    <ul style="margin: 0.6rem 0 0; padding-left: 1.1rem;">
+        <?php foreach (array_merge($exitToday['approved'] ?? [], $exitToday['pending'] ?? []) as $ex): ?>
+            <li style="margin-bottom: 0.35rem; font-size: 0.9rem;">
+                <strong><?= esc($exitTypeLabels[$ex['type'] ?? ''] ?? (string) ($ex['type'] ?? 'Izin Keluar')) ?></strong>
+                &mdash; <?= esc($exitWindow($ex)) ?> WITA
+                <?php if (! empty($ex['destination'])): ?> &bull; <?= esc((string) $ex['destination']) ?><?php endif; ?>
+                <?php if (! empty($ex['permit_number'])): ?> &bull; <code><?= esc((string) $ex['permit_number']) ?></code><?php endif; ?>
+                &bull; <span class="att-badge <?= ($ex['status'] ?? '') === 'approved' ? 'att-badge-ok' : 'att-badge-late' ?>"><?= ($ex['status'] ?? '') === 'approved' ? 'Disetujui' : 'Menunggu Atasan' ?></span>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+    <p style="margin: 0.6rem 0 0;"><a href="<?= site_url('panel/izin-keluar') ?>">Lihat Izin Keluar Saya</a></p>
+</section>
+<?php endif; ?>
+
 <?php if (empty($schedules)): ?>
     <section class="card att-card">
         <p style="margin: 0; color: var(--text-muted); text-align: center; padding: 1.5rem 0;">Tidak ada jadwal absensi untuk Anda hari ini.</p>

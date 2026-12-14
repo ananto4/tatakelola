@@ -60,6 +60,9 @@ class Permissions extends BaseConfig
         'meeting.view'               => ['module' => 'Rapat', 'label' => 'Melihat rapat yang mengundangnya, notulen peserta, dan memperbarui tindak lanjut sebagai PIC', 'roles' => ['employee', 'hr_verifier', 'approver']],
         'stock.manage'               => ['module' => 'Persediaan', 'label' => 'Mengelola persediaan: gudang, item, penerimaan, verifikasi & reservasi, pengeluaran/tanda terima, opname, disposal, dan laporan (tanpa approval)', 'roles' => ['hr_verifier']],
         'stock.request'              => ['module' => 'Persediaan', 'label' => 'Mengajukan permintaan persediaan (bon) sendiri dan mencetak bon permintaan/tanda terima miliknya', 'roles' => ['employee', 'hr_verifier', 'approver']],
+        'exitpermit.request'         => ['module' => 'Izin Keluar', 'label' => 'Mengajukan dan melihat izin keluar kantor sendiri (keluar sementara / pulang awal, tanpa potong cuti)', 'roles' => ['employee', 'hr_verifier', 'approver']],
+        'exitpermit.approve'         => ['module' => 'Izin Keluar', 'label' => 'Menyetujui/menolak izin keluar sebagai atasan langsung', 'roles' => ['hr_verifier', 'approver']],
+        'exitpermit.report'          => ['module' => 'Izin Keluar', 'label' => 'Melihat layar pantau izin keluar hari ini dan mengunduh rekap izin keluar', 'roles' => ['hr_verifier']],
 
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],

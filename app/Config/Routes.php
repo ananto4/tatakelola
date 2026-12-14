@@ -216,6 +216,25 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('penghapusan/simpan', 'StockController::storeDisposal');
         $routes->get('persediaan.csv', 'StockController::inventoryCsv');
     });
+    // Izin Keluar Kantor — versi rencana (tanpa actual keluar/kembali).
+    // Filter permission:exitpermit.request,exitpermit.approve,exitpermit.report (OR);
+    // kepemilikan/putusan/pantau dicek ulang di controller.
+    $routes->group('izin-keluar', ['filter' => 'permission:exitpermit.request,exitpermit.approve,exitpermit.report'], static function ($routes) {
+        $routes->get('/', 'ExitPermitController::index');
+        $routes->get('pantau', 'ExitPermitController::monitor');
+        $routes->get('rekap.csv', 'ExitPermitController::reportCsv');
+        $routes->get('tambah', 'ExitPermitController::create');
+        $routes->post('simpan', 'ExitPermitController::store');
+        $routes->get('(:num)', 'ExitPermitController::show/$1');
+        $routes->get('(:num)/edit', 'ExitPermitController::edit/$1');
+        $routes->post('(:num)/update', 'ExitPermitController::update/$1');
+        $routes->post('(:num)/ajukan', 'ExitPermitController::submit/$1');
+        $routes->post('(:num)/putusan', 'ExitPermitController::decide/$1');
+        $routes->post('(:num)/batal', 'ExitPermitController::cancel/$1');
+        $routes->post('(:num)/hapus', 'ExitPermitController::destroy/$1');
+        $routes->get('(:num)/surat/pdf', 'ExitPermitController::permitPdf/$1');
+        $routes->get('(:num)/surat/word', 'ExitPermitController::permitWord/$1');
+    });
     $routes->get('/', 'Dashboard::index');
 
     // Kepegawaian

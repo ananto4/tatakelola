@@ -186,10 +186,13 @@ class Dashboard extends Controller
                 || $meetingSummary['myFollowup'] > 0;
         }
 
-        // Status cuti hari ini untuk pegawai yang login (ditampilkan di Dashboard).
+        // Status cuti & izin keluar hari ini untuk pegawai yang login.
+        $attSvc = new AttendanceService();
         $leaveToday = ['on_leave' => false, 'has_pending' => false, 'approved' => [], 'pending' => []];
+        $exitToday  = ['has_approved' => false, 'has_pending' => false, 'has_early_leave' => false, 'approved' => [], 'pending' => []];
         if ($employeeId) {
-            $leaveToday = (new AttendanceService())->leaveStatusToday((int) $employeeId, date('Y-m-d'));
+            $leaveToday = $attSvc->leaveStatusToday((int) $employeeId, date('Y-m-d'));
+            $exitToday  = $attSvc->exitStatusToday((int) $employeeId, date('Y-m-d'));
         }
 
         return view('panel/dashboard', [
@@ -203,6 +206,7 @@ class Dashboard extends Controller
             'activeEmployeesCount' => $activeEmployeesCount,
             'recentRequests'       => $recentRequests,
             'leaveToday'           => $leaveToday,
+            'exitToday'            => $exitToday,
             'meetingSummary'       => $meetingSummary,
             'versionInfo'          => $versionInfo,
             'serverNow'            => date('Y-m-d H:i:s'),

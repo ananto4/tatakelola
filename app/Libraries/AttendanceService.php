@@ -336,6 +336,56 @@ class AttendanceService
         ];
     }
 
+    /**
+     * Ringkasan status izin keluar kantor seorang pegawai pada tanggal tertentu.
+     *
+     * Dipakai Dashboard dan Absensi Saya. Izin keluar tidak mengeluarkan
+     * pegawai dari peserta sesi; izin "pulang_awal" yang disetujui juga
+     * dipakai untuk tidak menandai check-out sebagai pulang awal.
+     *
+     * @return array{has_approved:bool,has_pending:bool,has_early_leave:bool,approved:list<array<string,mixed>>,pending:list<array<string,mixed>>}
+     */
+    public function exitStatusToday(int $employeeId, ?string $date = null): array
+    {
+        $empty = ['has_approved' => false, 'has_pending' => false, 'has_early_leave' => false, 'approved' => [], 'pending' => []];
+        if ($employeeId <= 0) {
+            return $empty;
+        }
+        if (! $this->db->tableExists('office_exit_permits')) {
+            return $empty;
+        }
+
+        $date ??= date('Y-m-d');
+
+        $base = fn () => $this->db->table('office_exit_permits')
+            ->select('id, permit_number, category, type, exit_date, exit_time, expected_return_time, status, destination, reason')
+            ->where('employee_id', $employeeId)
+            ->where('exit_date', $date);
+
+        $approved = $base()->where('status', 'approved')
+            ->orderBy('exit_time', 'ASC')->orderBy('id', 'ASC')
+            ->get()->getResultArray();
+        $pending = $base()->where('status', 'pending_supervisor')
+            ->orderBy('exit_time', 'ASC')->orderBy('id', 'ASC')
+            ->get()->getResultArray();
+
+        $hasEarly = false;
+        foreach ($approved as $row) {
+            if ((string) ($row['type'] ?? '') === 'pulang_awal') {
+                $hasEarly = true;
+                break;
+            }
+        }
+
+        return [
+            'has_approved'    => $approved !== [],
+            'has_pending'     => $pending !== [],
+            'has_early_leave' => $hasEarly,
+            'approved'        => $approved,
+            'pending'         => $pending,
+        ];
+    }
+
     /* ------------------------------------------------------------------
      | QR token
      * ------------------------------------------------------------------ */
@@ -581,6 +631,16 @@ class AttendanceService
                 }
 
                 $status = $this->computeStatus($schedule, (string) $existing['checkin_at'], $now);
+
+                // Izin pulang awal yang disetujui: check-out lebih awal
+                // dari jam pulang normal bukan pelanggaran.
+                if (in_array($status, ['early_checkout', 'late_early'], true)) {
+                    $today = substr($now, 0, 10);
+                    $exit  = $this->exitStatusToday($employeeId, $today);
+                    if (! empty($exit['has_early_leave'])) {
+                        $status = $status === 'late_early' ? 'late' : 'present';
+                    }
+                }
 
                 $recordModel->update((int) $existing['id'], [
                     'checkout_at'         => $now,

@@ -1,6 +1,6 @@
 # Tata Kelola
 
-Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & persetujuan cuti, absensi, penerbitan Surat Izin Cuti resmi, serta modul pendukung operasional (BMN, Persediaan, Surat Tugas & SPPD, Penomoran, Surat Keluar, Dokumen & SK, dan Rapat). Dibangun dengan **CodeIgniter 4** dan **PHP 8.2+**, dirancang ringan dan dapat berjalan di VPS/shared hosting dengan document root di `public/`.
+Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & persetujuan cuti, absensi, penerbitan Surat Izin Cuti resmi, serta modul pendukung operasional (BMN, Persediaan, Izin Keluar Kantor, Surat Tugas & SPPD, Penomoran, Surat Keluar, Dokumen & SK, dan Rapat). Dibangun dengan **CodeIgniter 4** dan **PHP 8.2+**, dirancang ringan dan dapat berjalan di VPS/shared hosting dengan document root di `public/`.
 
 ## Gambaran Aplikasi
 
@@ -19,6 +19,7 @@ Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & per
 - **BMN (Barang Milik Negara)**: pengelolaan ruangan dan aset, transaksi pemakaian/perawatan, SK pengguna, dan Berita Acara Serah Terima (BAST) — tanpa approval (`bmn.manage`).
 - **Persediaan**: barang habis pakai berbasis batch (FEFO/FIFO) — gudang, jenis barang, penerimaan, bon permintaan pegawai, verifikasi & reservasi batch, bukti pengeluaran/tanda terima, kartu stok, stock opname, dan penghapusan; tanpa approval berjenjang (`stock.manage` untuk pengelola, `stock.request` untuk pemohon). Cetakan utama: **Bon Permintaan** dan **Tanda Terima** (PDF A4 + Word). Seluruh mutasi stok transaksional (`StockService`) dan tercatat append-only pada kartu stok.
 - **Surat Tugas & SPPD**: penyusunan Surat Tugas dan SPPD untuk pencetakan Word — tanpa approval (`travel.manage`).
+- **Izin Keluar Kantor** (versi rencana): pegawai keluar kantor sementara di jam kerja lalu kembali hari yang sama, atau pulang lebih awal — cukup persetujuan atasan langsung, tanpa memotong saldo cuti. Nomor izin manual/otomatis dari pola Penomoran dan terkunci saat pengajuan; snapshot pegawai & atasan (termasuk Plt/Plh); pemohon tidak boleh memutus izinnya sendiri; jendela waktu tidak boleh tumpang-tindih antar izin approved; ditolak bila sedang cuti disetujui pada tanggal izin. Permission `exitpermit.request` (pemohon), `exitpermit.approve` (atasan), `exitpermit.report` (pantau & rekap). Cetakan: **Surat Izin Keluar PDF A4 + Word** setelah disetujui; layar Pantau dan Rekap CSV/PDF. Banner status izin tampil di Dashboard & Absensi Saya; izin pulang awal yang disetujui membuat check-out tidak ditandai pulang awal. Pencatatan jam keluar/kembali nyata (`actual_*`) dan status “Lewat Waktu Kembali” sengaja belum ada pada versi ini.
 - **Penomoran Dokumen**: pola penomoran fleksibel (segmen urut/tahun/bulan/teks/kode satker), nilai segmen, counter terkunci per tahun, dan log penerbitan nomor (`number.manage`) — dipakai ulang oleh Surat Keluar, Dokumen & SK, dan Rapat.
 - **Surat Keluar**: draft surat keluar, penerbitan nomor otomatis dari pola, dan cetak Word — tanpa approval (`outgoing.manage`).
 - **Dokumen & SK generik**: jenis dokumen/template, draft, nomor manual/otomatis, masa berlaku untuk SK tahunan, daftar anggota (mis. tim SK), dan cetak Word — tanpa approval (`documents.manage`). Template DOCX custom per jenis dokumen dapat diunggah (versi immutable, validasi ZIP/makro/XXE, variabel `{{...}}` dari `word/document.xml`), disimpan privat di `writable/uploads/document-templates/`, dan dikunci versinya saat dokumen diterbitkan; bila tidak ada template custom, dipakai layout standar.
@@ -39,7 +40,7 @@ app/
   Libraries/                Service: LeaveCalculator, LeavePermitService/Pdf,
                             LeaveFormDocx, AttendanceService, InstallerService, dsb.
   Views/panel/              View panel (extend layouts/panel)
-  Database/Migrations/      Migrasi skema (41 migrasi s.d. modul Persediaan)
+  Database/Migrations/      Migrasi skema (42 migrasi s.d. modul Izin Keluar)
   Database/Seeds/           Seeder data awal & opsional
   Config/Permissions.php    Katalog RBAC
 public/                     Satu-satunya document root web server
@@ -277,7 +278,7 @@ Menu *Saldo Cuti* menampilkan kuota dan sisa per pegawai per tahun (tahun berjal
 ### Absensi
 
 1. **Admin/SDM** membuat *Jadwal* (jenis kegiatan, hari/tanggal, jam buka–tutup, metode GPS/QR/keduanya, radius, QR statis/rotating, Penanggung Jawab), lalu membuka *Sesi* pada hari pelaksanaan. Sesi GPS-saja terbuka otomatis pada jendelanya; sesi QR/keduanya dibuka manual oleh PJ.
-2. **Peserta** membuka *Absensi Saya* → *Check-in*: pada metode GPS, izinkan lokasi dan pastikan berada dalam radius; pada metode QR, pindai QR sesi (kamera browser, tanpa GPS); pada keduanya, lakukan keduanya. Check-in di luar jendela waktu, di luar radius, atau dua kali ditolak sistem. Keterlambatan dan pulang awal ditandai otomatis.
+2. **Peserta** membuka *Absensi Saya* → *Check-in*: pada metode GPS, izinkan lokasi dan pastikan berada dalam radius; pada metode QR, pindai QR sesi (kamera browser, tanpa GPS); pada keduanya, lakukan keduanya. Check-in di luar jendela waktu, di luar radius, atau dua kali ditolak sistem. Keterlambatan dan pulang awal ditandai otomatis — kecuali pulang awal dengan izin keluar *Pulang Lebih Awal* yang disetujui (tidak ditandai pelanggaran). Banner status cuti & izin keluar hari ini tampil di atas daftar sesi.
 3. **PJ** dapat membuka sesi QR, memantau peserta yang belum hadir, dan mengoreksi kehadiran secara manual dengan alasan wajib (tercatat di audit).
 4. **Rekap** tersedia per sesi/jadwal dengan export CSV.
 
@@ -307,6 +308,20 @@ Tanpa approval berjenjang — pengelola (`stock.manage`) mengelola gudang, baran
 7. **Pengembalian**: barang yang belum terpakai dikembalikan ke batch asal melalui tombol *Catat Pengembalian* pada detail bon (qty tidak boleh melebihi yang sudah dikeluarkan).
 8. **Stock opname & penghapusan**: opname membuat snapshot batch per gudang; posting menerapkan selisih sebagai penyesuaian kartu stok. Barang rusak/kedaluwarsa/usang dikeluarkan lewat menu Penghapusan (tidak melebihi stok tersedia di luar reservasi).
 9. **Cetakan**: dari detail bon tersedia **Bon Permintaan PDF/Word** dan (setelah ada pengeluaran) **Tanda Terima PDF/Word** — kop menampilkan identitas satker, tabel item (diminta/disetujui/dikeluarkan), serta kolom tanda tangan peminta, pengurus, dan penerima. Tersedia pula kartu stok per barang (layar + CSV) dan rekap persediaan CSV.
+
+### Izin Keluar Kantor (versi rencana)
+
+Keluar kantor sementara di jam kerja lalu kembali di hari yang sama, atau pulang lebih awal. Berbeda dari Cuti (tidak memotong saldo, satu tahap atasan) dan dari Surat Tugas & SPPD (keperluan lokal/pribadi singkat, tanpa menginap). Pencatatan jam keluar/kembali nyata dan status “Lewat Waktu Kembali” **belum ada** pada versi ini — izin berlaku pada jendela jam rencana yang disetujui.
+
+1. **Buat draft**: pegawai memilih jenis (*Keluar Sementara* / *Pulang Lebih Awal*), keperluan (Pribadi / Dinas Lokal / Lainnya), tanggal, jam keluar, jam kembali rencana (wajib untuk sementara), tujuan, alasan, dan atasan langsung (kosongkan = otomatis dari struktur, termasuk Plt/Plh). Identitas pegawai & atasan disimpan sebagai **snapshot**.
+2. **Ajukan**: nomor izin diterbitkan **manual/otomatis** dari pola Penomoran dan **terkunci**; status menjadi *Menunggu Atasan*. Pengajuan ditolak bila pegawai sedang cuti disetujui pada tanggal izin atau jendela waktu tumpang-tindih dengan izin approved lain. Atasan menerima notifikasi inbox/FCM.
+3. **Putusan atasan**: atasan langsung (snapshot/Plt-Plh) atau pemegang `exitpermit.approve` menyetujui/menolak dengan catatan (wajib bila menolak). Pemohon tidak boleh memutus izinnya sendiri. Keputusan terkunci — putusan ulang ditolak.
+4. **Batalkan**: pemilik dapat membatalkan draft/pending kapan saja, dan izin approved hanya sebelum jadwal keluar.
+5. **Cetakan**: setelah disetujui, detail menyediakan **Surat Izin Keluar PDF A4 + Word** (kop satker, jendela waktu, tanda tangan pegawai & atasan) untuk satpam/PJ.
+6. **Pantau & rekap**: pemegang `exitpermit.report` membuka *Pantau Izin Keluar* (yang disetujui & menunggu pada tanggal terpilih, dengan indikator jendela rencana) dan mengunduh rekap CSV/PDF per bulan.
+7. **Integrasi Absensi**: banner izin tampil di Dashboard & Absensi Saya. Izin keluar tidak mengeluarkan pegawai dari peserta sesi; izin *Pulang Lebih Awal* yang disetujui membuat check-out tidak ditandai `early_checkout`.
+
+Permission: `exitpermit.request` (employee/hr_verifier/approver), `exitpermit.approve` (hr_verifier/approver), `exitpermit.report` (hr_verifier). Role `admin` selalu berhak.
 
 ### Pengaturan Satker
 
