@@ -119,6 +119,121 @@ if ($isActive === null) {
             <a class="btn btn-outline" href="<?= site_url('panel/dokumen-sk/jenis') ?>">Batal</a>
         </div>
     </form>
+
+    <?php if ($isEdit): ?>
+    <div style="margin-top: 2rem; border-top: 1px solid #e5e7eb; padding-top: 1.25rem;">
+        <h3 style="margin: 0 0 0.5rem; font-size: 1.02rem;">Template DOCX Custom</h3>
+        <p style="margin: 0 0 0.75rem; font-size: 0.86rem; color: var(--text-muted);">
+            Unggah berkas <strong>.docx</strong> (maks. 10 MB, tanpa makro) sebagai template cetak jenis ini.
+            Variabel <code>{{...}}</code> di dalam template diganti otomatis dari data dokumen saat Word diunduh/dicetak.
+            Setiap unggahan menjadi <strong>versi baru</strong> dan langsung aktif untuk dokumen baru;
+            dokumen yang sudah terbit tetap memakai versinya sendiri (terkunci).
+            Bila tidak ada template custom, dokumen memakai layout standar dari kode.
+            <?php if (empty($zipAvailable)): ?>
+                <br><strong style="color: var(--danger);">Ekstensi PHP zip tidak tersedia di server ini, sehingga unggahan template DOCX custom nonaktif.</strong>
+            <?php endif; ?>
+        </p>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+            <div style="border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.85rem;">
+                <strong style="font-size: 0.9rem;">Variabel dokumen</strong>
+                <ul style="margin: 0.4rem 0 0; padding-left: 1.1rem; font-size: 0.82rem;">
+                    <?php foreach (($templateVariables ?? []) as $v): ?>
+                        <li><code>{{<?= esc($v) ?>}}</code></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+            <div style="border: 1px solid #e5e7eb; border-radius: 8px; padding: 0.85rem;">
+                <strong style="font-size: 0.9rem;">Variabel anggota (baris tabel)</strong>
+                <p style="margin: 0.3rem 0 0.4rem; font-size: 0.82rem; color: var(--text-muted);">
+                    Satu baris tabel yang memuat variabel anggota.* digandakan otomatis per anggota.
+                </p>
+                <ul style="margin: 0; padding-left: 1.1rem; font-size: 0.82rem;">
+                    <?php foreach (($memberVariables ?? []) as $v): ?>
+                        <li><code>{{<?= esc($v) ?>}}</code></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        </div>
+
+        <?php $activeVersionId = ! empty($tpl['current_template_version_id']) ? (int) $tpl['current_template_version_id'] : null; ?>
+        <?php if ($activeVersionId !== null): ?>
+            <p style="margin: 0 0 0.85rem; font-size: 0.88rem;">
+                Template aktif saat ini: <strong>versi #<?= $activeVersionId ?></strong>
+                <span class="badge badge-success">Aktif</span>
+            </p>
+            <form method="post" action="<?= site_url('panel/dokumen-sk/jenis/' . (int) $tpl['id'] . '/template-docx/nonaktifkan') ?>" style="margin-bottom: 1rem;" onsubmit="return confirm('Nonaktifkan template DOCX custom? Jenis ini kembali ke layout standar. Dokumen terbit tetap memakai versinya.');">
+                <?= csrf_field() ?>
+                <button class="btn btn-outline btn-sm" type="submit" style="color: var(--danger); border-color: #fecaca;">Nonaktifkan Template DOCX</button>
+            </form>
+        <?php else: ?>
+            <p style="margin: 0 0 0.85rem; font-size: 0.88rem; color: var(--text-muted);">Belum ada template DOCX custom aktif — dokumen jenis ini memakai layout standar.</p>
+        <?php endif; ?>
+
+        <form method="post" action="<?= site_url('panel/dokumen-sk/jenis/' . (int) $tpl['id'] . '/template-docx') ?>" enctype="multipart/form-data" style="margin-bottom: 1.25rem;">
+            <?= csrf_field() ?>
+            <div class="form-group" style="max-width: 560px;">
+                <label class="form-label" for="template_docx">Unggah Template DOCX Baru *</label>
+                <input class="form-control" id="template_docx" name="template_docx" type="file" accept=".docx" required <?= empty($zipAvailable) ? 'disabled' : '' ?>>
+                <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">
+                    File .docx biasa tanpa makro, maks. 10 MB. Variabel tidak dikenal tetap tercetak apa adanya agar mudah diperiksa.
+                </div>
+            </div>
+            <button class="btn btn-primary btn-sm" type="submit" <?= empty($zipAvailable) ? 'disabled' : '' ?>>Unggah &amp; Aktifkan Versi Ini</button>
+        </form>
+
+        <?php if (($templateVersions ?? []) !== []): ?>
+            <h4 style="margin: 0 0 0.5rem; font-size: 0.95rem;">Riwayat Versi Template</h4>
+            <div class="table-wrap" style="box-shadow: none; border: none;">
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Versi</th><th>Berkas</th><th>Diunggah</th><th>Variabel Terdeteksi</th><th style="text-align: right;">Aksi</th></tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($templateVersions as $ver): ?>
+                            <?php
+                            $detected = json_decode((string) ($ver['detected_variables_json'] ?? ''), true);
+                            $detectedList = is_array($detected) ? $detected : [];
+                            $isActiveVer = $activeVersionId !== null && (int) $ver['id'] === $activeVersionId;
+                            ?>
+                            <tr>
+                                <td>
+                                    <strong>#<?= (int) $ver['id'] ?></strong>
+                                    <?php if ($isActiveVer): ?> <span class="badge badge-success">Aktif</span><?php endif; ?>
+                                </td>
+                                <td>
+                                    <?= esc((string) ($ver['file_name_asli'] ?? '-')) ?>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);"><?= number_format((int) ($ver['file_size_bytes'] ?? 0)) ?> byte</div>
+                                </td>
+                                <td style="font-size: 0.85rem;">
+                                    <?= esc((string) ($ver['created_at'] ?? '-')) ?>
+                                    <?php if (! empty($ver['uploaded_by_name'])): ?><div style="color: var(--text-muted);">oleh <?= esc((string) $ver['uploaded_by_name']) ?></div><?php endif; ?>
+                                </td>
+                                <td style="font-size: 0.82rem;">
+                                    <?php if ($detectedList === []): ?>
+                                        <span style="color: var(--text-muted);">(tidak ada variabel)</span>
+                                    <?php else: ?>
+                                        <?php foreach ($detectedList as $dv): ?><code>{{<?= esc((string) $dv) ?>}}</code> <?php endforeach; ?>
+                                    <?php endif; ?>
+                                </td>
+                                <td style="text-align: right; white-space: nowrap;">
+                                    <a class="btn btn-outline btn-sm" href="<?= site_url('panel/dokumen-sk/jenis/template-versi/' . (int) $ver['id'] . '/unduh') ?>">Unduh</a>
+                                    <?php if (! $isActiveVer): ?>
+                                        <form action="<?= site_url('panel/dokumen-sk/jenis/template-versi/' . (int) $ver['id'] . '/hapus') ?>" method="post" style="display: inline;" onsubmit="return confirm('Hapus versi template #<?= (int) $ver['id'] ?>? Berkas akan dihapus permanen.');">
+                                            <?= csrf_field() ?>
+                                            <button class="btn btn-outline btn-sm" type="submit" style="color: var(--danger); border-color: #fecaca;">Hapus</button>
+                                        </form>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+    <?php endif; ?>
+
 </section>
 
 <?= $this->endSection() ?>

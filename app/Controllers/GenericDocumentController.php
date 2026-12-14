@@ -4,9 +4,11 @@ namespace App\Controllers;
 
 use App\Libraries\AuditLog;
 use App\Libraries\DocumentNumberService;
+use App\Libraries\DocumentTemplateDocxRenderer;
 use App\Libraries\GenericDocumentDocx;
 use App\Models\DocumentMemberModel;
 use App\Models\DocumentTemplateModel;
+use App\Models\DocumentTemplateVersionModel;
 use App\Models\EmployeeModel;
 use App\Models\GenericDocumentModel;
 use CodeIgniter\Controller;
@@ -31,6 +33,9 @@ use Throwable;
  */
 class GenericDocumentController extends Controller
 {
+    /** Direktori privat template DOCX custom (relatif terhadap WRITEPATH). */
+    private const TEMPLATE_DIR = 'uploads/document-templates';
+
     // ------------------------------------------------------------------ daftar
 
     public function index()
@@ -110,8 +115,12 @@ class GenericDocumentController extends Controller
 
         $db      = Database::connect();
         $builder = $db->table('document_templates t')
-            ->select('t.*, p.name AS pattern_name, (SELECT COUNT(*) FROM documents d WHERE d.template_id = t.id) AS doc_count, (SELECT COUNT(*) FROM documents d WHERE d.template_id = t.id AND d.status = \'issued\') AS issued_count')
+            ->select("t.*, p.name AS pattern_name, tv.file_name_asli AS tpl_file_name, tv.created_at AS tpl_uploaded_at, "
+                . "(SELECT COUNT(*) FROM documents d WHERE d.template_id = t.id) AS doc_count, "
+                . "(SELECT COUNT(*) FROM documents d WHERE d.template_id = t.id AND d.status = 'issued') AS issued_count, "
+                . "(SELECT COUNT(*) FROM document_template_versions v WHERE v.template_id = t.id) AS tpl_version_count")
             ->join('document_number_patterns p', 'p.id = t.number_pattern_id', 'left')
+            ->join('document_template_versions tv', 'tv.id = t.current_template_version_id', 'left')
             ->orderBy('t.is_active', 'DESC')
             ->orderBy('t.name', 'ASC');
 
@@ -142,6 +151,10 @@ class GenericDocumentController extends Controller
             'activeMenu'  => 'documents_templates',
             'mode'        => 'create',
             'template'    => null,
+            'templateVersions' => [],
+            'templateVariables' => DocumentTemplateDocxRenderer::KNOWN_VARIABLES,
+            'memberVariables'   => DocumentTemplateDocxRenderer::MEMBER_VARIABLES,
+            'zipAvailable'      => DocumentTemplateDocxRenderer::zipAvailable(),
             'employees'   => $this->activeEmployees(),
             'patterns'    => $this->patternOptions(),
         ]);
@@ -185,12 +198,21 @@ class GenericDocumentController extends Controller
             throw PageNotFoundException::forPageNotFound('Jenis dokumen tidak ditemukan.');
         }
 
+        $versions = (new DocumentTemplateVersionModel())
+            ->where('template_id', $id)
+            ->orderBy('id', 'DESC')
+            ->findAll();
+
         return view('panel/documents/template_form', [
             'title'       => 'Edit Jenis Dokumen — Tata Kelola',
             'pageHeading' => 'Edit Jenis Dokumen',
             'activeMenu'  => 'documents_templates',
             'mode'        => 'edit',
             'template'    => $tpl,
+            'templateVersions' => $versions,
+            'templateVariables' => DocumentTemplateDocxRenderer::KNOWN_VARIABLES,
+            'memberVariables'   => DocumentTemplateDocxRenderer::MEMBER_VARIABLES,
+            'zipAvailable'      => DocumentTemplateDocxRenderer::zipAvailable(),
             'employees'   => $this->activeEmployees(),
             'patterns'    => $this->patternOptions(),
         ]);
@@ -258,6 +280,184 @@ class GenericDocumentController extends Controller
             ->with('success', 'Jenis dokumen berhasil dihapus.');
     }
 
+    // ---------------------------------------------------------- template DOCX custom
+
+    /**
+     * Unggah versi baru template DOCX custom untuk satu jenis dokumen.
+     * Berkas divalidasi (ZIP valid, tanpa makro/VBA, XML aman) lalu
+     * disimpan privat sebagai versi immutable; versi baru langsung
+     * menjadi versi aktif jenis ini. Dokumen lama tidak berubah
+     * karena memakai snapshot template_version_id masing-masing.
+     */
+    public function uploadTemplateDocx(int $id)
+    {
+        helper(['url', 'form']);
+
+        $tpl = (new DocumentTemplateModel())->find($id);
+        if (! $tpl) {
+            throw PageNotFoundException::forPageNotFound('Jenis dokumen tidak ditemukan.');
+        }
+
+        $back = site_url('panel/dokumen-sk/jenis/' . $id . '/edit');
+
+        if (! DocumentTemplateDocxRenderer::zipAvailable()) {
+            return redirect()->to($back)->with('error', 'Ekstensi PHP zip tidak tersedia di server sehingga template DOCX custom tidak dapat dipakai. Layout standar tetap berjalan.');
+        }
+
+        $file = $this->request->getFile('template_docx');
+        if ($file === null || ! $file->isValid() || $file->hasMoved()) {
+            return redirect()->to($back)->with('error', 'Berkas template DOCX tidak valid atau belum dipilih.');
+        }
+        if ($file->getSizeByUnit('kb') > 10240) {
+            return redirect()->to($back)->with('error', 'Ukuran berkas template melebihi 10 MB.');
+        }
+        $origName = (string) $file->getClientName();
+        if (strtolower(pathinfo($origName, PATHINFO_EXTENSION)) !== 'docx') {
+            return redirect()->to($back)->with('error', 'Format berkas harus .docx (Word biasa tanpa makro).');
+        }
+
+        $renderer = new DocumentTemplateDocxRenderer();
+        try {
+            $info = $renderer->validateTemplateFile((string) $file->getTempName());
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->to($back)->with('error', 'Template DOCX ditolak: ' . $e->getMessage());
+        }
+
+        $dir = WRITEPATH . self::TEMPLATE_DIR;
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        $newName = $file->getRandomName();
+        try {
+            $file->move($dir, $newName);
+        } catch (Throwable $e) {
+            log_message('error', 'Template DOCX upload move error: ' . $e->getMessage());
+
+            return redirect()->to($back)->with('error', 'Gagal menyimpan berkas template.');
+        }
+
+        $creator = $this->creatorSnapshot();
+        $versionModel = new DocumentTemplateVersionModel();
+        try {
+            $versionModel->insert([
+                'template_id' => $id,
+                'file_name_asli' => $origName,
+                'file_path' => self::TEMPLATE_DIR . '/' . $newName,
+                'file_size_bytes' => $info['size_bytes'],
+                'sha256' => $info['sha256'],
+                'detected_variables_json' => json_encode($info['variables'], JSON_UNESCAPED_SLASHES),
+                'uploaded_by_employee_id' => $creator['id'],
+                'uploaded_by_name' => $creator['name'],
+            ]);
+            $versionId = (int) $versionModel->getInsertID();
+            (new DocumentTemplateModel())->update($id, ['current_template_version_id' => $versionId]);
+        } catch (Throwable $e) {
+            @unlink($dir . '/' . $newName);
+            log_message('error', 'Template DOCX version insert error: ' . $e->getMessage());
+
+            return redirect()->to($back)->with('error', 'Gagal menyimpan versi template.');
+        }
+
+        AuditLog::record('document.template_docx.upload', 'document_template_version', $versionId, [
+            'template_id' => $id,
+            'variables' => implode(',', $info['variables']),
+            'unknown_variables' => implode(',', $info['unknown_variables']),
+        ]);
+
+        $msg = 'Template DOCX versi #' . $versionId . ' berhasil diunggah dan menjadi template aktif jenis ini. '
+            . count($info['variables']) . ' variabel terdeteksi'
+            . ($info['variables'] === [] ? ' (belum ada variabel {{...}}; dokumen akan tercetak persis seperti template).' : ': '
+                . implode(', ', array_map(static fn (string $v): string => '{{' . $v . '}}', $info['variables'])) . '.');
+        if ($info['unknown_variables'] !== []) {
+            $msg .= ' Peringatan: variabel tidak dikenal tetap tercetak apa adanya: '
+                . implode(', ', array_map(static fn (string $v): string => '{{' . $v . '}}', $info['unknown_variables'])) . '.';
+        }
+
+        return redirect()->to($back)->with('success', $msg);
+    }
+
+    /** Unduh berkas template DOCX versi tertentu (privat, berpermission). */
+    public function downloadTemplateDocx(int $versionId)
+    {
+        $version = (new DocumentTemplateVersionModel())->find($versionId);
+        $full = $version ? $this->templateFilePath($version) : null;
+        if ($full === null) {
+            throw PageNotFoundException::forPageNotFound('Berkas template tidak ditemukan.');
+        }
+
+        AuditLog::record('document.template_docx.download', 'document_template_version', $versionId, [
+            'file' => (string) ($version['file_name_asli'] ?? ''),
+        ]);
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $this->safeFilename((string) ($version['file_name_asli'] ?? 'template.docx')) . '"')
+            ->setHeader('Content-Length', (string) filesize($full))
+            ->setHeader('Cache-Control', 'private, no-store')
+            ->setBody(file_get_contents($full));
+    }
+
+    /**
+     * Hapus satu versi template. Ditolak bila masih menjadi versi
+     * aktif atau masih dipakai snapshot dokumen (draft/issued).
+     */
+    public function deleteTemplateDocx(int $versionId)
+    {
+        helper(['url']);
+
+        $version = (new DocumentTemplateVersionModel())->find($versionId);
+        if (! $version) {
+            return redirect()->to(site_url('panel/dokumen-sk/jenis'))->with('error', 'Versi template tidak ditemukan.');
+        }
+        $tplId = (int) $version['template_id'];
+        $back = site_url('panel/dokumen-sk/jenis/' . $tplId . '/edit');
+
+        $usedCount = Database::connect()->table('documents')->where('template_version_id', $versionId)->countAllResults();
+        if ($usedCount > 0) {
+            return redirect()->to($back)->with('error', 'Versi template ini masih dipakai ' . $usedCount . ' dokumen (snapshot) sehingga tidak dapat dihapus.');
+        }
+        $tpl = (new DocumentTemplateModel())->find($tplId);
+        if ($tpl && (int) ($tpl['current_template_version_id'] ?? 0) === $versionId) {
+            return redirect()->to($back)->with('error', 'Versi ini sedang menjadi template aktif. Unggah versi baru atau nonaktifkan template DOCX terlebih dahulu.');
+        }
+
+        $full = $this->templateFilePath($version);
+        try {
+            (new DocumentTemplateVersionModel())->delete($versionId);
+            if ($full !== null) {
+                @unlink($full);
+            }
+        } catch (Throwable $e) {
+            log_message('error', 'Template DOCX version delete error: ' . $e->getMessage());
+
+            return redirect()->to($back)->with('error', 'Gagal menghapus versi template.');
+        }
+
+        AuditLog::record('document.template_docx.delete', 'document_template_version', $versionId, [
+            'template_id' => $tplId,
+        ]);
+
+        return redirect()->to($back)->with('success', 'Versi template #' . $versionId . ' berhasil dihapus.');
+    }
+
+    /** Nonaktifkan template DOCX custom: jenis kembali ke layout standar. */
+    public function deactivateTemplateDocx(int $id)
+    {
+        helper(['url']);
+
+        $tpl = (new DocumentTemplateModel())->find($id);
+        if (! $tpl) {
+            throw PageNotFoundException::forPageNotFound('Jenis dokumen tidak ditemukan.');
+        }
+
+        (new DocumentTemplateModel())->update($id, ['current_template_version_id' => null]);
+
+        AuditLog::record('document.template_docx.deactivate', 'document_template', $id, []);
+
+        return redirect()->to(site_url('panel/dokumen-sk/jenis/' . $id . '/edit'))
+            ->with('success', 'Template DOCX custom dinonaktifkan. Jenis ini kembali memakai layout standar dari kode. Dokumen yang sudah terbit tetap memakai versinya masing-masing.');
+    }
+
     // ------------------------------------------------------------------ dokumen
 
     public function create()
@@ -315,6 +515,7 @@ class GenericDocumentController extends Controller
             $model = new GenericDocumentModel();
             $model->insert([
                 'template_id' => (int) $tpl['id'],
+                'template_version_id' => $this->activeTemplateVersionId($tpl),
                 'template_name_snapshot' => (string) $tpl['name'],
                 'title' => trim((string) $this->request->getPost('title')),
                 'document_date' => trim((string) $this->request->getPost('document_date')),
@@ -389,6 +590,14 @@ class GenericDocumentController extends Controller
         $template = Database::connect()->table('document_templates')
             ->where('id', (int) $doc['template_id'])->get()->getRowArray();
 
+        // Info template DOCX yang dipakai dokumen ini (snapshot/draft aktif).
+        $templateVersion = $this->resolveDocumentTemplateVersion($doc);
+        $templateVersionId = $templateVersion ? (int) $templateVersion['id'] : null;
+        $templateFileExists = $templateVersion
+            ? $this->templateFilePath($templateVersion) !== null
+            : false;
+        $templateIsCustom = $templateVersion !== null && $templateFileExists;
+
         return view('panel/documents/show', [
             'title'              => 'Detail Dokumen — Tata Kelola',
             'pageHeading'        => 'Detail Dokumen',
@@ -402,6 +611,9 @@ class GenericDocumentController extends Controller
             'segmentsByPattern'  => $segmentsByPattern,
             'validity'           => GenericDocumentModel::validityState($doc['valid_until'] ?? null),
             'locked'             => (string) ($doc['status'] ?? '') === 'issued',
+            'templateVersion'    => $templateVersion,
+            'templateVersionId'  => $templateVersionId,
+            'templateIsCustom'   => $templateIsCustom,
         ]);
     }
 
@@ -482,6 +694,7 @@ class GenericDocumentController extends Controller
 
             (new GenericDocumentModel())->update($id, [
                 'template_id' => (int) $tpl['id'],
+                'template_version_id' => $this->activeTemplateVersionId($tpl),
                 'template_name_snapshot' => (string) $existing['template_name_snapshot'],
                 'title' => trim((string) $this->request->getPost('title')),
                 'document_date' => trim((string) $this->request->getPost('document_date')),
@@ -538,6 +751,7 @@ class GenericDocumentController extends Controller
             $model = new GenericDocumentModel();
             $model->insert([
                 'template_id' => (int) $src['template_id'],
+                'template_version_id' => $this->activeTemplateVersionId($src),
                 'template_name_snapshot' => (string) $src['template_name_snapshot'],
                 'title' => trim((string) $src['title']) !== '' ? (string) $src['title'] : 'Dokumen (salinan)',
                 'document_date' => date('Y-m-d'),
@@ -623,6 +837,10 @@ class GenericDocumentController extends Controller
             $issuerId   = $session->get('user_id') ? (int) $session->get('user_id') : null;
             $now        = date('Y-m-d H:i:s');
 
+            // Kunci snapshot versi template aktif jenis saat diterbitkan.
+            $tplRow = $db->table('document_templates')->where('id', (int) $fresh['template_id'])->get()->getRowArray();
+            $lockedVersionId = $tplRow ? $this->activeTemplateVersionId($tplRow) : (isset($fresh['template_version_id']) && $fresh['template_version_id'] !== null ? (int) $fresh['template_version_id'] : null);
+
             if ($mode === 'auto') {
                 $patternId = (int) ($this->request->getPost('number_pattern_id') ?? 0);
                 if ($patternId <= 0) {
@@ -655,6 +873,7 @@ class GenericDocumentController extends Controller
 
                 $db->table('documents')->where('id', $id)->update([
                     'number_text' => $issued['number_text'],
+                    'template_version_id' => $lockedVersionId,
                     'number_pattern_id' => $patternId,
                     'number_year' => $issued['year'],
                     'number_sequence_no' => $issued['sequence_no'],
@@ -687,6 +906,7 @@ class GenericDocumentController extends Controller
 
                 $db->table('documents')->where('id', $id)->update([
                     'number_text' => $manual,
+                    'template_version_id' => $lockedVersionId,
                     'status' => 'issued',
                     'issued_at' => $now,
                     'issued_by_user_id' => $issuerId,
@@ -710,6 +930,7 @@ class GenericDocumentController extends Controller
         AuditLog::record('document.issue', 'document', $id, [
             'number_text' => $issued['number_text'],
             'mode' => $mode,
+            'template_version_id' => $lockedVersionId,
         ]);
 
         return redirect()->to(site_url('panel/dokumen-sk/' . $id))
@@ -762,12 +983,48 @@ class GenericDocumentController extends Controller
             ->orderBy('id', 'ASC')
             ->findAll();
 
-        $docx = (new GenericDocumentDocx())->build($doc, $members, $this->institutionData());
+        $institution = $this->institutionData();
+        $docx        = null;
+        $docxCustom  = false;
+        $templateVersionId = null;
+
+        // Template DOCX custom dari snapshot dokumen (draft: versi
+        // aktif jenis; issued: versi terkunci). Bila snapshot kosong
+        // pada dokumen issued -> error jelas, tidak diam-diam ganti
+        // layout standar.
+        $snapshotVersion = $this->resolveDocumentTemplateVersion($doc);
+        if ($snapshotVersion !== null) {
+            $templateVersionId = (int) $snapshotVersion['id'];
+            $full = $this->templateFilePath($snapshotVersion);
+            if ($full === null) {
+                if ((string) ($doc['status'] ?? '') === 'issued') {
+                    throw new \RuntimeException('Berkas template DOCX snapshot dokumen ini tidak ditemukan sehingga dokumen yang sudah terbit tidak dapat dicetak ulang. Hubungi administrator.');
+                }
+                // Draft yang berkas templatenya hilang: jatuh ke standar.
+            } else {
+                try {
+                    $docx = (new DocumentTemplateDocxRenderer())->render($full, $doc, $members, $institution);
+                    $docxCustom = $docx !== null && $docx !== '';
+                } catch (Throwable $e) {
+                    if ((string) ($doc['status'] ?? '') === 'issued') {
+                        throw $e;
+                    }
+                    log_message('error', 'Template DOCX render (draft) gagal, fallback standar: ' . $e->getMessage());
+                    $docx = null;
+                }
+            }
+        }
+
+        if ($docx === null) {
+            $docx = (new GenericDocumentDocx())->build($doc, $members, $institution);
+        }
         $filename = 'Dokumen-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', trim((string) ($doc['number_text'] ?? '')) ?: ('ID-' . $id)) . '.docx';
 
         AuditLog::record('document.word', 'document', $id, [
             'number_text' => (string) ($doc['number_text'] ?? ''),
             'status' => (string) ($doc['status'] ?? ''),
+            'template_version_id' => $templateVersionId,
+            'layout' => $docxCustom ? 'custom' : 'standar',
         ]);
 
         return $this->docxResponse($docx, $filename);
@@ -778,6 +1035,105 @@ class GenericDocumentController extends Controller
     private function findDocument(int $id): ?array
     {
         return (new GenericDocumentModel())->find($id);
+    }
+
+    /**
+     * ID versi template DOCX aktif untuk satu baris jenis (atau baris
+     * dokumen sumber gandakan): current_template_version_id valid
+     * bila barisnya masih ada; selain itu versi terbesar template itu.
+     *
+     * @param array<string,mixed> $row baris document_templates / documents
+     */
+    private function activeTemplateVersionId(array $row): ?int
+    {
+        // Baris documents memuat template_id; baris document_templates tidak.
+        $templateId = (int) ($row['template_id'] ?? $row['id'] ?? 0);
+        if ($templateId <= 0) {
+            return isset($row['template_version_id']) && $row['template_version_id'] !== null
+                ? (int) $row['template_version_id']
+                : null;
+        }
+
+        $current = isset($row['current_template_version_id']) && $row['current_template_version_id'] !== null
+            ? (int) $row['current_template_version_id']
+            : null;
+        if ($current !== null && $current > 0) {
+            $exists = (new DocumentTemplateVersionModel())->find($current);
+            if ($exists) {
+                return $current;
+            }
+        }
+
+        $latest = Database::connect()->table('document_template_versions')
+            ->select('id')
+            ->where('template_id', $templateId)
+            ->orderBy('id', 'DESC')
+            ->get()
+            ->getRowArray();
+
+        return $latest ? (int) $latest['id'] : null;
+    }
+
+    /**
+     * Baris versi template yang dipakai dokumen: snapshot dokumen
+     * bila ada; untuk draft, versi aktif jenis saat ini. NULL bila
+     * dokumen memakai layout standar.
+     *
+     * @param array<string,mixed> $doc
+     */
+    private function resolveDocumentTemplateVersion(array $doc): ?array
+    {
+        $versionId = isset($doc['template_version_id']) && $doc['template_version_id'] !== null
+            ? (int) $doc['template_version_id']
+            : null;
+
+        if ((string) ($doc['status'] ?? '') !== 'issued') {
+            $tpl = Database::connect()->table('document_templates')
+                ->where('id', (int) ($doc['template_id'] ?? 0))
+                ->get()
+                ->getRowArray();
+            if ($tpl) {
+                $versionId = $this->activeTemplateVersionId($tpl);
+            }
+        }
+
+        if ($versionId === null || $versionId <= 0) {
+            return null;
+        }
+
+        return (new DocumentTemplateVersionModel())->find($versionId);
+    }
+
+    /**
+     * Path absolut berkas template privat; NULL bila path tidak aman
+     * atau berkas tidak ada. Path DB harus rel uploads/document-templates/.
+     *
+     * @param array<string,mixed> $version
+     */
+    private function templateFilePath(array $version): ?string
+    {
+        $rel = trim((string) ($version['file_path'] ?? ''));
+        if ($rel === '' || str_contains($rel, '..') || str_starts_with($rel, '/')) {
+            return null;
+        }
+        if (! str_starts_with($rel, self::TEMPLATE_DIR . '/')) {
+            return null;
+        }
+        $full = WRITEPATH . $rel;
+        $base = realpath(WRITEPATH . self::TEMPLATE_DIR);
+        $real = realpath($full);
+        if ($base === false || $real === false || ! str_starts_with($real, $base . DIRECTORY_SEPARATOR)) {
+            return null;
+        }
+
+        return $real;
+    }
+
+    private function safeFilename(string $name): string
+    {
+        $base = basename(str_replace('\\', '/', $name));
+
+        return preg_replace('/[^A-Za-z0-9._-]+/', '-', $base) ?: 'template.docx';
     }
 
     private function findTemplate(int $id): ?array

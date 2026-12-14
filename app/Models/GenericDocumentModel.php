@@ -13,7 +13,7 @@ class GenericDocumentModel extends Model
     protected $useTimestamps    = true;
 
     protected $allowedFields = [
-        'template_id', 'template_name_snapshot', 'title', 'document_date',
+        'template_id', 'template_version_id', 'template_name_snapshot', 'title', 'document_date',
         'number_mode', 'number_text', 'number_pattern_id', 'number_year',
         'number_sequence_no', 'number_issue_id', 'segments_snapshot', 'status',
         'valid_from', 'valid_until', 'legal_basis', 'content_text',
@@ -26,6 +26,7 @@ class GenericDocumentModel extends Model
     protected array $casts = [
         'id'                       => 'integer',
         'template_id'              => 'integer',
+        'template_version_id'      => '?integer',
         'number_pattern_id'        => '?integer',
         'number_year'              => '?integer',
         'number_sequence_no'       => '?integer',

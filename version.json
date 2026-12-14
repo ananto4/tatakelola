@@ -1,7 +1,25 @@
 {
-    "build": 53,
-    "name": "1.0.52",
+    "build": 54,
+    "name": "1.0.53",
     "releases": [
+        {
+            "build": 54,
+            "name": "1.0.53",
+            "version": "2026-12-14",
+            "notes": "Template DOCX custom per jenis dokumen: upload versi .docx berpermission documents.manage, parsing variabel {{...}} dari word/document.xml (16 variabel dokumen + 7 variabel anggota pada baris tabel yang digandakan), validasi ZIP/makro/VBA/DTD dan batas ukuran, penyimpanan privat writable/uploads/document-templates, snapshot template_version_id dikunci saat diterbitkan, fallback layout standar",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/GenericDocumentController.php",
+                "app/Database/Migrations/2026-12-14-000039_AddDocumentTemplateDocxVersions.php",
+                "app/Libraries/DocumentTemplateDocxRenderer.php",
+                "app/Models/DocumentTemplateModel.php",
+                "app/Models/DocumentTemplateVersionModel.php",
+                "app/Models/GenericDocumentModel.php",
+                "app/Views/panel/documents/show.php",
+                "app/Views/panel/documents/template_form.php",
+                "app/Views/panel/documents/templates_index.php"
+            ]
+        },
         {
             "build": 53,
             "name": "1.0.52",
@@ -1513,5 +1531,5 @@
             ]
         }
     ],
-    "version": "2026-12-13"
+    "version": "2026-12-14"
 }

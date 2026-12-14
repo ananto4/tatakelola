@@ -42,6 +42,7 @@
             <tr>
                 <th>Jenis Dokumen</th>
                 <th>Default Penomoran</th>
+                <th>Template DOCX</th>
                 <th>Dokumen</th>
                 <th>Status</th>
                 <th style="text-align: right;">Aksi</th>
@@ -50,7 +51,7 @@
         <tbody>
             <?php if (($templates ?? []) === []): ?>
                 <tr>
-                    <td colspan="5" style="text-align: center; padding: 1.75rem; color: var(--text-muted);">
+                    <td colspan="6" style="text-align: center; padding: 1.75rem; color: var(--text-muted);">
                         Belum ada jenis dokumen.
                     </td>
                 </tr>
@@ -70,6 +71,20 @@
                                 <?= esc((string) $t['pattern_name']) ?>
                             <?php else: ?>
                                 <span style="color: var(--text-muted);">Tidak ada pola default</span>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <?php if (! empty($t['current_template_version_id'])): ?>
+                                <span class="badge badge-success">Custom v#<?= (int) $t['current_template_version_id'] ?></span>
+                                <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;">
+                                    <?= esc((string) ($t['tpl_file_name'] ?? '')) ?>
+                                    &bull; <?= (int) ($t['tpl_version_count'] ?? 0) ?> versi
+                                </div>
+                            <?php else: ?>
+                                <span style="color: var(--text-muted);">Standar</span>
+                                <?php if ((int) ($t['tpl_version_count'] ?? 0) > 0): ?>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;"><?= (int) $t['tpl_version_count'] ?> versi tersimpan</div>
+                                <?php endif; ?>
                             <?php endif; ?>
                         </td>
                         <td>

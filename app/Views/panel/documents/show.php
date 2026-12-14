@@ -52,6 +52,18 @@
     </div>
 
     <dl style="display:grid; grid-template-columns: 180px 1fr; gap: .4rem .8rem; margin: 0; font-size: .92rem;">
+        <dt style="color: var(--text-muted);">Template Cetak</dt>
+        <dd style="margin:0;">
+            <?php if (! empty($templateIsCustom)): ?>
+                <span class="badge badge-success">DOCX Custom</span>
+                versi #<?= (int) ($templateVersionId ?? 0) ?>
+                &bull; <?= esc((string) ($templateVersion['file_name_asli'] ?? 'template.docx')) ?>
+                <?php if (! empty($templateVersion['created_at'])): ?> &bull; diunggah <?= esc((string) $templateVersion['created_at']) ?><?php endif; ?>
+                <?php if (($document['status'] ?? '') === 'issued'): ?> &bull; <em>snapshot terkunci saat terbit</em><?php endif; ?>
+            <?php else: ?>
+                Layout standar dari kode
+            <?php endif; ?>
+        </dd>
         <dt style="color: var(--text-muted);">Nomor</dt>
         <dd style="margin:0;">
             <?php if ($locked): ?>

@@ -124,6 +124,10 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('jenis/(:num)/edit', 'GenericDocumentController::editTemplate/$1');
         $routes->post('jenis/(:num)/update', 'GenericDocumentController::updateTemplate/$1');
         $routes->post('jenis/(:num)/hapus', 'GenericDocumentController::deleteTemplate/$1');
+        $routes->post('jenis/(:num)/template-docx', 'GenericDocumentController::uploadTemplateDocx/$1');
+        $routes->post('jenis/(:num)/template-docx/nonaktifkan', 'GenericDocumentController::deactivateTemplateDocx/$1');
+        $routes->get('jenis/template-versi/(:num)/unduh', 'GenericDocumentController::downloadTemplateDocx/$1');
+        $routes->post('jenis/template-versi/(:num)/hapus', 'GenericDocumentController::deleteTemplateDocx/$1');
         $routes->get('(:num)', 'GenericDocumentController::show/$1');
         $routes->get('(:num)/edit', 'GenericDocumentController::edit/$1');
         $routes->post('(:num)/update', 'GenericDocumentController::update/$1');
