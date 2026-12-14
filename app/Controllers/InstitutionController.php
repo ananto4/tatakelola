@@ -18,12 +18,18 @@ use Throwable;
  * Satu baris aktif di institution_settings adalah sumber kebenaran branding.
  * Logo disimpan di writable/uploads/branding/ dan disajikan lewat logo()
  * (di luar web root, jadi tidak bisa dieksekusi sebagai PHP).
+ * Kop dokumen hybrid (v1.0.64): letterhead_mode 'text' (default) memakai
+ * teks+logo; 'image' memakai gambar kop penuh dari
+ * writable/uploads/letterheads/ (disajikan lewat letterhead()).
  */
 class InstitutionController extends Controller
 {
     private const LOGO_DIR = 'uploads/branding';
     private const LOGO_MAX_KB = 2048;
     private const LOGO_MIMES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+
+    private const LETTERHEAD_DIR = 'uploads/letterheads';
+    private const LETTERHEAD_MAX_KB = 5120;
 
     public function index()
     {
@@ -44,6 +50,8 @@ class InstitutionController extends Controller
                 'phone'            => '',
                 'email'            => '',
                 'logo_path'        => null,
+                'letterhead_mode'  => 'text',
+                'letterhead_path'  => null,
                 'latitude'         => null,
                 'longitude'        => null,
                 'location_name'    => '',
@@ -63,6 +71,7 @@ class InstitutionController extends Controller
             'isNew'       => $isNew,
             'employees'   => $this->activeEmployees(),
             'logoUrl'     => institution_logo_url(),
+            'letterheadUrl' => institution_letterhead_url(),
         ]);
     }
 
@@ -88,6 +97,7 @@ class InstitutionController extends Controller
             'decree_number'    => 'permit_empty|max_length[150]',
             'effective_from'   => 'required|valid_date[Y-m-d]',
             'effective_to'     => 'permit_empty|valid_date[Y-m-d]',
+            'letterhead_mode'  => 'permit_empty|in_list[text,image]',
         ];
 
         if (! $this->validate($rules)) {
@@ -139,6 +149,19 @@ class InstitutionController extends Controller
         // Logo lama dipertahankan bila tidak ada upload/hapus baru.
         $data['logo_path'] = $existing['logo_path'] ?? null;
 
+        // --- Kop dokumen (hybrid): mode + berkas dipertahankan kecuali diubah ---
+        $letterheadMode = trim((string) ($r->getPost('letterhead_mode') ?? ''));
+        $data['letterhead_mode'] = in_array($letterheadMode, ['text', 'image'], true)
+            ? $letterheadMode
+            : ((string) ($existing['letterhead_mode'] ?? 'text') ?: 'text');
+        $data['letterhead_path'] = $existing['letterhead_path'] ?? null;
+
+        if ($r->getPost('letterhead_remove')) {
+            $this->deleteLetterheadFile($data['letterhead_path'] ?? null);
+            $data['letterhead_path'] = null;
+            $data['letterhead_mode'] = 'text';
+        }
+
         // --- Logo: hapus ---
         if ($r->getPost('logo_remove')) {
             $this->deleteLogoFile($data['logo_path'] ?? null);
@@ -171,6 +194,38 @@ class InstitutionController extends Controller
             $data['logo_path'] = self::LOGO_DIR . '/' . $newName;
         }
 
+        // --- Kop image: upload baru (PNG/JPG/WebP/SVG, maks 5 MB, nama acak) ---
+        $lhFile = $r->getFile('letterhead');
+        if ($lhFile && $lhFile->getError() !== UPLOAD_ERR_NO_FILE) {
+            if (! $lhFile->isValid() || $lhFile->hasMoved()) {
+                return redirect()->back()->withInput()->with('error', 'Berkas kop tidak valid.');
+            }
+            if ($lhFile->getSizeByUnit('kb') > self::LETTERHEAD_MAX_KB) {
+                return redirect()->back()->withInput()->with('error', 'Ukuran kop melebihi 5 MB.');
+            }
+            $lhMime = (string) $lhFile->getMimeType();
+            if (! in_array($lhMime, self::LOGO_MIMES, true)) {
+                return redirect()->back()->withInput()->with('error', 'Format kop harus PNG, JPG, WebP, atau SVG.');
+            }
+
+            $lhDir = WRITEPATH . self::LETTERHEAD_DIR;
+            if (! is_dir($lhDir)) {
+                @mkdir($lhDir, 0755, true);
+            }
+
+            $lhName = $lhFile->getRandomName();
+            $lhFile->move($lhDir, $lhName);
+
+            $this->deleteLetterheadFile($data['letterhead_path'] ?? null);
+            $data['letterhead_path'] = self::LETTERHEAD_DIR . '/' . $lhName;
+            $data['letterhead_mode'] = 'image';
+        }
+
+        // Mode image wajib berkas; tanpa berkas paksa kembali ke teks agar tidak kosong.
+        if ($data['letterhead_mode'] === 'image' && trim((string) ($data['letterhead_path'] ?? '')) === '') {
+            $data['letterhead_mode'] = 'text';
+        }
+
         try {
             if ($existing) {
                 $model->update((int) $existing['id'], $data);
@@ -190,6 +245,8 @@ class InstitutionController extends Controller
             'app_name'         => $data['app_name'],
             'city'             => $data['city'],
             'logo'             => $data['logo_path'] !== null,
+            'letterhead_mode'  => $data['letterhead_mode'],
+            'letterhead'       => ($data['letterhead_path'] ?? null) !== null,
             'latitude'         => $data['latitude'],
             'longitude'        => $data['longitude'],
             'location_name'    => $data['location_name'],
@@ -238,6 +295,44 @@ class InstitutionController extends Controller
             ->setBody((string) file_get_contents($file));
     }
 
+    /**
+     * Sajikan pratinjau kop image dari writable/uploads/letterheads/.
+     * Hanya untuk pratinjau Pengaturan (route publik agar <img> bisa
+     * memuatnya tanpa sesi tambahan; berkas kop bukan rahasia).
+     */
+    public function letterhead()
+    {
+        helper(['url']);
+
+        $row  = institution_setting();
+        $path = $row['letterhead_path'] ?? null;
+
+        if (! $path) {
+            throw PageNotFoundException::forPageNotFound('Kop image belum diatur.');
+        }
+
+        $file = WRITEPATH . self::LETTERHEAD_DIR . '/' . basename((string) $path);
+
+        if (! is_file($file)) {
+            throw PageNotFoundException::forPageNotFound('Berkas kop tidak ditemukan.');
+        }
+
+        $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+        $mimes = [
+            'png'  => 'image/png',
+            'jpg'  => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'webp' => 'image/webp',
+            'svg'  => 'image/svg+xml',
+        ];
+        $mime = $mimes[$ext] ?? 'application/octet-stream';
+
+        return $this->response
+            ->setHeader('Content-Type', $mime)
+            ->setHeader('Cache-Control', 'private, max-age=3600')
+            ->setBody((string) file_get_contents($file));
+    }
+
     private function deleteLogoFile(?string $path): void
     {
         if (! $path) {
@@ -245,6 +340,18 @@ class InstitutionController extends Controller
         }
 
         $file = WRITEPATH . self::LOGO_DIR . '/' . basename($path);
+        if (is_file($file)) {
+            @unlink($file);
+        }
+    }
+
+    private function deleteLetterheadFile(?string $path): void
+    {
+        if (! $path) {
+            return;
+        }
+
+        $file = WRITEPATH . self::LETTERHEAD_DIR . '/' . basename($path);
         if (is_file($file)) {
             @unlink($file);
         }

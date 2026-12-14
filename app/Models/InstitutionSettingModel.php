@@ -22,6 +22,8 @@ class InstitutionSettingModel extends Model
         'phone',
         'email',
         'logo_path',
+        'letterhead_mode',
+        'letterhead_path',
         'latitude',
         'longitude',
         'location_name',

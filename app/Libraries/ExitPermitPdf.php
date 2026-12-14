@@ -19,6 +19,7 @@ use Throwable;
  * Isi QR ($verifyUrl) dihitung di html() dari $permit['verify_token'];
  * bila token kosong, QR tidak digambar (controller memastikan token
  * dibuat sebelum render untuk izin approved).
+ * Kop via InstitutionLetterhead (hybrid teks/image, v1.0.64).
  *
  * @see ExitPermitDocx untuk versi Word dari data yang sama (tanpa QR).
  */
@@ -65,19 +66,7 @@ class ExitPermitPdf
         $verifyUrl   = $verifyToken !== '' ? site_url('verify-exitpermit/' . $verifyToken) : '';
         $qrDataUri   = $verifyUrl !== '' ? $this->qrDataUri($verifyUrl) : '';
 
-        $instName = trim((string) ($institution['name'] ?? ''));
-        $instAddr = trim((string) ($institution['address'] ?? ''));
-        $logoUri  = $this->logoDataUri((string) ($institution['logo_path'] ?? ''));
-
-        $kop = '';
-        if ($instName !== '') {
-            $kop .= '<div class="kop-name">' . $esc(mb_strtoupper($instName)) . '</div>';
-        }
-        if ($instAddr !== '') {
-            $kop .= '<div class="kop-addr">' . $esc($instAddr) . '</div>';
-        }
-        $kop .= '<div class="kop-sep"></div>';
-        $logoHtml = $logoUri !== '' ? '<img class="logo" src="' . $logoUri . '" alt="">' : '';
+        $kopHtml = InstitutionLetterhead::renderForPdf($institution);
 
         $typeLbl  = OfficeExitPermitModel::typeLabels()[(string) ($permit['type'] ?? '')] ?? (string) ($permit['type'] ?? '-');
         $catLbl   = OfficeExitPermitModel::categoryLabels()[(string) ($permit['category'] ?? '')] ?? (string) ($permit['category'] ?? '-');
@@ -126,11 +115,7 @@ class ExitPermitPdf
         $css = '<style>'
             . '@page { margin: 14mm 14mm 12mm 14mm; }'
             . 'body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: #111; margin: 0; }'
-            . '.logo { position: absolute; left: 0; top: 0; width: 62px; height: 62px; object-fit: contain; }'
-            . '.kop-wrap { position: relative; text-align: center; margin-left: 70px; margin-right: 70px; }'
-            . '.kop-name { font-size: 16pt; font-weight: bold; text-transform: uppercase; }'
-            . '.kop-addr { font-size: 9.5pt; color: #222; margin-top: 2px; }'
-            . '.kop-sep { border-top: 2.5px solid #111; margin-top: 8px; padding-top: 1px; border-bottom: 1px solid #111; height: 2px; }'
+            . InstitutionLetterhead::css()
             . '.title { text-align: center; font-size: 15pt; font-weight: bold; margin: 18px 0 4px 0; letter-spacing: 0.3px; }'
             . '.subtitle { text-align: center; font-size: 10.5pt; margin-bottom: 16px; }'
             . 'table.meta { width: 100%; border-collapse: collapse; margin-bottom: 10px; }'
@@ -148,8 +133,7 @@ class ExitPermitPdf
             . '</style>';
 
         return '<!doctype html><html><head><meta charset="utf-8">' . $css . '</head><body>'
-            . $logoHtml
-            . '<div class="kop-wrap">' . $kop . '</div>'
+            . $kopHtml
             . $body
             . '</body></html>';
     }
@@ -174,37 +158,4 @@ class ExitPermitPdf
         return 'data:image/png;base64,' . base64_encode((string) $png);
     }
 
-    private function logoDataUri(string $relativePath): string
-    {
-        $relativePath = trim($relativePath);
-        if ($relativePath === '') {
-            return '';
-        }
-        $candidates = [
-            WRITEPATH . ltrim($relativePath, '/'),
-            WRITEPATH . 'uploads/branding/' . basename($relativePath),
-        ];
-        foreach ($candidates as $file) {
-            if (! is_file($file)) {
-                continue;
-            }
-            $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-            $mime = match ($ext) {
-                'png' => 'image/png',
-                'jpg', 'jpeg' => 'image/jpeg',
-                'webp' => 'image/webp',
-                'svg' => 'image/svg+xml',
-                default => null,
-            };
-            if ($mime === null) {
-                continue;
-            }
-            $data = @file_get_contents($file);
-            if ($data === false || $data === '') {
-                continue;
-            }
-            return 'data:' . $mime . ';base64,' . base64_encode($data);
-        }
-        return '';
-    }
 }

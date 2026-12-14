@@ -12,6 +12,7 @@ use Dompdf\Options;
  * Kertas A4 portrait — undangan/notulen surat resmi satu arah baca;
  * daftar hadir A4 landscape agar kolom tanda tangan lega.
  * Semua isi dari snapshot meetings/minutes/participants.
+ * Kop via InstitutionLetterhead (hybrid teks/image, v1.0.64).
  */
 class MeetingDocumentPdf
 {
@@ -97,9 +98,7 @@ class MeetingDocumentPdf
 <style>
     @page { margin: 1.4cm 1.8cm 1.4cm 1.8cm; }
     body { font-family: sans-serif; font-size: 10.5pt; color: #111; margin: 0; line-height: 1.45; }
-    .kop { text-align: center; border-bottom: 2px solid #111; padding-bottom: 6px; margin-bottom: 12px; }
-    .kop .inst { font-size: 14pt; font-weight: bold; text-transform: uppercase; letter-spacing: .02em; }
-    .kop .addr { font-size: 9.5pt; margin-top: 2px; }
+    <?= InstitutionLetterhead::css() ?>
     h1 { font-size: 13pt; margin: 0 0 2px 0; text-align: center; text-transform: uppercase; }
     .center { text-align: center; }
     .meta { font-size: 10.5pt; margin: 10px 0; }
@@ -115,10 +114,7 @@ class MeetingDocumentPdf
     .foot { margin-top: 14px; font-size: 8pt; color: #555; }
     p { margin: 4px 0; }
 </style></head><body>
-<div class="kop">
-    <div class="inst"><?= $this->e(strtoupper(trim((string) ($institution['name'] ?? 'Tata Kelola')))) ?></div>
-    <?php if (trim((string) ($institution['address'] ?? '')) !== ''): ?><div class="addr"><?= $this->e((string) $institution['address']) ?></div><?php endif; ?>
-</div>
+<?= InstitutionLetterhead::renderForPdf($institution, 'Tata Kelola') ?>
 <h1>Undangan Rapat</h1>
 <div class="center">Nomor: <?= $this->e($number !== '' ? $number : '…………………………') ?></div>
 <div class="center">Tanggal: <?= $this->e($this->fmtDate((string) ($meeting['meeting_date'] ?? ''))) ?></div>
@@ -188,9 +184,7 @@ class MeetingDocumentPdf
 <style>
     @page { margin: 1.4cm 1.8cm 1.4cm 1.8cm; }
     body { font-family: sans-serif; font-size: 10.5pt; color: #111; margin: 0; line-height: 1.45; }
-    .kop { text-align: center; border-bottom: 2px solid #111; padding-bottom: 6px; margin-bottom: 12px; }
-    .kop .inst { font-size: 14pt; font-weight: bold; text-transform: uppercase; letter-spacing: .02em; }
-    .kop .addr { font-size: 9.5pt; margin-top: 2px; }
+    <?= InstitutionLetterhead::css() ?>
     h1 { font-size: 13pt; margin: 0 0 2px 0; text-align: center; text-transform: uppercase; }
     .center { text-align: center; }
     .meta { font-size: 10.5pt; margin: 10px 0; }
@@ -205,10 +199,7 @@ class MeetingDocumentPdf
     .sig .blank { height: 64px; }
     p { margin: 4px 0; }
 </style></head><body>
-<div class="kop">
-    <div class="inst"><?= $this->e(strtoupper(trim((string) ($institution['name'] ?? 'Tata Kelola')))) ?></div>
-    <?php if (trim((string) ($institution['address'] ?? '')) !== ''): ?><div class="addr"><?= $this->e((string) $institution['address']) ?></div><?php endif; ?>
-</div>
+<?= InstitutionLetterhead::renderForPdf($institution, 'Tata Kelola') ?>
 <h1>Notulen Rapat</h1>
 <div class="center">Nomor: <?= $this->e($number !== '' ? $number : '…………………………') ?></div>
 <div class="center">Tanggal: <?= $this->e($this->fmtDate((string) ($meeting['meeting_date'] ?? ''))) ?></div>
@@ -283,9 +274,7 @@ class MeetingDocumentPdf
 <style>
     @page { margin: 1.2cm 1.0cm 1.4cm 1.0cm; }
     body { font-family: sans-serif; font-size: 9.5pt; color: #111; margin: 0; line-height: 1.4; }
-    .kop { text-align: center; border-bottom: 2px solid #111; padding-bottom: 6px; margin-bottom: 10px; }
-    .kop .inst { font-size: 13pt; font-weight: bold; text-transform: uppercase; letter-spacing: .02em; }
-    .kop .addr { font-size: 9.5pt; margin-top: 2px; }
+    <?= InstitutionLetterhead::css() ?>
     h1 { font-size: 13pt; margin: 0 0 6px 0; text-align: center; text-transform: uppercase; }
     .meta { font-size: 9.5pt; margin-bottom: 8px; }
     .meta table { border-collapse: collapse; }
@@ -298,10 +287,7 @@ class MeetingDocumentPdf
     .foot { position: fixed; bottom: -0.9cm; left: 0; right: 0; font-size: 7.5pt; color: #555; text-align: center; }
     .pagenum:after { content: counter(page); }
 </style></head><body>
-<div class="kop">
-    <div class="inst"><?= $this->e(strtoupper(trim((string) ($institution['name'] ?? 'Tata Kelola')))) ?></div>
-    <?php if (trim((string) ($institution['address'] ?? '')) !== ''): ?><div class="addr"><?= $this->e((string) $institution['address']) ?></div><?php endif; ?>
-</div>
+<?= InstitutionLetterhead::renderForPdf($institution, 'Tata Kelola') ?>
 <h1>Daftar Hadir Rapat</h1>
 <div class="meta"><table>
     <tr><td class="k">Perihal</td><td>: <?= $this->e((string) ($meeting['title'] ?? '')) ?></td></tr>

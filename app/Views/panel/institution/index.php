@@ -105,6 +105,40 @@ $selPpk = (string) (old('ppk_employee_id') ?? ($sch['ppk_employee_id'] ?? ''));
     </section>
 
     <section class="card" style="margin-bottom: 1.25rem;">
+        <h3 style="margin: 0 0 1rem; font-size: 1rem;">Kop Dokumen (PDF)</h3>
+        <p style="margin: 0 0 1rem; font-size: .86rem; color: var(--text-muted);">
+            <strong>Teks (default)</strong> memakai nama resmi + alamat + logo di atas — dapat diubah/dicari teksnya dan selalu terbaca. <strong>Gambar kop</strong> memakai berkas kop grafis resmi satker (lebar penuh) pada seluruh PDF ber-kop; teks di dalam gambar tidak dapat dicari/diedit. Dokumen Word tetap memakai kop teks.
+        </p>
+
+        <div class="form-group">
+            <label class="form-label" for="letterhead_mode">Mode Kop PDF</label>
+            <select class="form-control" id="letterhead_mode" name="letterhead_mode">
+                <option value="text" <?= (($sch['letterhead_mode'] ?? 'text') === 'text') ? 'selected' : '' ?>>Teks + Logo (disarankan)</option>
+                <option value="image" <?= (($sch['letterhead_mode'] ?? 'text') === 'image') ? 'selected' : '' ?>>Gambar Kop Penuh (file)</option>
+            </select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
+            <div class="form-group">
+                <label class="form-label" for="letterhead">Unggah Gambar Kop Baru (opsional)</label>
+                <input class="form-control" id="letterhead" name="letterhead" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+                <small style="color: var(--text-muted);">PNG, JPG, WebP, atau SVG. Maksimal 5 MB. Berkas disimpan privat dan tidak dapat dieksekusi sebagai kode. Mengunggah kop baru otomatis mengaktifkan mode Gambar.</small>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Pratinjau Kop Saat Ini</label>
+                <?php if (! empty($letterheadUrl)): ?>
+                    <img src="<?= esc($letterheadUrl) ?>" alt="Pratinjau kop satuan kerja" style="max-width:100%; max-height:150px; object-fit:contain; border:1px solid var(--border); border-radius:8px; background:#fff; padding:.5rem;">
+                    <label style="display:flex; gap:.5rem; align-items:center; font-size:.9rem; margin-top:.5rem;">
+                        <input type="checkbox" name="letterhead_remove" value="1"> Hapus gambar kop (kembali ke mode Teks)
+                    </label>
+                <?php else: ?>
+                    <div style="border:1px dashed var(--border-strong); border-radius:8px; padding:.75rem; color: var(--text-muted); font-size:.86rem;">Belum ada gambar kop — mode Teks + Logo yang dipakai pada PDF.</div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 1.25rem;">
         <h3 style="margin: 0 0 1rem; font-size: 1rem;">Lokasi Kantor (Titik Absensi)</h3>
         <p style="margin: 0 0 1rem; font-size: .86rem; color: var(--text-muted);">
             Titik ini menjadi <strong>default lokasi Jadwal Absensi</strong> (latitude/longitude + radius dihitung dari titik ini).

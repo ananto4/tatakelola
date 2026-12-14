@@ -30,6 +30,9 @@ $routes->post('logout', 'Auth::logout');
 // Logo satker: publik (tampil juga di halaman login), file dari writable/branding.
 $routes->get('pengaturan/logo', 'InstitutionController::logo');
 
+// Pratinjau kop image satker (Pengaturan): file dari writable/uploads/letterheads.
+$routes->get('pengaturan/kop', 'InstitutionController::letterhead');
+
 // Service worker FCM di scope root origin (publik, di-inject dari .env).
 // Wajib tanpa auth agar browser bisa mendaftarkannya.
 $routes->get('firebase-messaging-sw.js', 'NotificationController::firebaseWorker');

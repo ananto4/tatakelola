@@ -1818,9 +1818,12 @@ class MeetingController extends Controller
     private function institutionData(): array
     {
         return [
-            'name'    => institution('institution_name', app_name()),
-            'address' => institution('address'),
-            'city'    => institution('city'),
+            'name'            => institution('institution_name', app_name()),
+            'address'         => institution('address'),
+            'city'            => institution('city'),
+            'logo_path'       => institution('logo_path'),
+            'letterhead_mode' => institution('letterhead_mode', 'text'),
+            'letterhead_path' => institution('letterhead_path'),
         ];
     }
 

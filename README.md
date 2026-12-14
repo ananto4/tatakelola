@@ -25,7 +25,7 @@ Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & per
 - **Dokumen & SK generik**: jenis dokumen/template, draft, nomor manual/otomatis, masa berlaku untuk SK tahunan, daftar anggota (mis. tim SK), dan cetak Word — tanpa approval (`documents.manage`). Template DOCX custom per jenis dokumen dapat diunggah (versi immutable, validasi ZIP/makro/XXE, variabel `{{...}}` dari `word/document.xml`), disimpan privat di `writable/uploads/document-templates/`, dan dikunci versinya saat dokumen diterbitkan; bila tidak ada template custom, dipakai layout standar.
 - **Rapat**: pengelolaan rapat tanpa approval (`meeting.manage` untuk pengelola, `meeting.view` untuk peserta) — undangan (nomor manual/otomatis dari pola penomoran), agenda & peserta (snapshot pegawai/pihak luar), jadwal & sesi absensi khusus per rapat (`kind=rapat`, `once`, peserta dari undangan; PJ membuka sesi dari layar Absensi yang ada, kehadiran pegawai dari `attendance_records`, pihak luar dicatat manual PJ), notulen (nomor manual/otomatis independen dari undangan), tindak lanjut dengan PIC dan tenggat, serta lampiran materi privat di `writable/uploads/meetings/{id}/`. Output: undangan & notulen PDF/Word, daftar hadir PDF landscape/Word/CSV, CSV tindak lanjut lintas rapat, dan notifikasi inbox/FCM kepada peserta & PIC. Ringkasan rapat mendatang dan tindak lanjut mendesak tampil di Dashboard.
 - **Notifikasi Inbox & Push (FCM)**: notifikasi internal per pengguna (undangan rapat, notulen, tindak lanjut PIC, dsb.) dengan pelacakan pengiriman push.
-- **Pengaturan Satker (admin saja)**: identitas aplikasi/satuan kerja, alamat, kota, PPK, dan **logo** di menu *Pengaturan Satker* (permission `institution.manage`). Logo disimpan privat di `writable/uploads/branding/` dan ditampilkan pada sidebar, login, dan dokumen.
+- **Pengaturan Satker (admin saja)**: identitas aplikasi/satuan kerja, alamat, kota, PPK, **logo**, dan **kop dokumen hybrid** di menu *Pengaturan Satker* (permission `institution.manage`). Logo disimpan privat di `writable/uploads/branding/`; kop PDF default **Teks+Logo** dari field terstruktur, atau **Gambar Kop Penuh** (PNG/JPG/WebP/SVG maks. 5 MB di `writable/uploads/letterheads/`) bila satker memilihnya — berlaku pada PDF Izin Keluar, Bon Persediaan, Kartu BMN, dan Rapat (Word tetap kop teks).
 - **Delegasi Plt/Plh**: pendelegasian wewenang pejabat berwenang selama berhalangan (menu Kepegawaian, permission `delegation.manage`), dipakai otomatis saat persetujuan dan dashboard.
 - **Zona Waktu & Jam Server**: seluruh aplikasi memakai satu zona waktu satker (`Asia/Makassar`/WITA, diatur di `app/Config/App.php`). Jam yang tampil di dashboard/absensi adalah jam server yang dihitung maju di browser — bukan jam HP pengguna — agar konsisten dengan validasi server dan tidak dapat dimanipulasi.
 - **Audit Log**: aktivitas penting (login, persetujuan, penerbitan/pencabutan surat, koreksi absensi, perubahan pengaturan) tercatat dan dapat ditelusuri.
@@ -40,7 +40,7 @@ app/
   Libraries/                Service: LeaveCalculator, LeavePermitService/Pdf,
                             LeaveFormDocx, AttendanceService, InstallerService, dsb.
   Views/panel/              View panel (extend layouts/panel)
-  Database/Migrations/      Migrasi skema (44 migrasi s.d. modul Izin Keluar)
+  Database/Migrations/      Migrasi skema (45 migrasi s.d. modul Izin Keluar)
   Database/Seeds/           Seeder data awal & opsional
   Config/Permissions.php    Katalog RBAC
 public/                     Satu-satunya document root web server
@@ -325,7 +325,7 @@ Permission: `exitpermit.request` (employee/hr_verifier/approver), `exitpermit.ap
 
 ### Pengaturan Satker
 
-Khusus admin (`institution.manage`) di menu *Pengaturan Satker*: nama aplikasi/satuan kerja, alamat, kota (dipakai pada Surat Izin Cuti; fallback ke konfigurasi server), PPK, dan logo (PNG/JPG/WebP/SVG, maks. 2 MB). Perubahan langsung tampil pada sidebar, halaman login, dan dokumen. Kredensial server (database, `baseURL`, environment, kunci enkripsi) **tidak** diubah dari menu ini — tetap di `.env`.
+Khusus admin (`institution.manage`) di menu *Pengaturan Satker*: nama aplikasi/satuan kerja, alamat, kota (dipakai pada Surat Izin Cuti; fallback ke konfigurasi server), PPK, dan logo (PNG/JPG/WebP/SVG, maks. 2 MB). **Kop Dokumen (PDF) bersifat hybrid**: mode *Teks + Logo* (default, dari field terstruktur — aman & dapat dicari) atau *Gambar Kop Penuh* (berkas maks. 5 MB di `writable/uploads/letterheads/`, lebar penuh, tinggi dibatasi; mode otomatis aktif sesudah unggah, fallback ke teks bila berkas hilang). Berlaku pada PDF Izin Keluar, Bon Persediaan, Kartu BMN, dan Rapat; dokumen Word tetap kop teks. Perubahan langsung tampil pada sidebar, halaman login, dan dokumen. Kredensial server (database, `baseURL`, environment, kunci enkripsi) **tidak** diubah dari menu ini — tetap di `.env`.
 
 ### Delegasi, Audit, dan Updater
 

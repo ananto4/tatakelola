@@ -11,6 +11,7 @@ use Dompdf\Options;
  * Pola sama BmnCardPdf (Dompdf server-side, tanpa file persisten).
  *
  * @see StockBonDocx untuk versi Word dari data yang sama.
+ * Kop via InstitutionLetterhead (hybrid teks/image, v1.0.64).
  */
 class StockBonPdf
 {
@@ -53,20 +54,7 @@ class StockBonPdf
         $esc = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
         $fmtDate = static fn (?string $d): string => LeaveFormDocx::formatDate((string) ($d ?? ''));
 
-        $instName = trim((string) ($institution['name'] ?? ''));
-        $instAddr = trim((string) ($institution['address'] ?? ''));
-        $logoUri  = $this->logoDataUri((string) ($institution['logo_path'] ?? ''));
-
-        $kop = '';
-        if ($instName !== '') {
-            $kop .= '<div class="kop-name">' . $esc(mb_strtoupper($instName)) . '</div>';
-        }
-        if ($instAddr !== '') {
-            $kop .= '<div class="kop-addr">' . $esc($instAddr) . '</div>';
-        }
-        $kop .= '<div class="kop-sep"></div>';
-
-        $logoHtml = $logoUri !== '' ? '<img class="logo" src="' . $logoUri . '" alt="">' : '';
+        $kopHtml = InstitutionLetterhead::renderForPdf($institution);
 
         // --- BON PERMINTAAN ---
         $number = trim((string) ($request['number_text'] ?? ''));
@@ -159,12 +147,7 @@ class StockBonPdf
             . '@page { margin: 14mm 14mm 12mm 14mm; }'
             . 'body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: #111; margin: 0; }'
             . '.wrap { max-width: 100%; }'
-            . '.kop { text-align: center; margin-bottom: 10px; }'
-            . '.kop-row { display: flex; align-items: center; justify-content: center; gap: 14px; }'
-            . '.logo { max-height: 52px; max-width: 72px; object-fit: contain; }'
-            . '.kop-name { font-size: 15pt; font-weight: bold; text-transform: uppercase; }'
-            . '.kop-addr { font-size: 9.5pt; color: #444; margin-top: 2px; }'
-            . '.kop-sep { border-top: 3px double #111; margin-top: 8px; }'
+            . InstitutionLetterhead::css()
             . '.title { text-align: center; font-size: 15pt; font-weight: bold; margin: 10px 0 2px; letter-spacing: .02em; }'
             . '.subtitle { text-align: center; font-size: 11pt; margin-bottom: 12px; }'
             . 'table.meta { border-collapse: collapse; width: 100%; margin-bottom: 12px; font-size: 10.5pt; }'
@@ -183,40 +166,9 @@ class StockBonPdf
             . '</style>';
 
         return '<!doctype html><html lang="id"><head><meta charset="utf-8">' . $css . '</head><body><div class="wrap">'
-            . '<div class="kop">' . ($logoHtml !== '' || $kop !== '' ? '<div class="kop-row">' . $logoHtml . '<div>' . $kop . '</div></div>' : $kop) . '</div>'
+            . $kopHtml
             . $bon . $receipt
             . '</div></body></html>';
     }
 
-    private function logoDataUri(string $relativePath): string
-    {
-        $relativePath = trim($relativePath);
-        if ($relativePath === '') {
-            return '';
-        }
-        $normalized = ltrim($relativePath, '/');
-        if (str_starts_with($normalized, 'writable/')) {
-            $normalized = substr($normalized, strlen('writable/'));
-        }
-        $real = realpath(WRITEPATH . $normalized);
-        if ($real === false || ! is_file($real)) {
-            return '';
-        }
-        $ext = strtolower(pathinfo($real, PATHINFO_EXTENSION));
-        $mime = match ($ext) {
-            'png' => 'image/png',
-            'jpg', 'jpeg' => 'image/jpeg',
-            'webp' => 'image/webp',
-            'svg' => 'image/svg+xml',
-            default => null,
-        };
-        if ($mime === null) {
-            return '';
-        }
-        $data = file_get_contents($real);
-        if ($data === false || $data === '') {
-            return '';
-        }
-        return 'data:' . $mime . ';base64,' . base64_encode($data);
-    }
 }

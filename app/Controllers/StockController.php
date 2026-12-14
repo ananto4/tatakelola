@@ -1697,13 +1697,15 @@ class StockController extends Controller
         $row = Database::connect()->table('institution_settings')
             ->where('is_active', 1)->orderBy('id', 'DESC')->limit(1)->get()->getRowArray();
         if (! $row) {
-            return ['name' => (string) (app_name() ?? ''), 'address' => '', 'city' => '', 'logo_path' => ''];
+            return ['name' => (string) (app_name() ?? ''), 'address' => '', 'city' => '', 'logo_path' => '', 'letterhead_mode' => 'text', 'letterhead_path' => ''];
         }
         return [
-            'name'      => trim((string) ($row['institution_name'] ?? ($row['app_name'] ?? ''))),
-            'address'   => trim((string) ($row['address'] ?? '')),
-            'city'      => trim((string) ($row['city'] ?? '')),
-            'logo_path' => trim((string) ($row['logo_path'] ?? '')),
+            'name'              => trim((string) ($row['institution_name'] ?? ($row['app_name'] ?? ''))),
+            'address'           => trim((string) ($row['address'] ?? '')),
+            'city'              => trim((string) ($row['city'] ?? '')),
+            'logo_path'         => trim((string) ($row['logo_path'] ?? '')),
+            'letterhead_mode'   => trim((string) ($row['letterhead_mode'] ?? 'text')),
+            'letterhead_path'   => trim((string) ($row['letterhead_path'] ?? '')),
         ];
     }
 

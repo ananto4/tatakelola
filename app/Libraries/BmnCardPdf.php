@@ -147,9 +147,7 @@ class BmnCardPdf
     {
         $esc = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 
-        $instName = trim((string) ($institution['name'] ?? ''));
-        $instAddr = trim((string) ($institution['address'] ?? ''));
-        $logoUri  = $this->logoDataUri((string) ($institution['logo_path'] ?? ''));
+        $kopHtml  = InstitutionLetterhead::renderForPdf($institution, 'Satuan Kerja');
         $photoUri = $this->photoDataUri((string) ($asset['photo_path'] ?? ''));
 
         $categoryLabel  = BmnAssetModel::categoryLabel((string) ($asset['category'] ?? ''));
@@ -187,10 +185,6 @@ class BmnCardPdf
             ? '<img class="photo" src="' . $photoUri . '" alt="Foto BMN">'
             : '<div class="photo-empty">Tidak ada foto</div>';
 
-        $logoHtml = $logoUri !== ''
-            ? '<img class="logo" src="' . $logoUri . '" alt="">'
-            : '';
-
         $qrHtml = $qrDataUri !== ''
             ? '<img class="qr" src="' . $qrDataUri . '" alt="QR Verifikasi">'
             : '<div class="qr-empty">QR tidak tersedia</div>';
@@ -199,12 +193,7 @@ class BmnCardPdf
             . '<style>'
             . '@page { margin: 12mm 12mm 10mm 12mm; }'
             . 'body { font-family: Arial, Helvetica, sans-serif; font-size: 10px; color: #111; margin: 0; }'
-            . '.kop { border-bottom: 2px solid #111; padding-bottom: 5px; margin-bottom: 6px; }'
-            . '.kop-table { width: 100%; border-collapse: collapse; }'
-            . '.kop-table td { vertical-align: middle; padding: 0; }'
-            . '.logo { height: 34px; max-width: 60px; }'
-            . '.inst-name { font-size: 13px; font-weight: bold; text-transform: uppercase; }'
-            . '.inst-addr { font-size: 9px; color: #333; }'
+            . InstitutionLetterhead::css()
             . 'h1 { font-size: 12px; text-align: center; margin: 4px 0 6px 0; letter-spacing: .4px; }'
             . '.sub { text-align: center; font-size: 9px; color: #555; margin-top: -3px; margin-bottom: 7px; }'
             . 'table.layout { width: 100%; border-collapse: collapse; }'
@@ -226,11 +215,7 @@ class BmnCardPdf
             . '.sigrow { width: 100%; border-collapse: collapse; margin-top: 6px; }'
             . '.sigrow td { width: 50%; vertical-align: top; font-size: 9px; }'
             . '</style></head><body>'
-            . '<div class="kop"><table class="kop-table"><tr>'
-            . '<td style="width:48px;">' . $logoHtml . '</td>'
-            . '<td><div class="inst-name">' . $esc($instName !== '' ? $instName : 'Satuan Kerja') . '</div>'
-            . ($instAddr !== '' ? '<div class="inst-addr">' . $esc($instAddr) . '</div>' : '')
-            . '</td></tr></table></div>'
+            . $kopHtml
             . '<h1>KARTU PERAWATAN BMN</h1>'
             . '<p class="sub">Kartu ini wajib menyertai aset. Pindai QR untuk melihat data terkini di sistem.</p>'
             . '<table class="layout"><tr>'

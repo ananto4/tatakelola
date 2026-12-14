@@ -1,7 +1,32 @@
 {
-    "build": 64,
-    "name": "1.0.63",
+    "build": 65,
+    "name": "1.0.64",
     "releases": [
+        {
+            "build": 65,
+            "name": "1.0.64",
+            "version": "2026-12-14",
+            "notes": "Kop dokumen PDF hybrid: teks+logo default dari Pengaturan Satker, opsi gambar kop penuh (maks 5 MB, fallback teks) untuk PDF Izin Keluar/Bon Persediaan/Kartu BMN/Rapat via InstitutionLetterhead; migrasi 000045",
+            "files": [
+                "README.md",
+                "app/Config/Routes.php",
+                "app/Controllers/BmnController.php",
+                "app/Controllers/ExitPermitController.php",
+                "app/Controllers/InstitutionController.php",
+                "app/Controllers/MeetingController.php",
+                "app/Controllers/StockController.php",
+                "app/Database/Migrations/2026-12-14-000045_AddLetterheadToInstitutionSettings.php",
+                "app/Helpers/institution_helper.php",
+                "app/Libraries/BmnCardPdf.php",
+                "app/Libraries/ExitPermitPdf.php",
+                "app/Libraries/InstitutionLetterhead.php",
+                "app/Libraries/MeetingDocumentPdf.php",
+                "app/Libraries/StockBonPdf.php",
+                "app/Models/InstitutionSettingModel.php",
+                "app/Views/home.php",
+                "app/Views/panel/institution/index.php"
+            ]
+        },
         {
             "build": 64,
             "name": "1.0.63",

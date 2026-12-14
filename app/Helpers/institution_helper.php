@@ -89,6 +89,22 @@ if (! function_exists('institution_logo_url')) {
     }
 }
 
+if (! function_exists('institution_letterhead_url')) {
+    /**
+     * URL pratinjau kop image satker (mode image). Kosong bila kop
+     * image belum diunggah. Dipakai pratinjau di Pengaturan Satker.
+     */
+    function institution_letterhead_url(): string
+    {
+        $path = institution('letterhead_path');
+        if ($path === '') {
+            return '';
+        }
+
+        return site_url('pengaturan/kop');
+    }
+}
+
 if (! function_exists('institution_location')) {
     /**
      * Titik kantor tersimpan (latitude/longitude/location_name).
