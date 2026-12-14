@@ -136,6 +136,36 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('(:num)/hapus', 'GenericDocumentController::delete/$1');
         $routes->get('(:num)/word', 'GenericDocumentController::word/$1');
     });
+    // Rapat — tanpa approval; undangan + absensi per rapat + notulen.
+    // Filter permission:meeting.manage,meeting.view (OR); aksi mengelola
+    // dicek ulang di controller dengan can('meeting.manage').
+    $routes->group('rapat', ['filter' => 'permission:meeting.manage,meeting.view'], static function ($routes) {
+        $routes->get('/', 'MeetingController::index');
+        $routes->get('tambah', 'MeetingController::create');
+        $routes->post('simpan', 'MeetingController::store');
+        $routes->get('tindak-lanjut.csv', 'MeetingController::followUpsCsv');
+        $routes->get('(:num)', 'MeetingController::show/$1');
+        $routes->get('(:num)/edit', 'MeetingController::edit/$1');
+        $routes->post('(:num)/update', 'MeetingController::update/$1');
+        $routes->post('(:num)/hapus', 'MeetingController::delete/$1');
+        $routes->post('(:num)/terbitkan-undangan', 'MeetingController::issueInvitation/$1');
+        $routes->post('(:num)/selesai', 'MeetingController::complete/$1');
+        $routes->post('(:num)/batalkan', 'MeetingController::cancel/$1');
+        $routes->post('(:num)/kehadiran', 'MeetingController::recordParticipantAttendance/$1');
+        $routes->post('(:num)/notulen/simpan', 'MeetingController::storeMinutes/$1');
+        $routes->post('(:num)/notulen/terbitkan', 'MeetingController::issueMinutes/$1');
+        $routes->post('(:num)/tindak-lanjut/update', 'MeetingController::updateFollowUp/$1');
+        $routes->post('(:num)/lampiran/simpan', 'MeetingController::storeAttachment/$1');
+        $routes->get('(:num)/lampiran/(:num)', 'MeetingController::downloadAttachment/$1/$2');
+        $routes->post('(:num)/lampiran/(:num)/hapus', 'MeetingController::deleteAttachment/$1/$2');
+        $routes->get('(:num)/undangan/word', 'MeetingController::invitationWord/$1');
+        $routes->get('(:num)/undangan/pdf', 'MeetingController::invitationPdf/$1');
+        $routes->get('(:num)/notulen/word', 'MeetingController::minutesWord/$1');
+        $routes->get('(:num)/notulen/pdf', 'MeetingController::minutesPdf/$1');
+        $routes->get('(:num)/daftar-hadir/pdf', 'MeetingController::attendancePdf/$1');
+        $routes->get('(:num)/daftar-hadir/word', 'MeetingController::attendanceWord/$1');
+        $routes->get('(:num)/daftar-hadir/csv', 'MeetingController::attendanceCsv/$1');
+    });
     $routes->get('/', 'Dashboard::index');
 
     // Kepegawaian

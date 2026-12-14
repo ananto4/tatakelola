@@ -448,6 +448,25 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                 </div>
             <?php endif; ?>
 
+
+            <?php if (can('meeting.manage', 'meeting.view')): ?>
+                <?php
+                $meetingKeys = ['meetings', 'meeting_followups'];
+                $meetingOpen = $hasActiveChild($meetingKeys);
+                ?>
+                <div class="nav-dropdown <?= $meetingOpen ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $meetingOpen ? 'true' : 'false' ?>">
+                        <span class="sidebar-group" style="margin:0; padding:0;">Rapat</span>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu Rapat">
+                            <?= $menuLink('meetings', site_url('panel/rapat'), 'Rapat') ?>
+                            <?= $menuLink('meeting_followups', site_url('panel/rapat/tindak-lanjut.csv'), 'Unduh Tindak Lanjut (CSV)') ?>
+                        </nav>
+                    </div>
+                </div>
+            <?php endif; ?>
             <?php if (can('number.manage')): ?>
                 <div class="nav-dropdown <?= $hasActiveChild(['numbering']) ? 'is-open has-active' : '' ?>">
                     <button class="nav-dropdown-toggle" type="button" aria-expanded="false">

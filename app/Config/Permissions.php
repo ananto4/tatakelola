@@ -56,6 +56,8 @@ class Permissions extends BaseConfig
         'number.manage'              => ['module' => 'Penomoran', 'label' => 'Mengelola pola penomoran dokumen, nilai segmen, dan menguji penerbitan nomor (tanpa approval)', 'roles' => ['hr_verifier']],
         'outgoing.manage'            => ['module' => 'Surat Keluar', 'label' => 'Mengelola surat keluar: draft, penerbitan nomor otomatis, dan cetak Word (tanpa approval)', 'roles' => ['hr_verifier']],
         'documents.manage'           => ['module' => 'Dokumen & SK', 'label' => 'Mengelola dokumen generik dan SK tahunan: jenis dokumen, draft, nomor manual/otomatis, masa berlaku, anggota, dan cetak Word (tanpa approval)', 'roles' => ['hr_verifier']],
+        'meeting.manage'             => ['module' => 'Rapat', 'label' => 'Mengelola rapat: undangan, sesi absensi rapat, notulen, dan tindak lanjut (tanpa approval)', 'roles' => ['hr_verifier']],
+        'meeting.view'               => ['module' => 'Rapat', 'label' => 'Melihat rapat yang mengundangnya, notulen peserta, dan memperbarui tindak lanjut sebagai PIC', 'roles' => ['employee', 'hr_verifier', 'approver']],
 
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],

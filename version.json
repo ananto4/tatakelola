@@ -1,7 +1,31 @@
 {
-    "build": 54,
-    "name": "1.0.53",
+    "build": 55,
+    "name": "1.0.54",
     "releases": [
+        {
+            "build": 55,
+            "name": "1.0.54",
+            "version": "2026-12-14",
+            "notes": "Modul Rapat (tanpa approval): undangan nomor manual/otomatis, jadwal & sesi absensi khusus per rapat (kind=rapat once, peserta dari undangan), kehadiran manual pihak luar, notulen nomor manual/otomatis, tindak lanjut PIC dengan notifikasi, lampiran materi privat, output undangan/notulen/daftar hadir PDF+Word dan CSV; permission meeting.manage + meeting.view",
+            "files": [
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/MeetingController.php",
+                "app/Database/Migrations/2026-12-14-000040_CreateMeetingsTables.php",
+                "app/Libraries/MeetingDocumentDocx.php",
+                "app/Libraries/MeetingDocumentPdf.php",
+                "app/Models/MeetingAgendaModel.php",
+                "app/Models/MeetingAttachmentModel.php",
+                "app/Models/MeetingMinuteItemModel.php",
+                "app/Models/MeetingMinutesModel.php",
+                "app/Models/MeetingModel.php",
+                "app/Models/MeetingParticipantModel.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/meetings/form.php",
+                "app/Views/panel/meetings/index.php",
+                "app/Views/panel/meetings/show.php"
+            ]
+        },
         {
             "build": 54,
             "name": "1.0.53",
