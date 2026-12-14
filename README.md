@@ -127,7 +127,7 @@ Alurnya:
 
 Setelah selesai, wizard **tertutup permanen**: penanda `writable/installed.lock` terbentuk dan `/install` diarahkan ke `/login`. Pada deploy lama yang sudah terpasang, lock dibuat otomatis saat pertama kali terdeteksi.
 
-Yang **tidak** dibuat wizard: kredensial bawaan, data pegawai SIMTEPA, dan struktur organisasi satker tertentu (lihat bagian *Seed Opsional*).
+Yang **tidak** dibuat wizard: kredensial bawaan, data pegawai contoh, dan struktur organisasi satker tertentu (lihat bagian *Seed Opsional*).
 
 ### 6. Instalasi manual via CLI (alternatif)
 
@@ -176,8 +176,8 @@ Seeder berikut bersifat **opsional dan berbasis kebutuhan satker** — jalankan 
 |---|---|---|
 | `UserSeeder` | Unit `SATKER_UTAMA`, jabatan `ADMIN_SYS`, akun pengembangan `admin` & `sdm` | **Hanya untuk pengembangan** — wajib ganti password; jangan dipakai di production |
 | `LeaveTypeSeeder` | 7 jenis cuti bawaan | Sudah dijalankan wizard instalasi |
-| `PaSengkangOrganizationSeeder` | 9 unit + jabatan struktur PA Sengkang | Khusus PA Sengkang; idempotent |
-| `PaSengkangPegawaiSeeder` | 36 pegawai PA Sengkang | Khusus PA Sengkang; **tidak membuat akun login** |
+| `OrganisasiSeeder` | 9 unit + 14 jabatan struktur generik satker | Idempotent; nama akar `Satuan Kerja` (ubah sesuai satker) |
+| `PegawaiSeeder` | 36 pegawai contoh **nama acak fiktif** (struktur jabatan/golongan tipikal pengadilan, unit/jabatan dibuat mandiri) | **Data sintetis** untuk pengembangan/demo; **tidak membuat akun login** |
 
 ```bash
 php spark db:seed NamaSeeder

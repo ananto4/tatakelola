@@ -10,6 +10,6 @@ class DatabaseSeeder extends Seeder
     {
         $this->call('UserSeeder');
         $this->call('LeaveTypeSeeder');
-        $this->call('PaSengkangOrganizationSeeder');
+        $this->call('OrganisasiSeeder');
     }
 }

@@ -290,10 +290,10 @@ class InstallerService
         $seeded = ['InstallSeeder'];
 
         if (! empty($payload['seed_organization'])) {
-            $org = new \App\Database\Seeds\PaSengkangOrganizationSeeder($config, $db);
+            $org = new \App\Database\Seeds\OrganisasiSeeder($config, $db);
             $org->setSilent(true);
             $org->run();
-            $seeded[] = 'PaSengkangOrganizationSeeder';
+            $seeded[] = 'OrganisasiSeeder';
         }
 
         // Samakan DB permission saat ini (roles bisa jadi baru dari migrasi).

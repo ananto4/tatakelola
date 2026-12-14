@@ -6,24 +6,25 @@ use CodeIgniter\CLI\CLI;
 use CodeIgniter\Database\Seeder;
 
 /**
- * Struktur organisasi Pengadilan Agama Sengkang (unit kerja & jabatan).
+ * Struktur organisasi generik satuan kerja (unit kerja & jabatan).
  *
  * Dasar: susunan kepaniteraan dan kesekretariatan pengadilan tingkat pertama menurut
  * Peraturan Mahkamah Agung Nomor 7 Tahun 2015 (Panitera, tiga Panitera Muda, Panitera Pengganti,
  * Jurusita; Sekretaris dan tiga Kepala Subbagian), ditambah pimpinan dan hakim.
  *
- * Cara menjalankan (terpisah dari DatabaseSeeder agar tidak memengaruhi instansi lain):
- *     php spark db:seed PaSengkangOrganizationSeeder
+ * Cara menjalankan:
+ *     php spark db:seed OrganisasiSeeder
  *
  * Aman dijalankan berulang: unit/jabatan yang kodenya sudah ada DILEWATI (tidak ditimpa),
  * sehingga perubahan yang sudah Anda lakukan lewat menu Unit & Jabatan tidak hilang.
  *
  * Yang perlu Anda sesuaikan setelah seeding (lihat SK / struktur resmi):
+ *   - Nama satuan kerja akar (diganti sesuai identitas satker Anda).
  *   - Eselon pada Panitera, Sekretaris, Panitera Muda, dan Kepala Subbagian (sengaja dikosongkan).
  *   - Jabatan Pelaksana (staf) per subbagian dan Panitera Pengganti/Jurusita sesuai kebutuhan.
  *   - Penanda "menerima delegasi PyB" (semua 0 secara bawaan).
  */
-class PaSengkangOrganizationSeeder extends Seeder
+class OrganisasiSeeder extends Seeder
 {
     /** Isi bila ingin kelas pengadilan tampil pada nama (mis. 'I B'); kosong = tanpa kelas. */
     private const KELAS = '';
@@ -31,16 +32,16 @@ class PaSengkangOrganizationSeeder extends Seeder
     public function run()
     {
         $now   = date('Y-m-d H:i:s');
-        $nama  = 'Pengadilan Agama Sengkang' . (self::KELAS !== '' ? ' Kelas ' . self::KELAS : '');
+        $nama  = 'Satuan Kerja' . (self::KELAS !== '' ? ' Kelas ' . self::KELAS : '');
 
         // kode => [nama, kode induk]
         $units = [
-            'PA_SENGKANG'              => [$nama, null],
-            'KEPANITERAAN'             => ['Kepaniteraan', 'PA_SENGKANG'],
+            'SATKER'                   => [$nama, null],
+            'KEPANITERAAN'             => ['Kepaniteraan', 'SATKER'],
             'KEPANITERAAN_PERMOHONAN'  => ['Kepaniteraan Muda Permohonan', 'KEPANITERAAN'],
             'KEPANITERAAN_GUGATAN'     => ['Kepaniteraan Muda Gugatan', 'KEPANITERAAN'],
             'KEPANITERAAN_HUKUM'       => ['Kepaniteraan Muda Hukum', 'KEPANITERAAN'],
-            'KESEKRETARIATAN'          => ['Kesekretariatan', 'PA_SENGKANG'],
+            'KESEKRETARIATAN'          => ['Kesekretariatan', 'SATKER'],
             'SUBBAG_PTIP'              => ['Subbagian Perencanaan, Teknologi Informasi, dan Pelaporan', 'KESEKRETARIATAN'],
             'SUBBAG_KEPEGAWAIAN'       => ['Subbagian Kepegawaian, Organisasi, dan Tata Laksana', 'KESEKRETARIATAN'],
             'SUBBAG_UMUM_KEUANGAN'     => ['Subbagian Umum dan Keuangan', 'KESEKRETARIATAN'],
@@ -49,9 +50,9 @@ class PaSengkangOrganizationSeeder extends Seeder
         // kode => [nama, kode unit, kode jabatan atasan, pimpinan unit?, eselon/jenjang, urutan]
         // Atasan = jabatan yang menjadi atasan langsung pada alur persetujuan cuti.
         $positions = [
-            'KETUA'                 => ['Ketua', 'PA_SENGKANG', null, 1, 'JF', 1],
-            'WAKIL_KETUA'           => ['Wakil Ketua', 'PA_SENGKANG', 'KETUA', 0, 'JF', 2],
-            'HAKIM'                 => ['Hakim', 'PA_SENGKANG', 'KETUA', 0, 'JF', 3],
+            'KETUA'                 => ['Ketua', 'SATKER', null, 1, 'JF', 1],
+            'WAKIL_KETUA'           => ['Wakil Ketua', 'SATKER', 'KETUA', 0, 'JF', 2],
+            'HAKIM'                 => ['Hakim', 'SATKER', 'KETUA', 0, 'JF', 3],
 
             'PANITERA'              => ['Panitera', 'KEPANITERAAN', 'KETUA', 1, null, 4],
             'PANMUD_PERMOHONAN'     => ['Panitera Muda Permohonan', 'KEPANITERAAN_PERMOHONAN', 'PANITERA', 1, null, 5],

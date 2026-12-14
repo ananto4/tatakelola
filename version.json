@@ -1,7 +1,24 @@
 {
-    "build": 56,
-    "name": "1.0.55",
+    "build": 57,
+    "name": "1.0.56",
     "releases": [
+        {
+            "build": 57,
+            "name": "1.0.56",
+            "version": "2026-12-14",
+            "notes": "Rename seeder PA Sengkang menjadi generik: PegawaiSeeder (36 pegawai nama acak fiktif, unit/jabatan generik mandiri) + OrganisasiSeeder (9 unit/14 jabatan); perbarui InstallerService & DatabaseSeeder; hapus PaSengkangPegawaiSeeder & PaSengkangOrganizationSeeder",
+            "files": [
+                "README.md",
+                "app/Database/Seeds/DatabaseSeeder.php",
+                "app/Database/Seeds/OrganisasiSeeder.php",
+                "app/Database/Seeds/PegawaiSeeder.php",
+                "app/Libraries/InstallerService.php"
+            ],
+            "removed": [
+                "app/Database/Seeds/PaSengkangOrganizationSeeder.php",
+                "app/Database/Seeds/PaSengkangPegawaiSeeder.php"
+            ]
+        },
         {
             "build": 56,
             "name": "1.0.55",
