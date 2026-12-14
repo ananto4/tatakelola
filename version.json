@@ -1,7 +1,17 @@
 {
-    "build": 57,
-    "name": "1.0.56",
+    "build": 58,
+    "name": "1.0.57",
     "releases": [
+        {
+            "build": 58,
+            "name": "1.0.57",
+            "version": "2026-12-14",
+            "notes": "Update README bagian Seeder: pisahkan jalur wizard (InstallSeeder + OrganisasiSeeder opsional) vs CLI demo (DatabaseSeeder/UserSeeder/LeaveTypeSeeder/OrganisasiSeeder/PegawaiSeeder), kredensial pengembangan, idempotensi, migrasi nama seeder lama; generikkan label checkbox organisasi di wizard instalasi",
+            "files": [
+                "README.md",
+                "app/Views/install/form.php"
+            ]
+        },
         {
             "build": 57,
             "name": "1.0.56",

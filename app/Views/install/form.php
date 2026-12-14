@@ -151,7 +151,7 @@ $err = static function (string $key) use ($errors): string {
         </div>
         <label style="display:flex; gap:.5rem; align-items:flex-start; margin-top:.8rem;">
             <input type="checkbox" name="seed_organization" value="1" style="margin-top:.2rem;">
-            <span>Seed struktur organisasi bawaan (9 unit + 14 jabatan, untuk Pengadilan Agama Sengkang)</span>
+            <span>Seed struktur organisasi bawaan (9 unit + 14 jabatan generik satuan kerja)</span>
         </label>
     </div>
 
