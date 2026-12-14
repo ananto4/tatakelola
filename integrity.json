@@ -1,6 +1,6 @@
 {
-    "build": 68,
-    "name": "1.0.67",
+    "build": 69,
+    "name": "1.0.68",
     "files": {
         ".gitignore": "3cd99d78c0b1266148e1f5b2ebb49e57b15860a346f27405050582da784edf3e",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -277,7 +277,7 @@
         "app/Views/install/form.php": "af5ca2df9455810b35c93e0521efab2e94441a3c3facc9b325ac34349d0cfaaa",
         "app/Views/install/requirements.php": "8dcd2cd49ad9435d89dba14064d3d6c2f2b047bb14a6aa58b9d5095ce3b79af4",
         "app/Views/layouts/install.php": "2e05186afe6f00aaac617ce5845b3e1050723756deefb601ca5cc08ba8b6b6a0",
-        "app/Views/layouts/panel.php": "a05b1403eb9281013b607bd82a2ed6c6c5416c16168e11f9b846761c312f895b",
+        "app/Views/layouts/panel.php": "3670c287613205b80d230088defe4fec00164ba0a080247ee46266e38ca5ca49",
         "app/Views/panel/adjustments/detail.php": "46086bc3ec0231cbf2b99bd732c6c7c2b5b3ff428efa77f045adaf60b2539b56",
         "app/Views/panel/adjustments/index.php": "a083ae9a9a5c7e29aa57d9e0a4bd8fde4f0dedcd2b379347676c69091679005d",
         "app/Views/panel/approvals/detail.php": "76e4ecd33b8a2ac5dbcf3160b868a082a563be6cebc64348c24d6f3bd5f5f658",

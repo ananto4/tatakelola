@@ -276,7 +276,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             </form>
 
             <?php
-            $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals', 'notifications', 'profile'];
+            $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals', 'exit_permits', 'notifications', 'profile'];
             $mainOpen = $hasActiveChild($mainKeys);
             $notifUnreadMenu = unread_notifications_count();
             $pendingApprovalsMenu = can('leave.approval.access') ? pending_approvals_count() : 0;
@@ -307,6 +307,9 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                                 <?php endif; ?>
                             </a>
                         <?php endif; ?>
+                        <?php if (can('exitpermit.request', 'exitpermit.approve', 'exitpermit.report')): ?>
+                            <?= $menuLink('exit_permits', site_url('panel/izin-keluar'), 'Izin Keluar Kantor') ?>
+                        <?php endif; ?>
                         <a class="sidebar-link<?= $activeMenu === 'notifications' ? ' active' : '' ?>"
                            href="<?= esc(site_url('panel/notifikasi')) ?>"
                            data-menu-item data-menu-label="notifikasi"
@@ -322,9 +325,9 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                 </div>
             </div>
 
-            <?php if (can('attendance.checkin', 'attendance.schedule.manage', 'attendance.session.manage', 'attendance.report.view', 'exitpermit.request', 'exitpermit.approve', 'exitpermit.report')): ?>
+            <?php if (can('attendance.checkin', 'attendance.schedule.manage', 'attendance.session.manage', 'attendance.report.view')): ?>
                 <?php
-                $attKeys = ['attendance_mine', 'attendance_schedules', 'attendance_report', 'exit_permits', 'exit_permits_create', 'exit_permits_monitor'];
+                $attKeys = ['attendance_mine', 'attendance_schedules', 'attendance_report'];
                 $attOpen = $hasActiveChild($attKeys);
                 ?>
                 <div class="nav-dropdown <?= $attOpen ? 'is-open has-active' : '' ?>">
@@ -337,12 +340,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                             <?php if (can('attendance.checkin')): ?>
                                 <?= $menuLink('attendance_mine', site_url('panel/absensi'), 'Absensi Saya') ?>
                             <?php endif; ?>
-                            <?php if (can('exitpermit.request', 'exitpermit.approve', 'exitpermit.report')): ?>
-                                <?= $menuLink('exit_permits', site_url('panel/izin-keluar'), 'Izin Keluar Kantor') ?>
-                            <?php endif; ?>
-                            <?php if (can('exitpermit.report')): ?>
-                                <?= $menuLink('exit_permits_monitor', site_url('panel/izin-keluar/pantau'), 'Pantau Izin Keluar') ?>
-                            <?php endif; ?>
+
                             <?php if (can('attendance.schedule.manage')): ?>
                                 <?= $menuLink('attendance_schedules', site_url('panel/absensi/jadwal'), 'Jadwal &amp; Sesi') ?>
                             <?php endif; ?>

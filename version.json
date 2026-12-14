@@ -1,7 +1,16 @@
 {
-    "build": 68,
-    "name": "1.0.67",
+    "build": 69,
+    "name": "1.0.68",
     "releases": [
+        {
+            "build": 69,
+            "name": "1.0.68",
+            "version": "2026-12-14",
+            "notes": "Pindahkan menu Izin Keluar Kantor ke Menu Utama tepat di bawah Persetujuan Cuti (keluar dari grup Absensi; link Pantau Izin Keluar Keluar dihapus dari sidebar, halaman pantau tetap lewat route &permission exitpermit.report): perbarui mainKeys agar grup terbuka saat halaman izin keluar aktif",
+            "files": [
+                "app/Views/layouts/panel.php"
+            ]
+        },
         {
             "build": 68,
             "name": "1.0.67",
