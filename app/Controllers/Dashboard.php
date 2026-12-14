@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\AttendanceService;
 use App\Libraries\VersionCheck;
 use App\Models\AnnualLeaveBalanceModel;
 use CodeIgniter\Controller;
@@ -185,6 +186,12 @@ class Dashboard extends Controller
                 || $meetingSummary['myFollowup'] > 0;
         }
 
+        // Status cuti hari ini untuk pegawai yang login (ditampilkan di Dashboard).
+        $leaveToday = ['on_leave' => false, 'has_pending' => false, 'approved' => [], 'pending' => []];
+        if ($employeeId) {
+            $leaveToday = (new AttendanceService())->leaveStatusToday((int) $employeeId, date('Y-m-d'));
+        }
+
         return view('panel/dashboard', [
             'title'                => 'Dashboard — Tata Kelola',
             'pageHeading'          => 'Dashboard Tata Kelola',
@@ -195,6 +202,7 @@ class Dashboard extends Controller
             'pendingApprovalCount' => $pendingApprovalCount,
             'activeEmployeesCount' => $activeEmployeesCount,
             'recentRequests'       => $recentRequests,
+            'leaveToday'           => $leaveToday,
             'meetingSummary'       => $meetingSummary,
             'versionInfo'          => $versionInfo,
             'serverNow'            => date('Y-m-d H:i:s'),

@@ -49,6 +49,7 @@ class AttendanceController extends Controller
         $today      = date('Y-m-d');
         $schedules  = $this->todaySchedulesFor($employeeId, $today);
         $histories  = $this->history($employeeId, 7);
+        $leaveToday = $this->svc()->leaveStatusToday($employeeId, $today);
 
         return view('panel/attendance/mine', [
             'title'       => 'Absensi Saya — Tata Kelola',
@@ -57,6 +58,7 @@ class AttendanceController extends Controller
             'today'       => $today,
             'schedules'   => $schedules,
             'histories'   => $histories,
+            'leaveToday'  => $leaveToday,
             'statusLabels' => AttendanceRecordModel::statusLabels(),
             'serverNow'     => date('Y-m-d H:i:s'),
             'serverTimezone' => app_timezone(),

@@ -1,7 +1,20 @@
 {
-    "build": 60,
-    "name": "1.0.59",
+    "build": 61,
+    "name": "1.0.60",
     "releases": [
+        {
+            "build": 61,
+            "name": "1.0.60",
+            "version": "2026-12-14",
+            "notes": "Status cuti hari ini di Dashboard & Absensi Saya; helper AttendanceService::leaveStatusToday",
+            "files": [
+                "app/Controllers/AttendanceController.php",
+                "app/Controllers/Dashboard.php",
+                "app/Libraries/AttendanceService.php",
+                "app/Views/panel/attendance/mine.php",
+                "app/Views/panel/dashboard.php"
+            ]
+        },
         {
             "build": 60,
             "name": "1.0.59",

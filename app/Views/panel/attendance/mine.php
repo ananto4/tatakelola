@@ -43,6 +43,43 @@
     </div>
 </section>
 
+<?php if (! empty($leaveToday) && (! empty($leaveToday['on_leave']) || ! empty($leaveToday['has_pending']))): ?>
+<?php
+$leaveStatusLabels = [
+    'pending_supervisor' => 'Menunggu Atasan',
+    'pending_hr'         => 'Persetujuan Atasan',
+    'pending_approver'   => 'Persetujuan Pimpinan',
+    'approved'           => 'Disetujui',
+];
+?>
+<section class="card att-card" style="margin-bottom: 1.25rem; <?= ! empty($leaveToday['on_leave']) ? 'background:#fffbeb; border:1px solid #f59e0b;' : '' ?>" aria-label="Status Cuti Hari Ini">
+    <h2 style="margin: 0; font-size: 1.05rem;">
+        <?= ! empty($leaveToday['on_leave']) ? 'Status Hari Ini: Sedang Cuti (Disetujui)' : 'Ada Pengajuan Cuti yang Masih Diproses' ?>
+    </h2>
+    <?php if (! empty($leaveToday['on_leave'])): ?>
+        <p style="margin: 0.35rem 0 0; font-size: 0.9rem; color: var(--text-muted);">
+            Anda sedang cuti disetujui hari ini, sehingga tidak terdaftar sebagai peserta sesi absensi.
+            Karena itu jadwal absensi hari ini tidak ditampilkan di sini. Jadwal akan kembali muncul setelah masa cuti berakhir.
+        </p>
+    <?php else: ?>
+        <p style="margin: 0.35rem 0 0; font-size: 0.9rem; color: var(--text-muted);">
+            Pengajuan cuti Anda untuk hari ini masih menunggu proses persetujuan. Selama belum disetujui, Anda tetap terdaftar sebagai peserta absensi.
+        </p>
+    <?php endif; ?>
+    <ul style="margin: 0.6rem 0 0; padding-left: 1.1rem;">
+        <?php foreach (array_merge($leaveToday['approved'] ?? [], $leaveToday['pending'] ?? []) as $lv): ?>
+            <li style="margin-bottom: 0.35rem; font-size: 0.9rem;">
+                <strong><?= esc((string) ($lv['leave_type_name'] ?? 'Cuti')) ?></strong>
+                &mdash; <?= esc((string) ($lv['start_date'] ?? '-')) ?> s/d <?= esc((string) ($lv['end_date'] ?? '-')) ?>
+                <?php if (! empty($lv['request_number'])): ?> &bull; <code><?= esc((string) $lv['request_number']) ?></code><?php endif; ?>
+                &bull; <span class="att-badge <?= ($lv['status'] ?? '') === 'approved' ? 'att-badge-ok' : 'att-badge-late' ?>"><?= esc($leaveStatusLabels[$lv['status'] ?? ''] ?? (string) ($lv['status'] ?? '')) ?></span>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+    <p style="margin: 0.6rem 0 0;"><a href="<?= site_url('panel/cuti') ?>">Lihat Cuti Saya</a></p>
+</section>
+<?php endif; ?>
+
 <?php if (empty($schedules)): ?>
     <section class="card att-card">
         <p style="margin: 0; color: var(--text-muted); text-align: center; padding: 1.5rem 0;">Tidak ada jadwal absensi untuk Anda hari ini.</p>

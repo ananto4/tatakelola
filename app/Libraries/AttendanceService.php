@@ -290,6 +290,52 @@ class AttendanceService
         return array_map(static fn (array $r): int => (int) $r['id'], $rows);
     }
 
+    /**
+     * Ringkasan status cuti seorang pegawai pada tanggal tertentu.
+     *
+     * Dipakai Dashboard dan Absensi Saya agar pegawai memahami mengapa
+     * jadwal absensi bisa tidak muncul: peserta yang sedang cuti disetujui
+     * memang dikecualikan saat pembuatan sesi.
+     *
+     * @return array{on_leave:bool,has_pending:bool,approved:list<array<string,mixed>>,pending:list<array<string,mixed>>}
+     */
+    public function leaveStatusToday(int $employeeId, ?string $date = null): array
+    {
+        if ($employeeId <= 0) {
+            return ['on_leave' => false, 'has_pending' => false, 'approved' => [], 'pending' => []];
+        }
+
+        $date ??= date('Y-m-d');
+
+        $base = fn () => $this->db->table('leave_requests lr')
+            ->select('lr.id, lr.request_number, lr.start_date, lr.end_date, lr.status, lt.name AS leave_type_name')
+            ->join('leave_types lt', 'lt.id = lr.leave_type_id', 'left')
+            ->where('lr.employee_id', $employeeId)
+            ->where('lr.start_date <=', $date)
+            ->where('lr.end_date >=', $date);
+
+        $approved = $base()
+            ->where('lr.status', 'approved')
+            ->orderBy('lr.start_date', 'ASC')
+            ->orderBy('lr.id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $pending = $base()
+            ->whereIn('lr.status', ['pending_supervisor', 'pending_hr', 'pending_approver'])
+            ->orderBy('lr.start_date', 'ASC')
+            ->orderBy('lr.id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return [
+            'on_leave'    => $approved !== [],
+            'has_pending' => $pending !== [],
+            'approved'    => $approved,
+            'pending'     => $pending,
+        ];
+    }
+
     /* ------------------------------------------------------------------
      | QR token
      * ------------------------------------------------------------------ */

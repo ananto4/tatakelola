@@ -21,6 +21,51 @@
     </div>
 </section>
 
+<?php if (! empty($leaveToday) && (! empty($leaveToday['on_leave']) || ! empty($leaveToday['has_pending']))): ?>
+<?php
+$leaveStatusLabels = [
+    'pending_supervisor' => ['badge-warning', 'Menunggu Atasan'],
+    'pending_hr'         => ['badge-warning', 'Persetujuan Atasan'],
+    'pending_approver'   => ['badge-warning', 'Persetujuan Pimpinan'],
+    'approved'           => ['badge-success', 'Disetujui'],
+];
+?>
+<section class="card" style="margin-bottom: 1.25rem; <?= ! empty($leaveToday['on_leave']) ? 'background:#fffbeb; border:1px solid #f59e0b;' : '' ?>" aria-label="Status Cuti Hari Ini">
+    <div class="flex-between wrap gap-2" style="align-items:flex-start;">
+        <div style="flex:1 1 320px;">
+            <h2 style="margin: 0; font-size: 1.05rem;">
+                <?= ! empty($leaveToday['on_leave']) ? 'Status Hari Ini: Sedang Cuti (Disetujui)' : 'Ada Pengajuan Cuti yang Masih Diproses' ?>
+            </h2>
+            <?php if (! empty($leaveToday['on_leave'])): ?>
+                <p style="margin: 0.35rem 0 0; font-size: 0.9rem; color: var(--text-muted);">
+                    Anda sedang cuti disetujui hari ini, sehingga tidak terdaftar sebagai peserta sesi absensi hari ini.
+                    Jadwal absensi akan kembali muncul setelah masa cuti berakhir.
+                </p>
+            <?php else: ?>
+                <p style="margin: 0.35rem 0 0; font-size: 0.9rem; color: var(--text-muted);">
+                    Pengajuan cuti Anda untuk hari ini masih menunggu proses persetujuan.
+                </p>
+            <?php endif; ?>
+            <ul style="margin: 0.6rem 0 0; padding-left: 1.1rem;">
+                <?php foreach (array_merge($leaveToday['approved'] ?? [], $leaveToday['pending'] ?? []) as $lv): ?>
+                    <?php [$lvBadge, $lvLabel] = $leaveStatusLabels[$lv['status'] ?? ''] ?? ['badge-primary', (string) ($lv['status'] ?? '')]; ?>
+                    <li style="margin-bottom: 0.35rem; font-size: 0.9rem;">
+                        <strong><?= esc((string) ($lv['leave_type_name'] ?? 'Cuti')) ?></strong>
+                        &mdash; <?= esc((string) ($lv['start_date'] ?? '-')) ?> s/d <?= esc((string) ($lv['end_date'] ?? '-')) ?>
+                        <?php if (! empty($lv['request_number'])): ?> &bull; <code><?= esc((string) $lv['request_number']) ?></code><?php endif; ?>
+                        <span class="badge <?= esc($lvBadge, 'attr') ?>"><?= esc($lvLabel) ?></span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/absensi') ?>">Absensi Saya</a>
+            <a class="btn btn-primary btn-sm" href="<?= site_url('panel/cuti') ?>">Cuti Saya</a>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+
 <?php if (session()->getFlashdata('success')): ?>
     <div class="alert alert-success" role="alert">
         <?= esc((string) session()->getFlashdata('success')) ?>
