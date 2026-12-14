@@ -172,11 +172,11 @@ php spark permissions:sync
 
 ### 7. Seeder
 
-Ada dua jalur seed: **wizard instalasi** (disarankan untuk production) dan **CLI manual** (untuk pengembangan/demo atau instalasi manual). Jangan mencampur akun bawaan pengembangan ke production.
+Ada dua jalur seed: **wizard instalasi** (disarankan untuk production) dan **CLI manual** (untuk pengembangan/demo atau instalasi manual). Akun login production hanya dibuat lewat wizard instalasi.
 
 #### 7.1 Seed yang dijalankan wizard instalasi
 
-Wizard menjalankan `InstallSeeder` dari payload form — **bukan** `UserSeeder`:
+Wizard menjalankan `InstallSeeder` dari payload form:
 
 - unit sistem `SATKER_UTAMA` dan jabatan `ADMIN_SYS` bila belum ada;
 - 7 jenis cuti bawaan melalui `LeaveTypeSeeder`;
@@ -191,20 +191,16 @@ Jalankan hanya yang relevan. Semua seeder di bawah **idempoten untuk data yang s
 
 | Seeder | Isi | Kapan dipakai / catatan |
 |---|---|---|
-| `DatabaseSeeder` | Memanggil berurutan `UserSeeder`, `LeaveTypeSeeder`, `OrganisasiSeeder` | Jalan pintas pengembangan. **Jangan dipakai di production** karena `UserSeeder` membuat akun bawaan `admin` dan `sdm` |
-| `UserSeeder` | Unit `SATKER_UTAMA`, jabatan `ADMIN_SYS`, pegawai administrator, serta akun pengembangan `admin` & `sdm` (`admin`/`Admin@2026`, `sdm`/`Sdm@2026`; keduanya wajib ganti kata sandi) | **Hanya pengembangan lokal/demo.** Jangan jalankan di production; production memakai akun dari wizard/`InstallSeeder` |
+| `DatabaseSeeder` | Memanggil berurutan `LeaveTypeSeeder`, `OrganisasiSeeder` (tanpa membuat akun login) | Jalan pintas pengembangan/instalasi manual. Akun admin production tetap berasal dari wizard/`InstallSeeder` |
 | `LeaveTypeSeeder` | 7 jenis cuti bawaan: `CT`, `CB`, `CS`, `CM`, `CAP`, `CLTN`, `CHJ` | Sudah dijalankan wizard melalui `InstallSeeder`; jalankan manual hanya bila database dibuat di luar wizard |
 | `OrganisasiSeeder` | 9 unit generik (`SATKER`, Kepaniteraan, Kesekretariatan, 3 Subbagian, dst.) + 14 jabatan (Ketua s.d. Kepala Subbagian) | Struktur tipikal pengadilan tingkat pertama, bukan data satker tertentu. Nama akar bawaan `Satuan Kerja` — ubah sesuai identitas satker. Eselon Panitera/Sekretaris/Panitera Muda/Kasubbag sengaja kosong dan perlu disesuaikan dari SK struktur resmi |
-| `PegawaiSeeder` | 36 pegawai contoh dengan **nama, gelar, dan NIP fiktif**, lengkap dengan golongan, jenis kepegawaian (PNS/PPPK), tanggal pengangkatan, dan `system_role`. Bila unit/jabatan generik belum ada, seeder ini membuatnya sendiri (9 unit + 20 jabatan termasuk 6 jabatan fungsional/pelaksana pendukung), sehingga tidak bergantung pada `OrganisasiSeeder` | **Data sintetis untuk pengembangan/demo dan pengujian alur.** Ketua contoh berperan `approver`, Kasubbag Kepegawaian contoh berperan `hr_verifier`. Seeder ini **tidak membuat akun login** (`users`) — tautkan/buat akun menyusul lewat menu Users bila pegawai contoh perlu bisa login, atau koreksi datanya lewat menu Pegawai |
 
 ```bash
-# Contoh urutan CLI untuk demo lokal (setelah migrate + permissions:sync):
-php spark db:seed DatabaseSeeder    # akun pengembangan + jenis cuti + organisasi
-php spark db:seed PegawaiSeeder     # 36 pegawai contoh fiktif (mandiri; tidak membuat login)
+# Contoh urutan CLI untuk instalasi manual/demo lokal (setelah migrate + permissions:sync):
+php spark db:seed DatabaseSeeder    # jenis cuti + organisasi (tidak membuat akun login)
 
 # Atau jalankan satu per satu sesuai kebutuhan:
 php spark db:seed OrganisasiSeeder
-php spark db:seed PegawaiSeeder
 php spark db:seed LeaveTypeSeeder
 ```
 

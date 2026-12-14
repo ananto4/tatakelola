@@ -1,7 +1,21 @@
 {
-    "build": 69,
-    "name": "1.0.68",
+    "build": 70,
+    "name": "1.0.69",
     "releases": [
+        {
+            "build": 70,
+            "name": "1.0.69",
+            "version": "2026-12-14",
+            "notes": "Hapus seeder UserSeeder & PegawaiSeeder: DatabaseSeeder kini hanya LeaveType+Organisasi (tanpa akun login bawaan; akun production hanya dari wizard InstallSeeder), README bagian Seeder diselaraskan",
+            "files": [
+                "README.md",
+                "app/Database/Seeds/DatabaseSeeder.php"
+            ],
+            "removed": [
+                "app/Database/Seeds/PegawaiSeeder.php",
+                "app/Database/Seeds/UserSeeder.php"
+            ]
+        },
         {
             "build": 69,
             "name": "1.0.68",
