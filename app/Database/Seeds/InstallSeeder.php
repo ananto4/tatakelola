@@ -12,7 +12,7 @@ use CodeIgniter\Database\Seeder;
  * melalui Seeder::setParams(). Idempotent: aman dipanggil ulang saat
  * proses instalasi dilanjutkan setelah gagal di tengah.
  *
- * SENGAJA tidak membuat akun bawaan UserSeeder (admin/Admin@2026, sdm):
+ * SENGAJA tidak membuat akun login bawaan apa pun:
  * kredensial produksi hanya berasal dari form instalasi.
  */
 class InstallSeeder extends Seeder
