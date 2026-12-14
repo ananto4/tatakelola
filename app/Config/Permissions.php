@@ -58,6 +58,8 @@ class Permissions extends BaseConfig
         'documents.manage'           => ['module' => 'Dokumen & SK', 'label' => 'Mengelola dokumen generik dan SK tahunan: jenis dokumen, draft, nomor manual/otomatis, masa berlaku, anggota, dan cetak Word (tanpa approval)', 'roles' => ['hr_verifier']],
         'meeting.manage'             => ['module' => 'Rapat', 'label' => 'Mengelola rapat: undangan, sesi absensi rapat, notulen, dan tindak lanjut (tanpa approval)', 'roles' => ['hr_verifier']],
         'meeting.view'               => ['module' => 'Rapat', 'label' => 'Melihat rapat yang mengundangnya, notulen peserta, dan memperbarui tindak lanjut sebagai PIC', 'roles' => ['employee', 'hr_verifier', 'approver']],
+        'stock.manage'               => ['module' => 'Persediaan', 'label' => 'Mengelola persediaan: gudang, item, penerimaan, verifikasi & reservasi, pengeluaran/tanda terima, opname, disposal, dan laporan (tanpa approval)', 'roles' => ['hr_verifier']],
+        'stock.request'              => ['module' => 'Persediaan', 'label' => 'Mengajukan permintaan persediaan (bon) sendiri dan mencetak bon permintaan/tanda terima miliknya', 'roles' => ['employee', 'hr_verifier', 'approver']],
 
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],

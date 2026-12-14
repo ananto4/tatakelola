@@ -166,6 +166,56 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('(:num)/daftar-hadir/word', 'MeetingController::attendanceWord/$1');
         $routes->get('(:num)/daftar-hadir/csv', 'MeetingController::attendanceCsv/$1');
     });
+    // Persediaan — tanpa approval berjenjang; route grup permission:stock.manage,stock.request (OR).
+    // Aksi mengelola/penerimaan/reservasi/pengeluaran dicek ulang di controller dengan can('stock.manage').
+    $routes->group('persediaan', ['filter' => 'permission:stock.manage,stock.request'], static function ($routes) {
+        // Master & stok (pengelola)
+        $routes->get('/', 'StockController::index');
+        $routes->get('gudang', 'StockController::locations');
+        $routes->get('gudang/tambah', 'StockController::createLocation');
+        $routes->post('gudang/simpan', 'StockController::storeLocation');
+        $routes->get('gudang/(:num)/edit', 'StockController::editLocation/$1');
+        $routes->post('gudang/(:num)/update', 'StockController::updateLocation/$1');
+        $routes->get('barang', 'StockController::items');
+        $routes->get('barang/tambah', 'StockController::createItem');
+        $routes->post('barang/simpan', 'StockController::storeItem');
+        $routes->get('barang/(:num)/edit', 'StockController::editItem/$1');
+        $routes->post('barang/(:num)/update', 'StockController::updateItem/$1');
+        $routes->get('barang/(:num)/kartu-stok', 'StockController::stockCard/$1');
+        $routes->get('barang/(:num)/kartu-stok.csv', 'StockController::stockCardCsv/$1');
+        // Penerimaan
+        $routes->get('penerimaan/tambah', 'StockController::createReceipt');
+        $routes->post('penerimaan/simpan', 'StockController::storeReceipt');
+        $routes->get('penerimaan/(:num)', 'StockController::showReceipt/$1');
+        // Permintaan (bon)
+        $routes->get('permintaan', 'StockController::requests');
+        $routes->get('permintaan/tambah', 'StockController::createRequest');
+        $routes->post('permintaan/simpan', 'StockController::storeRequest');
+        $routes->get('permintaan/(:num)', 'StockController::showRequest/$1');
+        $routes->get('permintaan/(:num)/edit', 'StockController::editRequest/$1');
+        $routes->post('permintaan/(:num)/update', 'StockController::updateRequest/$1');
+        $routes->post('permintaan/(:num)/ajukan', 'StockController::submitRequest/$1');
+        $routes->post('permintaan/(:num)/verifikasi', 'StockController::verifyRequest/$1');
+        $routes->post('permintaan/(:num)/siapkan', 'StockController::prepareRequest/$1');
+        $routes->post('permintaan/(:num)/keluarkan', 'StockController::issueRequest/$1');
+        $routes->post('permintaan/(:num)/kembalikan', 'StockController::returnRequest/$1');
+        $routes->post('permintaan/(:num)/tolak', 'StockController::rejectRequest/$1');
+        $routes->post('permintaan/(:num)/batalkan', 'StockController::cancelRequest/$1');
+        // Cetak bon
+        $routes->get('permintaan/(:num)/bon/pdf', 'StockController::bonPdf/$1');
+        $routes->get('permintaan/(:num)/bon/word', 'StockController::bonWord/$1');
+        $routes->get('permintaan/(:num)/tanda-terima/pdf', 'StockController::receiptPdf/$1');
+        $routes->get('permintaan/(:num)/tanda-terima/word', 'StockController::receiptWord/$1');
+        // Opname & disposal
+        $routes->get('opname', 'StockController::opnames');
+        $routes->get('opname/tambah', 'StockController::createOpname');
+        $routes->post('opname/simpan', 'StockController::storeOpname');
+        $routes->get('opname/(:num)', 'StockController::showOpname/$1');
+        $routes->post('opname/(:num)/posting', 'StockController::postOpname/$1');
+        $routes->get('penghapusan/tambah', 'StockController::createDisposal');
+        $routes->post('penghapusan/simpan', 'StockController::storeDisposal');
+        $routes->get('persediaan.csv', 'StockController::inventoryCsv');
+    });
     $routes->get('/', 'Dashboard::index');
 
     // Kepegawaian

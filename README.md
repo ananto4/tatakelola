@@ -1,6 +1,6 @@
 # Tata Kelola
 
-Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & persetujuan cuti, absensi, penerbitan Surat Izin Cuti resmi, serta modul pendukung operasional (BMN, Surat Tugas & SPPD, Penomoran, Surat Keluar, Dokumen & SK, dan Rapat). Dibangun dengan **CodeIgniter 4** dan **PHP 8.2+**, dirancang ringan dan dapat berjalan di VPS/shared hosting dengan document root di `public/`.
+Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & persetujuan cuti, absensi, penerbitan Surat Izin Cuti resmi, serta modul pendukung operasional (BMN, Persediaan, Surat Tugas & SPPD, Penomoran, Surat Keluar, Dokumen & SK, dan Rapat). Dibangun dengan **CodeIgniter 4** dan **PHP 8.2+**, dirancang ringan dan dapat berjalan di VPS/shared hosting dengan document root di `public/`.
 
 ## Gambaran Aplikasi
 
@@ -17,6 +17,7 @@ Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & per
 - **Surat Izin Cuti & PDF Resmi**: setelah disetujui final, petugas berizin (`leave.permit.issue`) menerbitkan surat dengan **penomoran manual yang terkunci** (nomor unik, tidak dapat diubah/di-edit). PDF digenerate di server (Dompdf) mengikuti struktur formulir Word seksi I–VIII, dengan pilihan kertas **Folio (F4, default)** atau **A4** per surat — keduanya pas 1 halaman — disimpan privat beserta SHA-256 dan dapat diunduh/dicetak dari panel. Setiap surat memiliki QR verifikasi publik di `/verify-leave/{token}` (tanpa NIP); semua upaya verifikasi tercatat di log.
 - **Modul Absensi**: satu modul dengan pola Jadwal → Sesi untuk 4 jenis kegiatan — *rapat* (tanggal ditentukan, buka manual oleh Penanggung Jawab/PJ), *masuk–keluar*, *apel pagi*, dan *apel sore* (mingguan, hari ditentukan). Metode per jadwal dapat berupa geolokasi saja (radius custom 10–5.000 m, default 100 m, **auto-open** mengikuti jendela waktu), QR saja (**tanpa GPS/radius**, cukup pindai token QR — statis atau rotating tiap 60 detik), atau keduanya (buka manual PJ + GPS + QR). Peserta default semua pegawai aktif, dikecualikan yang cuti/dinas disetujui; keterlambatan/pulang awal ditandai otomatis; koreksi manual PJ wajib alasan dan tercatat di audit log; rekap dapat diekspor ke CSV.
 - **BMN (Barang Milik Negara)**: pengelolaan ruangan dan aset, transaksi pemakaian/perawatan, SK pengguna, dan Berita Acara Serah Terima (BAST) — tanpa approval (`bmn.manage`).
+- **Persediaan**: barang habis pakai berbasis batch (FEFO/FIFO) — gudang, jenis barang, penerimaan, bon permintaan pegawai, verifikasi & reservasi batch, bukti pengeluaran/tanda terima, kartu stok, stock opname, dan penghapusan; tanpa approval berjenjang (`stock.manage` untuk pengelola, `stock.request` untuk pemohon). Cetakan utama: **Bon Permintaan** dan **Tanda Terima** (PDF A4 + Word). Seluruh mutasi stok transaksional (`StockService`) dan tercatat append-only pada kartu stok.
 - **Surat Tugas & SPPD**: penyusunan Surat Tugas dan SPPD untuk pencetakan Word — tanpa approval (`travel.manage`).
 - **Penomoran Dokumen**: pola penomoran fleksibel (segmen urut/tahun/bulan/teks/kode satker), nilai segmen, counter terkunci per tahun, dan log penerbitan nomor (`number.manage`) — dipakai ulang oleh Surat Keluar, Dokumen & SK, dan Rapat.
 - **Surat Keluar**: draft surat keluar, penerbitan nomor otomatis dari pola, dan cetak Word — tanpa approval (`outgoing.manage`).
@@ -38,7 +39,7 @@ app/
   Libraries/                Service: LeaveCalculator, LeavePermitService/Pdf,
                             LeaveFormDocx, AttendanceService, InstallerService, dsb.
   Views/panel/              View panel (extend layouts/panel)
-  Database/Migrations/      Migrasi skema (40 migrasi s.d. modul Rapat)
+  Database/Migrations/      Migrasi skema (41 migrasi s.d. modul Persediaan)
   Database/Seeds/           Seeder data awal & opsional
   Config/Permissions.php    Katalog RBAC
 public/                     Satu-satunya document root web server
@@ -292,6 +293,20 @@ Tanpa approval — pengelola (`meeting.manage`) mengelola penuh; peserta (`meeti
 4. **Notulen**: susun notulen per agenda (pembahasan, keputusan, tindak lanjut, PIC pegawai, tenggat), lalu terbitkan dengan nomor **manual/otomatis independen** dari undangan (terkunci). Isi notulen yang terbit terkunci; status tindak lanjut tetap dapat diperbarui PIC hingga selesai.
 5. **Tindak lanjut & lampiran**: PIC memperbarui status tindak lanjut dengan catatan penyelesaian; peserta & PIC menerima notifikasi inbox/FCM saat undangan terbit, notulen terbit, dan tindak lanjut ditugaskan. Lampiran materi rapat disimpan privat (`writable/uploads/meetings/{id}/`, maks. 10 MB) dan hanya dapat diunduh lewat panel berpermission.
 6. **Output**: undangan & notulen PDF A4/Word, daftar hadir PDF landscape/Word/CSV, serta CSV tindak lanjut lintas rapat (`panel/rapat/tindak-lanjut.csv`). Pembatalan rapat tidak menghapus nomor yang sudah terbit dan menonaktifkan jadwal absensinya.
+
+### Persediaan (Bon Permintaan & Tanda Terima)
+
+Tanpa approval berjenjang — pengelola (`stock.manage`) mengelola gudang, barang, penerimaan, verifikasi, reservasi, dan pengeluaran; pegawai (`stock.request`) membuat dan mengajukan bon miliknya sendiri.
+
+1. **Siapkan master**: buat **Gudang** (kode unik, PIC) dan **Jenis Barang** (kode unik, kategori, satuan, stok minimum untuk peringatan menipis).
+2. **Terima barang**: catat tanda terima (nomor manual/otomatis, pemasok, referensi pengadaan). Sistem membuat **batch** per barang (kode batch/kedaluwarsa opsional, harga satuan) dan movement penerimaan pada kartu stok.
+3. **Buat bon permintaan**: pegawai memilih gudang, tanggal dibutuhkan, keperluan, serta item + jumlah diminta. Bon tersimpan sebagai **Draft** (dapat diubah). Peminta/penerima disimpan sebagai snapshot.
+4. **Ajukan bon**: nomor bon diterbitkan **manual/otomatis** dari pola Penomoran dan terkunci; pengelola menerima notifikasi.
+5. **Verifikasi & siapkan**: pengelola menetapkan jumlah disetujui per baris (sebagian/total), lalu menekan **Siapkan Barang** — sistem mereservasi batch dengan urutan **FEFO** (kedaluwarsa terdekat; batch kedaluwarsa dilewati) lalu **FIFO**. Stok tereservasi tidak dapat dipakai permintaan lain; kekurangan menjadi backorder.
+6. **Keluarkan & tanda terima**: pengelola memposting bukti pengeluaran (nomor manual/otomatis independen dari nomor bon) per alokasi batch. Stok berkurang saat posting, status bon menjadi *Diserahkan Sebagian/Selesai*, dan peminta dinotifikasi.
+7. **Pengembalian**: barang yang belum terpakai dikembalikan ke batch asal melalui tombol *Catat Pengembalian* pada detail bon (qty tidak boleh melebihi yang sudah dikeluarkan).
+8. **Stock opname & penghapusan**: opname membuat snapshot batch per gudang; posting menerapkan selisih sebagai penyesuaian kartu stok. Barang rusak/kedaluwarsa/usang dikeluarkan lewat menu Penghapusan (tidak melebihi stok tersedia di luar reservasi).
+9. **Cetakan**: dari detail bon tersedia **Bon Permintaan PDF/Word** dan (setelah ada pengeluaran) **Tanda Terima PDF/Word** — kop menampilkan identitas satker, tabel item (diminta/disetujui/dikeluarkan), serta kolom tanda tangan peminta, pengurus, dan penerima. Tersedia pula kartu stok per barang (layar + CSV) dan rekap persediaan CSV.
 
 ### Pengaturan Satker
 
