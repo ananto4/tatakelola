@@ -24,7 +24,8 @@ Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & per
 - **Surat Keluar**: draft surat keluar, penerbitan nomor otomatis dari pola, dan cetak Word — tanpa approval (`outgoing.manage`).
 - **Dokumen & SK generik**: jenis dokumen/template, draft, nomor manual/otomatis, masa berlaku untuk SK tahunan, daftar anggota (mis. tim SK), dan cetak Word — tanpa approval (`documents.manage`). Template DOCX custom per jenis dokumen dapat diunggah (versi immutable, validasi ZIP/makro/XXE, variabel `{{...}}` dari `word/document.xml`), disimpan privat di `writable/uploads/document-templates/`, dan dikunci versinya saat dokumen diterbitkan; bila tidak ada template custom, dipakai layout standar.
 - **Rapat**: pengelolaan rapat tanpa approval (`meeting.manage` untuk pengelola, `meeting.view` untuk peserta) — undangan (nomor manual/otomatis dari pola penomoran), agenda & peserta (snapshot pegawai/pihak luar), jadwal & sesi absensi khusus per rapat (`kind=rapat`, `once`, peserta dari undangan; PJ membuka sesi dari layar Absensi yang ada, kehadiran pegawai dari `attendance_records`, pihak luar dicatat manual PJ), notulen (nomor manual/otomatis independen dari undangan), tindak lanjut dengan PIC dan tenggat, serta lampiran materi privat di `writable/uploads/meetings/{id}/`. Output: undangan & notulen PDF/Word, daftar hadir PDF landscape/Word/CSV, CSV tindak lanjut lintas rapat, dan notifikasi inbox/FCM kepada peserta & PIC. Ringkasan rapat mendatang dan tindak lanjut mendesak tampil di Dashboard.
-- **Notifikasi Inbox & Push (FCM)**: notifikasi internal per pengguna (undangan rapat, notulen, tindak lanjut PIC, dsb.) dengan pelacakan pengiriman push.
+- **Notifikasi Inbox & Push (FCM)**: notifikasi internal per pengguna (undangan rapat, notulen, tindak lanjut PIC, capaian SAKIP, dsb.) dengan pelacakan pengiriman push.
+- **Kinerja SAKIP (pengumpulan capaian bulanan)**: Sasaran Strategis → IKU (PIC & verifikator per IKU) → Perjanjian Kinerja tahunan dengan target tahunan + target bulanan opsional; pengelola membuka **periode pengumpulan bulanan**, PIC mengisi realisasi per bulan + bukti privat (`writable/uploads/sakip/`, maks. 10 MB), verifikator per IKU memverifikasi/mengoreksi (pemohon tidak boleh memverifikasi miliknya sendiri). Rekap bulanan/triwulanan/tahunan otomatis mengikuti metode agregasi IKU (`sum`/`average`/`latest`, hanya realisasi terverifikasi) — bahan LKjIP; predikat resmi SAKIP tetap ranah evaluator. Permission `sakip.manage` (pengelola/HR), `sakip.report` (PIC), `sakip.verify` (verifikator per IKU); badge antrean verifikasi di sidebar. Output MVP: ringkasan + rekap CSV.
 - **Pengaturan Satker (admin saja)**: identitas aplikasi/satuan kerja, alamat, kota, PPK, **logo**, **kop dokumen hybrid**, dan **URL API data pegawai SIMTEPA** untuk import pegawai (tombol *Import dari API* di Data Pegawai aktif hanya bila URL terisi; NIP yang sudah ada dilewati/tidak diduplikasi) di menu *Pengaturan Satker* (permission `institution.manage`). Logo disimpan privat di `writable/uploads/branding/`; kop PDF default **Teks+Logo** dari field terstruktur, atau **Gambar Kop Penuh** (PNG/JPG/WebP/SVG maks. 5 MB di `writable/uploads/letterheads/`) bila satker memilihnya — berlaku pada PDF Izin Keluar, Bon Persediaan, Kartu BMN, dan Rapat (Word tetap kop teks).
 - **Delegasi Plt/Plh**: pendelegasian wewenang pejabat berwenang selama berhalangan (menu Kepegawaian, permission `delegation.manage`), dipakai otomatis saat persetujuan dan dashboard.
 - **Zona Waktu & Jam Server**: seluruh aplikasi memakai satu zona waktu satker (`Asia/Makassar`/WITA, diatur di `app/Config/App.php`). Jam yang tampil di dashboard/absensi adalah jam server yang dihitung maju di browser — bukan jam HP pengguna — agar konsisten dengan validasi server dan tidak dapat dimanipulasi.
@@ -40,7 +41,7 @@ app/
   Libraries/                Service: LeaveCalculator, LeavePermitService/Pdf,
                             LeaveFormDocx, AttendanceService, InstallerService, dsb.
   Views/panel/              View panel (extend layouts/panel)
-  Database/Migrations/      Migrasi skema (47 migrasi s.d. backup database)
+  Database/Migrations/      Migrasi skema (48 migrasi s.d. kinerja SAKIP bulanan)
   Database/Seeds/           Seeder data awal & opsional
   Config/Permissions.php    Katalog RBAC
 public/                     Satu-satunya document root web server
@@ -318,6 +319,19 @@ Keluar kantor sementara di jam kerja lalu kembali di hari yang sama, atau pulang
 7. **Integrasi Absensi**: banner izin tampil di Dashboard & Absensi Saya. Izin keluar tidak mengeluarkan pegawai dari peserta sesi; izin *Pulang Lebih Awal* yang disetujui membuat check-out tidak ditandai `early_checkout`.
 
 Permission: `exitpermit.request` (employee/hr_verifier/approver), `exitpermit.approve` (hr_verifier/approver), `exitpermit.report` (hr_verifier), `hr.admin.manage` (khusus membuat izin atas nama pegawai lain; tidak diberikan otomatis ke role mana pun). Role `admin` selalu berhak.
+
+### Kinerja SAKIP (Pengumpulan Capaian Bulanan)
+
+Pengumpulan capaian per **IKU** untuk bahan LKjIP — bukan SKP individu dan bukan penilaian/predikat resmi (tetap di ranah evaluator KemenPANRB).
+
+1. **Sasaran Strategis & IKU** (`sakip.manage`): buat Sasaran Strategis (SS) dan Indikator Kinerja (IKU) dengan satuan, metode agregasi (`sum`/`average`/`latest`), PIC (pengisi) dan verifikator per IKU (disimpan sebagai snapshot pegawai).
+2. **Perjanjian Kinerja (PK) tahunan**: buat PK per tahun (draft), masukkan IKU + target tahunan (opsional target per bulan; kosong = tahunan ÷ 12), tetapkan PIC/verifikator (default dari IKU), lalu **aktifkan** — target & PIC/verifikator terkunci (snapshot PK tidak berubah bila master diubah).
+3. **Periode pengumpulan**: pengelola membuka periode per bulan (dengan tanggal buka/deadline opsional). PIC hanya dapat mengisi/mengajukan pada periode yang dibuka.
+4. **Pengisian PIC** (`sakip.report`): di *Capaian Bulanan Saya* pilih bulan, isi realisasi tiap IKU miliknya (target bulan & bulan lalu terverifikasi ditampilkan sebagai referensi), simpan draft, unggah bukti privat (`writable/uploads/sakip/{id}/`, maks. 10 MB) dan/atau tautan eksternal, lalu ajukan. Satu IKU hanya satu laporan per bulan. Bila di bawah target, isi penjelasan/kendala.
+5. **Verifikasi per IKU** (`sakip.verify`): verifikator snapshot pada IKU memeriksa di *Verifikasi SAKIP* (antrean `submitted`, badge jumlah di sidebar): **Terverifikasi** (masuk rekap) atau **Perlu Koreksi** (catatan wajib; laporan kembali draft ke PIC). Pemohon tidak boleh memverifikasi isian sendiri; pengelola (`sakip.manage`) dapat memverifikasi semua kecuali miliknya.
+6. **Rekap**: ringkasan per SS/IKU dan rekap tahunan/triwulanan (layar + CSV). Hanya realisasi terverifikasi yang diagregasi sesuai metode IKU; % capaian = realisasi ÷ target periode × 100. Bulan tanpa laporan tampil **Belum lapor** (bukan angka 0).
+
+Permission: `sakip.manage` (hr_verifier), `sakip.report` (employee/hr_verifier/approver), `sakip.verify` (hr_verifier/approver). Role `admin` selalu berhak.
 
 ### Pengaturan Satker
 

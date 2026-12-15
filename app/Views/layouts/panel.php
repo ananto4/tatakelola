@@ -276,11 +276,12 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             </form>
 
             <?php
-            $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals', 'exit_permits', 'exit_permits_approvals', 'notifications', 'profile'];
+            $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals', 'exit_permits', 'exit_permits_approvals', 'sakip', 'sakip_mine', 'sakip_verify', 'sakip_goals', 'sakip_indicators', 'sakip_agreements', 'sakip_periods', 'sakip_recap', 'notifications', 'profile'];
             $mainOpen = $hasActiveChild($mainKeys);
             $notifUnreadMenu = unread_notifications_count();
             $pendingApprovalsMenu = can('leave.approval.access') ? pending_approvals_count() : 0;
             $pendingExitMenu = can('exitpermit.approve') ? pending_exit_permits_count() : 0;
+            $pendingSakipMenu = can('sakip.verify', 'sakip.manage') ? pending_sakip_count() : 0;
             $unissuedPermitsMenu = can('leave.permit.issue') ? unissued_permits_count() : 0;
             ?>
             <div class="nav-dropdown <?= $mainOpen ? 'is-open has-active' : '' ?>">
@@ -342,6 +343,40 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                                 <span class="sidebar-notif-count" aria-label="<?= (int) $notifUnreadMenu ?> belum dibaca"><?= $notifUnreadMenu > 99 ? '99+' : (int) $notifUnreadMenu ?></span>
                             <?php endif; ?>
                         </a>
+                        <?php if (can('sakip.manage', 'sakip.report', 'sakip.verify')): ?>
+                            <a class="sidebar-link<?= $activeMenu === 'sakip' ? ' active' : '' ?>"
+                               href="<?= esc(site_url('panel/sakip')) ?>"
+                               data-menu-item data-menu-label="kinerja sakip"
+                               <?= $activeMenu === 'sakip' ? 'aria-current="page"' : '' ?>>
+                                <span class="nav-indicator" aria-hidden="true"></span>
+                                <span>Kinerja SAKIP</span>
+                                <?php if ($pendingSakipMenu > 0): ?>
+                                    <span class="sidebar-notif-count" title="<?= (int) $pendingSakipMenu ?> capaian menunggu verifikasi Anda" aria-label="<?= (int) $pendingSakipMenu ?> capaian menunggu verifikasi Anda"><?= $pendingSakipMenu > 99 ? '99+' : (int) $pendingSakipMenu ?></span>
+                                <?php endif; ?>
+                            </a>
+                        <?php endif; ?>
+                        <?php if (can('sakip.report')): ?>
+                            <?= $menuLink('sakip_mine', site_url('panel/sakip/capaian-saya'), 'Capaian Bulanan Saya') ?>
+                        <?php endif; ?>
+                        <?php if (can('sakip.verify', 'sakip.manage')): ?>
+                            <a class="sidebar-link<?= $activeMenu === 'sakip_verify' ? ' active' : '' ?>"
+                               href="<?= esc(site_url('panel/sakip/verifikasi')) ?>"
+                               data-menu-item data-menu-label="verifikasi capaian sakip"
+                               <?= $activeMenu === 'sakip_verify' ? 'aria-current="page"' : '' ?>>
+                                <span class="nav-indicator" aria-hidden="true"></span>
+                                <span>Verifikasi SAKIP</span>
+                                <?php if ($pendingSakipMenu > 0): ?>
+                                    <span class="sidebar-notif-count" title="<?= (int) $pendingSakipMenu ?> capaian menunggu verifikasi Anda" aria-label="<?= (int) $pendingSakipMenu ?> capaian menunggu verifikasi Anda"><?= $pendingSakipMenu > 99 ? '99+' : (int) $pendingSakipMenu ?></span>
+                                <?php endif; ?>
+                            </a>
+                        <?php endif; ?>
+                        <?php if (can('sakip.manage')): ?>
+                            <?= $menuLink('sakip_goals', site_url('panel/sakip/sasaran'), 'Sasaran Strategis') ?>
+                            <?= $menuLink('sakip_indicators', site_url('panel/sakip/iku'), 'Indikator Kinerja (IKU)') ?>
+                            <?= $menuLink('sakip_agreements', site_url('panel/sakip/perjanjian-kerja'), 'Perjanjian Kinerja') ?>
+                            <?= $menuLink('sakip_periods', site_url('panel/sakip/periode'), 'Periode Pengumpulan') ?>
+                            <?= $menuLink('sakip_recap', site_url('panel/sakip/rekap'), 'Rekap SAKIP') ?>
+                        <?php endif; ?>
                         <?= $menuLink('profile', site_url('panel/profil'), 'Profil Saya') ?>
                     </nav>
                 </div>

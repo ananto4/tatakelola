@@ -258,6 +258,50 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
     });
     $routes->get('/', 'Dashboard::index');
 
+    // SAKIP — Pengumpulan Capaian Kinerja Bulanan.
+    // Filter permission:sakip.manage,sakip.report,sakip.verify (OR);
+    // kepemilikan PIC/verifikator dicek ulang di controller.
+    // Route literal (sasaran/iku/perjanjian-kerja/periode/capaian-saya/
+    // verifikasi/rekap) didaftarkan sebelum wildcard (:num) bila perlu.
+    $routes->group('sakip', ['filter' => 'permission:sakip.manage,sakip.report,sakip.verify'], static function ($routes) {
+        $routes->get('/', 'SakipController::index');
+        // Master (khusus sakip.manage, dicek ulang di controller)
+        $routes->get('sasaran', 'SakipController::goals');
+        $routes->post('sasaran/simpan', 'SakipController::storeGoal');
+        $routes->post('sasaran/(:num)/hapus', 'SakipController::deleteGoal/$1');
+        $routes->get('iku', 'SakipController::indicators');
+        $routes->post('iku/simpan', 'SakipController::storeIndicator');
+        $routes->post('iku/(:num)/update', 'SakipController::updateIndicator/$1');
+        $routes->post('iku/(:num)/hapus', 'SakipController::deleteIndicator/$1');
+        $routes->get('perjanjian-kerja', 'SakipController::agreements');
+        $routes->post('perjanjian-kerja/simpan', 'SakipController::storeAgreement');
+        $routes->get('perjanjian-kerja/(:num)', 'SakipController::showAgreement/$1');
+        $routes->post('perjanjian-kerja/(:num)/target/simpan', 'SakipController::addTarget/$1');
+        $routes->post('perjanjian-kerja/(:num)/target/(:num)/update', 'SakipController::updateTarget/$1/$2');
+        $routes->post('perjanjian-kerja/(:num)/target/(:num)/hapus', 'SakipController::deleteTarget/$1/$2');
+        $routes->post('perjanjian-kerja/(:num)/aktifkan', 'SakipController::activateAgreement/$1');
+        $routes->post('perjanjian-kerja/(:num)/tutup', 'SakipController::closeAgreement/$1');
+        $routes->get('periode', 'SakipController::periods');
+        $routes->post('periode/simpan', 'SakipController::storePeriod');
+        $routes->post('periode/(:num)/toggle', 'SakipController::togglePeriod/$1');
+        $routes->post('periode/(:num)/hapus', 'SakipController::deletePeriod/$1');
+        // Pengisian PIC
+        $routes->get('capaian-saya', 'SakipController::myAchievements');
+        $routes->post('capaian-saya/simpan', 'SakipController::storeAchievement');
+        $routes->get('capaian/(:num)', 'SakipController::showAchievement/$1');
+        $routes->post('capaian/(:num)/ajukan', 'SakipController::submitAchievement/$1');
+        $routes->post('capaian/(:num)/batal', 'SakipController::cancelAchievement/$1');
+        $routes->post('capaian/(:num)/bukti/simpan', 'SakipController::storeEvidence/$1');
+        $routes->get('capaian/(:num)/bukti/(:num)', 'SakipController::downloadEvidence/$1/$2');
+        $routes->post('capaian/(:num)/bukti/(:num)/hapus', 'SakipController::deleteEvidence/$1/$2');
+        // Verifikasi per IKU
+        $routes->get('verifikasi', 'SakipController::verificationQueue');
+        $routes->post('capaian/(:num)/verifikasi', 'SakipController::verifyAchievement/$1');
+        // Rekap (CSV memakai query ?year=&quarter=)
+        $routes->get('rekap', 'SakipController::recap');
+        $routes->get('rekap.csv', 'SakipController::recapCsv');
+    });
+
     // Kepegawaian
     $routes->group('pegawai', ['filter' => 'permission:employee.manage'], static function ($routes) {
         $routes->get('/', 'EmployeeController::index');

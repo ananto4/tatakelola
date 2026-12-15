@@ -1,0 +1,1572 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Libraries\AuditLog;
+use App\Libraries\Notifier;
+use App\Libraries\SakipService;
+use App\Models\EmployeeModel;
+use App\Models\SakipAchievementModel;
+use App\Models\SakipCollectionPeriodModel;
+use App\Models\SakipEvidenceModel;
+use App\Models\SakipIndicatorModel;
+use App\Models\SakipIndicatorTargetModel;
+use App\Models\SakipMonthlyTargetModel;
+use App\Models\SakipPerformanceAgreementModel;
+use App\Models\SakipStrategicGoalModel;
+use CodeIgniter\Controller;
+use CodeIgniter\Exceptions\PageNotFoundException;
+use Config\Database;
+use Throwable;
+
+/**
+ * SAKIP — Pengumpulan Capaian Kinerja Bulanan.
+ *
+ * Alur: pengelola menyusun Sasaran Strategis + IKU + Perjanjian
+ * Kinerja (PK) tahunan dan membuka periode pengumpulan bulanan;
+ * PIC mengisi realisasi per IKU per bulan + bukti; verifikator
+ * per IKU memverifikasi / mengembalikan untuk koreksi; rekap
+ * bulanan/triwulanan/tahunan dihitung otomatis (agregasi IKU).
+ *
+ * Permission grup route: sakip.manage,sakip.report,sakip.verify (OR).
+ * Aksi dicek ulang di controller:
+ *   - master (SS/IKU/PK/periode): sakip.manage
+ *   - pengisian: PIC snapshot pada target (atau sakip.manage)
+ *   - verifikasi: verifikator snapshot pada target (atau sakip.manage),
+ *     tidak boleh memverifikasi isian sendiri
+ *   - rekap: sakip.manage (atau pemegang sakip.verify untuk IKU-nya)
+ */
+class SakipController extends Controller
+{
+    private const ATTACH_DIR = 'uploads/sakip';
+    private const ATTACH_MAX_KB = 10240;
+
+    private const ATTACH_MIMES = [
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'application/vnd.ms-powerpoint',
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'text/plain',
+        'text/csv',
+    ];
+
+    private SakipService $svc;
+
+    public function __construct()
+    {
+        $this->svc = new SakipService();
+    }
+
+    /* ------------------------------------------------------------------
+     | Ringkasan
+     * ------------------------------------------------------------------ */
+
+    public function index()
+    {
+        helper(['url']);
+
+        $db             = Database::connect();
+        $employeeId     = $this->employeeId();
+        $canManage      = can('sakip.manage');
+        $canReport      = can('sakip.report');
+        $canVerify      = can('sakip.verify');
+        $year           = (int) ($this->request->getGet('year') ?: date('Y'));
+
+        $agreement = $db->table('sakip_performance_agreements')
+            ->where('year', $year)
+            ->get()->getRowArray();
+
+        $goals = [];
+        $recap = [];
+        $myTargets = [];
+        $myPendingVerify = 0;
+        $currentPeriod = $this->svc->collectionPeriod((int) date('Y'), (int) date('n'));
+
+        if ($agreement) {
+            $goals = $db->table('sakip_strategic_goals')
+                ->orderBy('sort_order', 'ASC')->orderBy('code', 'ASC')
+                ->get()->getResultArray();
+
+            if ($canManage || $canVerify) {
+                $recap = $this->svc->recapRows((int) $agreement['id'], range(1, 12));
+            }
+            if ($employeeId && $canReport) {
+                $myTargets = $db->table('sakip_indicator_targets t')
+                    ->select('t.*, a.year AS agreement_year')
+                    ->join('sakip_performance_agreements a', 'a.id = t.agreement_id', 'inner')
+                    ->where('t.pic_employee_id', $employeeId)
+                    ->where('a.year', $year)
+                    ->orderBy('t.code_snapshot', 'ASC')
+                    ->get()->getResultArray();
+            }
+            if ($employeeId && $canVerify) {
+                $myPendingVerify = $this->pendingVerifyCount($employeeId, $canManage);
+            }
+        }
+
+        return view('panel/sakip/index', [
+            'title'             => 'Kinerja SAKIP — Tata Kelola',
+            'pageHeading'       => 'Kinerja SAKIP',
+            'activeMenu'        => 'sakip',
+            'year'              => $year,
+            'agreement'         => $agreement,
+            'goals'             => $goals,
+            'recap'             => $recap,
+            'myTargets'         => $myTargets,
+            'canManage'         => $canManage,
+            'canReport'         => $canReport,
+            'canVerify'         => $canVerify,
+            'myPendingVerify'   => $myPendingVerify,
+            'currentPeriod'     => $currentPeriod,
+            'svc'               => $this->svc,
+        ]);
+    }
+
+    /* ------------------------------------------------------------------
+     | Sasaran Strategis (master, sakip.manage)
+     * ------------------------------------------------------------------ */
+
+    public function goals()
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip'))->with('error', 'Hanya pengelola SAKIP yang dapat mengelola Sasaran Strategis.');
+        }
+
+        $goals = Database::connect()->table('sakip_strategic_goals')
+            ->orderBy('sort_order', 'ASC')->orderBy('code', 'ASC')
+            ->get()->getResultArray();
+
+        return view('panel/sakip/goals', [
+            'title'       => 'Sasaran Strategis SAKIP — Tata Kelola',
+            'pageHeading' => 'Sasaran Strategis',
+            'activeMenu'  => 'sakip_goals',
+            'goals'       => $goals,
+        ]);
+    }
+
+    public function storeGoal()
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/sasaran'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $code  = trim((string) ($this->request->getPost('code') ?? ''));
+        $title = trim((string) ($this->request->getPost('title') ?? ''));
+
+        if ($code === '' || $title === '') {
+            return redirect()->back()->withInput()->with('error', 'Kode dan judul Sasaran Strategis wajib diisi.');
+        }
+
+        $exists = Database::connect()->table('sakip_strategic_goals')->where('code', $code)->countAllResults();
+        if ($exists > 0) {
+            return redirect()->back()->withInput()->with('error', 'Kode Sasaran Strategis sudah dipakai.');
+        }
+
+        $id = (new SakipStrategicGoalModel())->insert([
+            'code'        => $code,
+            'title'       => $title,
+            'description' => trim((string) ($this->request->getPost('description') ?? '')) ?: null,
+            'sort_order'  => (int) ($this->request->getPost('sort_order') ?? 0),
+        ], true);
+
+        AuditLog::record('sakip.goal.create', 'sakip_strategic_goal', (int) $id, ['code' => $code]);
+
+        return redirect()->to(site_url('panel/sakip/sasaran'))->with('success', 'Sasaran Strategis berhasil ditambahkan.');
+    }
+
+    public function deleteGoal(int $id)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/sasaran'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        (new SakipStrategicGoalModel())->delete($id);
+        AuditLog::record('sakip.goal.delete', 'sakip_strategic_goal', $id, []);
+
+        return redirect()->to(site_url('panel/sakip/sasaran'))->with('success', 'Sasaran Strategis dihapus. IKU di bawahnya kini berdiri sendiri.');
+    }
+
+    /* ------------------------------------------------------------------
+     | Indikator Kinerja (master IKU, sakip.manage)
+     * ------------------------------------------------------------------ */
+
+    public function indicators()
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip'))->with('error', 'Hanya pengelola SAKIP yang dapat mengelola IKU.');
+        }
+
+        $db = Database::connect();
+        $indicators = $db->table('sakip_indicators i')
+            ->select('i.*, g.code AS goal_code, g.title AS goal_title')
+            ->join('sakip_strategic_goals g', 'g.id = i.goal_id', 'left')
+            ->orderBy('g.sort_order', 'ASC')->orderBy('i.code', 'ASC')
+            ->get()->getResultArray();
+
+        return view('panel/sakip/indicators', [
+            'title'       => 'Indikator Kinerja (IKU) — Tata Kelola',
+            'pageHeading' => 'Indikator Kinerja (IKU)',
+            'activeMenu'  => 'sakip_indicators',
+            'indicators'  => $indicators,
+            'goals'       => $db->table('sakip_strategic_goals')->orderBy('sort_order', 'ASC')->orderBy('code', 'ASC')->get()->getResultArray(),
+            'employees'   => $this->svc->activeEmployees(),
+            'aggregations'=> SakipService::AGGREGATION_LABELS,
+        ]);
+    }
+
+    public function storeIndicator()
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/iku'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $data = $this->validateIndicatorPayload();
+        if ($data === null) {
+            return redirect()->back()->withInput()->with('error', (string) session()->getFlashdata('sakip_error') ?: 'Periksa kembali isian IKU.');
+        }
+
+        $id = (new SakipIndicatorModel())->insert($data, true);
+        AuditLog::record('sakip.indicator.create', 'sakip_indicator', (int) $id, ['code' => $data['code']]);
+
+        return redirect()->to(site_url('panel/sakip/iku'))->with('success', 'Indikator kinerja berhasil ditambahkan.');
+    }
+
+    public function updateIndicator(int $id)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/iku'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $data = $this->validateIndicatorPayload($id);
+        if ($data === null) {
+            return redirect()->back()->withInput()->with('error', (string) session()->getFlashdata('sakip_error') ?: 'Periksa kembali isian IKU.');
+        }
+
+        (new SakipIndicatorModel())->update($id, $data);
+        AuditLog::record('sakip.indicator.update', 'sakip_indicator', $id, ['code' => $data['code']]);
+
+        return redirect()->to(site_url('panel/sakip/iku'))->with('success', 'Indikator kinerja berhasil diperbarui.');
+    }
+
+    public function deleteIndicator(int $id)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/iku'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        (new SakipIndicatorModel())->delete($id);
+        AuditLog::record('sakip.indicator.delete', 'sakip_indicator', $id, []);
+
+        return redirect()->to(site_url('panel/sakip/iku'))->with('success', 'Indikator kinerja dihapus. Snapshot pada Perjanjian Kinerja lama tetap utuh.');
+    }
+
+    /* ------------------------------------------------------------------
+     | Perjanjian Kinerja (PK) tahunan + target
+     * ------------------------------------------------------------------ */
+
+    public function agreements()
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip'))->with('error', 'Hanya pengelola SAKIP yang dapat mengelola Perjanjian Kinerja.');
+        }
+
+        $db = Database::connect();
+        $agreements = $db->table('sakip_performance_agreements a')
+            ->select('a.*, (SELECT COUNT(*) FROM sakip_indicator_targets t WHERE t.agreement_id = a.id) AS target_count')
+            ->orderBy('a.year', 'DESC')
+            ->get()->getResultArray();
+
+        return view('panel/sakip/agreements', [
+            'title'       => 'Perjanjian Kinerja — Tata Kelola',
+            'pageHeading' => 'Perjanjian Kinerja',
+            'activeMenu'  => 'sakip_agreements',
+            'agreements'  => $agreements,
+            'svc'         => $this->svc,
+        ]);
+    }
+
+    public function storeAgreement()
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $year  = (int) ($this->request->getPost('year') ?? 0);
+        $title = trim((string) ($this->request->getPost('title') ?? ''));
+
+        if ($year < 2000 || $year > 2100) {
+            return redirect()->back()->withInput()->with('error', 'Tahun Perjanjian Kinerja tidak valid.');
+        }
+        if ($title === '') {
+            $title = 'Perjanjian Kinerja ' . $year;
+        }
+        if (Database::connect()->table('sakip_performance_agreements')->where('year', $year)->countAllResults() > 0) {
+            return redirect()->back()->withInput()->with('error', 'Perjanjian Kinerja tahun tersebut sudah ada.');
+        }
+
+        $id = (new SakipPerformanceAgreementModel())->insert([
+            'year'   => $year,
+            'title'  => $title,
+            'status' => 'draft',
+        ], true);
+
+        AuditLog::record('sakip.agreement.create', 'sakip_performance_agreement', (int) $id, ['year' => $year]);
+
+        return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . (int) $id))
+            ->with('success', 'Perjanjian Kinerja dibuat sebagai draft. Tambahkan IKU dan targetnya.');
+    }
+
+    public function showAgreement(int $id)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $agreement = $this->findAgreement($id);
+        if (! $agreement) {
+            throw PageNotFoundException::forPageNotFound('Perjanjian Kinerja tidak ditemukan.');
+        }
+
+        $db = Database::connect();
+        $targets = $db->table('sakip_indicator_targets')
+            ->where('agreement_id', $id)
+            ->orderBy('code_snapshot', 'ASC')
+            ->get()->getResultArray();
+
+        $monthly = [];
+        foreach ($targets as $t) {
+            $monthly[(int) $t['id']] = $this->svc->monthlyTargets((int) $t['id']);
+        }
+
+        $inAgreement = array_map(static fn ($t) => (int) $t['indicator_id'], $targets);
+        $available = $db->table('sakip_indicators i')
+            ->select('i.*, g.code AS goal_code, g.title AS goal_title')
+            ->join('sakip_strategic_goals g', 'g.id = i.goal_id', 'left')
+            ->where('i.is_active', 1)
+            ->whereNotIn('i.id', $inAgreement === [] ? [0] : $inAgreement)
+            ->orderBy('i.code', 'ASC')
+            ->get()->getResultArray();
+
+        return view('panel/sakip/agreement_detail', [
+            'title'       => 'Perjanjian Kinerja ' . $agreement['year'] . ' — Tata Kelola',
+            'pageHeading' => 'Perjanjian Kinerja ' . esc((string) $agreement['year']),
+            'activeMenu'  => 'sakip_agreements',
+            'agreement'   => $agreement,
+            'targets'     => $targets,
+            'monthly'     => $monthly,
+            'available'   => $available,
+            'employees'   => $this->svc->activeEmployees(),
+            'aggregations'=> SakipService::AGGREGATION_LABELS,
+            'svc'         => $this->svc,
+        ]);
+    }
+
+    public function addTarget(int $agreementId)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $agreementId))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $agreement = $this->findAgreement($agreementId);
+        if (! $agreement || (string) $agreement['status'] !== 'draft') {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $agreementId))
+                ->with('error', 'IKU hanya dapat ditambahkan pada Perjanjian Kinerja berstatus draft.');
+        }
+
+        $indicatorId = (int) ($this->request->getPost('indicator_id') ?? 0);
+        $targetYear  = $this->parseDecimal((string) ($this->request->getPost('target_year') ?? ''));
+
+        if ($indicatorId <= 0 || $targetYear === null) {
+            return redirect()->back()->withInput()->with('error', 'Pilih IKU dan isi target tahunan dengan angka yang valid.');
+        }
+
+        $db = Database::connect();
+        $ind = $db->table('sakip_indicators')->where('id', $indicatorId)->get()->getRowArray();
+        if (! $ind) {
+            return redirect()->back()->withInput()->with('error', 'IKU tidak ditemukan.');
+        }
+        if ($db->table('sakip_indicator_targets')->where('agreement_id', $agreementId)->where('indicator_id', $indicatorId)->countAllResults() > 0) {
+            return redirect()->back()->withInput()->with('error', 'IKU tersebut sudah ada di Perjanjian Kinerja ini.');
+        }
+
+        $goal = $ind['goal_id']
+            ? $db->table('sakip_strategic_goals')->where('id', (int) $ind['goal_id'])->get()->getRowArray()
+            : null;
+
+        $picId      = $this->parseNullableInt($this->request->getPost('pic_employee_id'));
+        $verifierId = $this->parseNullableInt($this->request->getPost('verifier_employee_id'));
+        $pic        = $this->svc->employeeSnapshot($picId);
+        $verifier   = $this->svc->employeeSnapshot($verifierId);
+
+        $targetId = (new SakipIndicatorTargetModel())->insert([
+            'agreement_id'             => $agreementId,
+            'indicator_id'             => $indicatorId,
+            'strategic_goal_id'        => $ind['goal_id'] ? (int) $ind['goal_id'] : null,
+            'goal_code_snapshot'       => $goal['code'] ?? null,
+            'goal_title_snapshot'      => $goal['title'] ?? null,
+            'code_snapshot'            => (string) $ind['code'],
+            'name_snapshot'            => (string) $ind['name'],
+            'unit_snapshot'            => (string) $ind['unit'],
+            'aggregation_snapshot'     => (string) $ind['aggregation_method'],
+            'pic_employee_id'          => $pic['id'],
+            'pic_name_snapshot'        => $pic['name'],
+            'pic_nip_snapshot'         => $pic['nip'],
+            'verifier_employee_id'     => $verifier['id'],
+            'verifier_name_snapshot'   => $verifier['name'],
+            'verifier_nip_snapshot'    => $verifier['nip'],
+            'target_year'              => $targetYear,
+        ], true);
+
+        $this->saveMonthlyTargets((int) $targetId);
+
+        AuditLog::record('sakip.target.create', 'sakip_indicator_target', (int) $targetId, [
+            'agreement_id' => $agreementId,
+            'indicator_id' => $indicatorId,
+        ]);
+
+        return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $agreementId))
+            ->with('success', 'IKU ditambahkan ke Perjanjian Kinerja.');
+    }
+
+    public function updateTarget(int $agreementId, int $targetId)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $agreementId))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $agreement = $this->findAgreement($agreementId);
+        if (! $agreement || (string) $agreement['status'] !== 'draft') {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $agreementId))
+                ->with('error', 'Target hanya dapat diubah pada Perjanjian Kinerja berstatus draft.');
+        }
+
+        $target = Database::connect()->table('sakip_indicator_targets')
+            ->where('id', $targetId)->where('agreement_id', $agreementId)
+            ->get()->getRowArray();
+        if (! $target) {
+            throw PageNotFoundException::forPageNotFound('Baris target tidak ditemukan.');
+        }
+
+        $targetYear = $this->parseDecimal((string) ($this->request->getPost('target_year') ?? ''));
+        if ($targetYear === null) {
+            return redirect()->back()->withInput()->with('error', 'Target tahunan harus angka yang valid.');
+        }
+
+        $pic      = $this->svc->employeeSnapshot($this->parseNullableInt($this->request->getPost('pic_employee_id')));
+        $verifier = $this->svc->employeeSnapshot($this->parseNullableInt($this->request->getPost('verifier_employee_id')));
+
+        (new SakipIndicatorTargetModel())->update($targetId, [
+            'target_year'              => $targetYear,
+            'pic_employee_id'          => $pic['id'],
+            'pic_name_snapshot'        => $pic['name'],
+            'pic_nip_snapshot'         => $pic['nip'],
+            'verifier_employee_id'     => $verifier['id'],
+            'verifier_name_snapshot'   => $verifier['name'],
+            'verifier_nip_snapshot'    => $verifier['nip'],
+        ]);
+
+        $this->saveMonthlyTargets($targetId);
+        AuditLog::record('sakip.target.update', 'sakip_indicator_target', $targetId, ['agreement_id' => $agreementId]);
+
+        return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $agreementId))
+            ->with('success', 'Target perjanjian kinerja diperbarui.');
+    }
+
+    public function deleteTarget(int $agreementId, int $targetId)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $agreementId))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $agreement = $this->findAgreement($agreementId);
+        if (! $agreement || (string) $agreement['status'] !== 'draft') {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $agreementId))
+                ->with('error', 'IKU hanya dapat dihapus dari Perjanjian Kinerja berstatus draft.');
+        }
+
+        (new SakipIndicatorTargetModel())->delete($targetId);
+        AuditLog::record('sakip.target.delete', 'sakip_indicator_target', $targetId, ['agreement_id' => $agreementId]);
+
+        return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $agreementId))
+            ->with('success', 'IKU dihapus dari Perjanjian Kinerja.');
+    }
+
+    public function activateAgreement(int $id)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $agreement = $this->findAgreement($id);
+        if (! $agreement || (string) $agreement['status'] !== 'draft') {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $id))
+                ->with('error', 'Perjanjian Kinerja ini tidak dapat diaktifkan.');
+        }
+
+        $count = Database::connect()->table('sakip_indicator_targets')->where('agreement_id', $id)->countAllResults();
+        if ($count === 0) {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $id))
+                ->with('error', 'Tambahkan minimal satu IKU beserta targetnya sebelum mengaktifkan.');
+        }
+
+        (new SakipPerformanceAgreementModel())->update($id, ['status' => 'active']);
+        AuditLog::record('sakip.agreement.activate', 'sakip_performance_agreement', $id, ['year' => $agreement['year']]);
+
+        return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $id))
+            ->with('success', 'Perjanjian Kinerja diaktifkan. Target kini terkunci; pengisian bulanan dapat dimulai pada periode yang dibuka.');
+    }
+
+    public function closeAgreement(int $id)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $agreement = $this->findAgreement($id);
+        if (! $agreement || (string) $agreement['status'] !== 'active') {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $id))
+                ->with('error', 'Hanya Perjanjian Kinerja aktif yang dapat ditutup.');
+        }
+
+        (new SakipPerformanceAgreementModel())->update($id, ['status' => 'closed']);
+        AuditLog::record('sakip.agreement.close', 'sakip_performance_agreement', $id, []);
+
+        return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $id))
+            ->with('success', 'Perjanjian Kinerja ditutup.');
+    }
+
+    /* ------------------------------------------------------------------
+     | Periode pengumpulan bulanan
+     * ------------------------------------------------------------------ */
+
+    public function periods()
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip'))->with('error', 'Hanya pengelola SAKIP yang dapat mengelola periode pengumpulan.');
+        }
+
+        $periods = Database::connect()->table('sakip_collection_periods')
+            ->orderBy('period_year', 'DESC')->orderBy('period_month', 'DESC')
+            ->get()->getResultArray();
+
+        return view('panel/sakip/periods', [
+            'title'       => 'Periode Pengumpulan SAKIP — Tata Kelola',
+            'pageHeading' => 'Periode Pengumpulan',
+            'activeMenu'  => 'sakip_periods',
+            'periods'     => $periods,
+            'svc'         => $this->svc,
+        ]);
+    }
+
+    public function storePeriod()
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/periode'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $year  = (int) ($this->request->getPost('period_year') ?? 0);
+        $month = (int) ($this->request->getPost('period_month') ?? 0);
+
+        if ($year < 2000 || $year > 2100 || $month < 1 || $month > 12) {
+            return redirect()->back()->withInput()->with('error', 'Tahun/bulan periode tidak valid.');
+        }
+        if (Database::connect()->table('sakip_collection_periods')->where('period_year', $year)->where('period_month', $month)->countAllResults() > 0) {
+            return redirect()->back()->withInput()->with('error', 'Periode tersebut sudah ada.');
+        }
+
+        $id = (new SakipCollectionPeriodModel())->insert([
+            'period_year'  => $year,
+            'period_month' => $month,
+            'opens_on'     => $this->parseDate($this->request->getPost('opens_on')),
+            'deadline'     => $this->parseDate($this->request->getPost('deadline')),
+            'status'       => 'open',
+            'notes'        => trim((string) ($this->request->getPost('notes') ?? '')) ?: null,
+        ], true);
+
+        AuditLog::record('sakip.period.create', 'sakip_collection_period', (int) $id, ['year' => $year, 'month' => $month]);
+
+        return redirect()->to(site_url('panel/sakip/periode'))->with('success', 'Periode pengumpulan dibuka.');
+    }
+
+    public function togglePeriod(int $id)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/periode'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $period = Database::connect()->table('sakip_collection_periods')->where('id', $id)->get()->getRowArray();
+        if (! $period) {
+            throw PageNotFoundException::forPageNotFound('Periode tidak ditemukan.');
+        }
+
+        $newStatus = (string) $period['status'] === 'open' ? 'closed' : 'open';
+        (new SakipCollectionPeriodModel())->update($id, ['status' => $newStatus]);
+        AuditLog::record('sakip.period.toggle', 'sakip_collection_period', $id, ['status' => $newStatus]);
+
+        return redirect()->to(site_url('panel/sakip/periode'))
+            ->with('success', 'Periode ' . $this->svc->monthLabel((int) $period['period_month']) . ' ' . $period['period_year'] . ' kini ' . ($newStatus === 'open' ? 'dibuka' : 'ditutup') . '.');
+    }
+
+    public function deletePeriod(int $id)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/periode'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $period = Database::connect()->table('sakip_collection_periods')->where('id', $id)->get()->getRowArray();
+        if ($period) {
+            $has = Database::connect()->table('sakip_achievements')
+                ->where('period_year', (int) $period['period_year'])
+                ->where('period_month', (int) $period['period_month'])
+                ->countAllResults();
+            if ($has > 0) {
+                return redirect()->to(site_url('panel/sakip/periode'))
+                    ->with('error', 'Periode tidak dapat dihapus karena sudah ada laporan capaian di dalamnya. Tutup periodenya saja.');
+            }
+        }
+
+        (new SakipCollectionPeriodModel())->delete($id);
+        AuditLog::record('sakip.period.delete', 'sakip_collection_period', $id, []);
+
+        return redirect()->to(site_url('panel/sakip/periode'))->with('success', 'Periode pengumpulan dihapus.');
+    }
+
+    /* ------------------------------------------------------------------
+     | Pengisian capaian PIC (per bulan)
+     * ------------------------------------------------------------------ */
+
+    public function myAchievements()
+    {
+        helper(['url']);
+
+        $employeeId = $this->employeeId();
+        if ($employeeId === null) {
+            return redirect()->to(site_url('panel/sakip'))->with('error', 'Akun Anda belum terhubung ke data pegawai.');
+        }
+
+        $year  = (int) ($this->request->getGet('year') ?: date('Y'));
+        $month = (int) ($this->request->getGet('month') ?: date('n'));
+        if ($month < 1 || $month > 12) {
+            $month = (int) date('n');
+        }
+
+        $db = Database::connect();
+        $agreement = $db->table('sakip_performance_agreements')->where('year', $year)->get()->getRowArray();
+
+        $rows = [];
+        if ($agreement) {
+            $targets = $db->table('sakip_indicator_targets')
+                ->where('agreement_id', (int) $agreement['id'])
+                ->where('pic_employee_id', $employeeId)
+                ->orderBy('code_snapshot', 'ASC')
+                ->get()->getResultArray();
+
+            foreach ($targets as $t) {
+                $ach = $db->table('sakip_achievements')
+                    ->where('target_id', (int) $t['id'])
+                    ->where('period_year', $year)
+                    ->where('period_month', $month)
+                    ->get()->getRowArray();
+
+                $prevValues = $db->table('sakip_achievements')
+                    ->select('realization_value, period_month')
+                    ->where('target_id', (int) $t['id'])
+                    ->where('period_year', $year)
+                    ->where('period_month <', $month)
+                    ->where('status', 'verified')
+                    ->orderBy('period_month', 'DESC')
+                    ->limit(1)
+                    ->get()->getRowArray();
+
+                $rows[] = [
+                    'target'      => $t,
+                    'month_target'=> $this->svc->monthTarget((int) $t['id'], (float) $t['target_year'], $month),
+                    'achievement' => $ach ?: null,
+                    'prev_value'  => $prevValues['realization_value'] ?? null,
+                    'prev_month'  => $prevValues['period_month'] ?? null,
+                ];
+            }
+        }
+
+        return view('panel/sakip/my_achievements', [
+            'title'       => 'Capaian Bulanan Saya — Tata Kelola',
+            'pageHeading' => 'Capaian Bulanan Saya',
+            'activeMenu'  => 'sakip_mine',
+            'year'        => $year,
+            'month'       => $month,
+            'agreement'   => $agreement,
+            'rows'        => $rows,
+            'period'      => $this->svc->collectionPeriod($year, $month),
+            'periodOpen'  => $this->svc->isPeriodOpen($year, $month),
+            'svc'         => $this->svc,
+        ]);
+    }
+
+    public function storeAchievement()
+    {
+        helper(['url']);
+
+        $employeeId = $this->employeeId();
+        if ($employeeId === null) {
+            return redirect()->to(site_url('panel/sakip/capaian-saya'))->with('error', 'Akun Anda belum terhubung ke data pegawai.');
+        }
+
+        $targetId = (int) ($this->request->getPost('target_id') ?? 0);
+        $year     = (int) ($this->request->getPost('period_year') ?? 0);
+        $month    = (int) ($this->request->getPost('period_month') ?? 0);
+
+        $target = $this->findTarget($targetId);
+        if (! $target) {
+            throw PageNotFoundException::forPageNotFound('IKU tidak ditemukan.');
+        }
+        if (! $this->canReportTarget($target)) {
+            return redirect()->to(site_url('panel/sakip/capaian-saya'))->with('error', 'Anda bukan PIC untuk IKU tersebut.');
+        }
+
+        // Satu baris boleh sudah ada (draft/correction) -> perbarui.
+        $this->saveAchievementRow($target, $year, $month, false);
+
+        $ach = Database::connect()->table('sakip_achievements')
+            ->where('target_id', $targetId)->where('period_year', $year)->where('period_month', $month)
+            ->get()->getRowArray();
+
+        return redirect()->to(site_url('panel/sakip/capaian/' . (int) $ach['id']))
+            ->with('success', 'Laporan capaian disimpan sebagai draft. Unggah bukti bila perlu, lalu ajukan.');
+    }
+
+    public function submitAchievement(int $id)
+    {
+        helper(['url']);
+
+        $ach = $this->findAchievement($id);
+        if (! $ach) {
+            throw PageNotFoundException::forPageNotFound('Laporan capaian tidak ditemukan.');
+        }
+        $target = $this->findTarget((int) $ach['target_id']);
+        if (! $target || ! $this->canReportTarget($target)) {
+            return redirect()->to(site_url('panel/sakip/capaian-saya'))->with('error', 'Anda bukan PIC untuk IKU tersebut.');
+        }
+        if (! in_array((string) $ach['status'], ['draft', 'correction'], true)) {
+            return redirect()->to(site_url('panel/sakip/capaian/' . $id))->with('error', 'Laporan ini tidak dapat diajukan dari status sekarang.');
+        }
+        if (! $this->svc->isPeriodOpen((int) $ach['period_year'], (int) $ach['period_month'])) {
+            return redirect()->to(site_url('panel/sakip/capaian/' . $id))
+                ->with('error', 'Periode pengumpulan untuk bulan tersebut tidak sedang dibuka atau sudah melewati batas waktu.');
+        }
+        if ($ach['realization_value'] === null || $ach['realization_value'] === '') {
+            return redirect()->to(site_url('panel/sakip/capaian/' . $id))->with('error', 'Isi nilai realisasi terlebih dahulu sebelum mengajukan.');
+        }
+
+        (new SakipAchievementModel())->update($id, [
+            'status'         => 'submitted',
+            'submitted_at'   => date('Y-m-d H:i:s'),
+            'verified_at'    => null,
+            'verified_by_employee_id' => null,
+            'verified_by_name'        => null,
+            'verification_note'       => null,
+        ]);
+
+        AuditLog::record('sakip.achievement.submit', 'sakip_achievement', $id, [
+            'target_id' => (int) $ach['target_id'],
+            'period'    => $ach['period_year'] . '-' . $ach['period_month'],
+        ]);
+
+        $this->notifyVerifier($target, $ach, $id);
+
+        return redirect()->to(site_url('panel/sakip/capaian/' . $id))
+            ->with('success', 'Laporan capaian diajukan. Verifikator IKU akan menerima notifikasi.');
+    }
+
+    public function cancelAchievement(int $id)
+    {
+        helper(['url']);
+
+        $ach = $this->findAchievement($id);
+        if (! $ach) {
+            throw PageNotFoundException::forPageNotFound('Laporan capaian tidak ditemukan.');
+        }
+        $target = $this->findTarget((int) $ach['target_id']);
+        if (! $target || ! $this->canReportTarget($target)) {
+            return redirect()->to(site_url('panel/sakip/capaian-saya'))->with('error', 'Anda bukan PIC untuk IKU tersebut.');
+        }
+        if (! in_array((string) $ach['status'], ['draft', 'submitted', 'correction'], true)) {
+            return redirect()->to(site_url('panel/sakip/capaian/' . $id))->with('error', 'Laporan yang sudah terverifikasi tidak dapat dibatalkan.');
+        }
+
+        $reason = trim((string) ($this->request->getPost('cancel_reason') ?? ''));
+        (new SakipAchievementModel())->update($id, [
+            'status'                     => 'cancelled',
+            'cancelled_at'               => date('Y-m-d H:i:s'),
+            'cancelled_by_employee_id'   => $this->employeeId(),
+            'cancel_reason'              => $reason !== '' ? $reason : null,
+        ]);
+
+        AuditLog::record('sakip.achievement.cancel', 'sakip_achievement', $id, ['reason' => $reason]);
+
+        return redirect()->to(site_url('panel/sakip/capaian-saya'))
+            ->with('success', 'Laporan capaian dibatalkan. Anda dapat membuat laporan baru untuk bulan yang sama bila periode masih terbuka.');
+    }
+
+    public function showAchievement(int $id)
+    {
+        helper(['url', 'form']);
+
+        $ach = $this->findAchievement($id);
+        if (! $ach) {
+            throw PageNotFoundException::forPageNotFound('Laporan capaian tidak ditemukan.');
+        }
+        $target = $this->findTarget((int) $ach['target_id']);
+        if (! $target || ! $this->canViewAchievement($ach, $target)) {
+            throw PageNotFoundException::forPageNotFound('Laporan capaian tidak ditemukan.');
+        }
+
+        $db = Database::connect();
+        $evidence = $db->table('sakip_evidence_attachments')
+            ->where('achievement_id', $id)
+            ->orderBy('sort_order', 'ASC')->orderBy('id', 'ASC')
+            ->get()->getResultArray();
+
+        $fromApprovals = trim((string) ($this->request->getGet('from') ?? '')) === 'approvals';
+
+        return view('panel/sakip/achievement_detail', [
+            'title'          => 'Detail Capaian SAKIP — Tata Kelola',
+            'pageHeading'    => 'Detail Capaian Bulanan',
+            'activeMenu'     => $fromApprovals ? 'sakip_verify' : 'sakip_mine',
+            'achievement'    => $ach,
+            'target'         => $target,
+            'evidence'       => $evidence,
+            'canReport'      => $this->canReportTarget($target),
+            'canVerify'      => $this->canVerifyAchievement($ach, $target),
+            'periodOpen'     => $this->svc->isPeriodOpen((int) $ach['period_year'], (int) $ach['period_month']),
+            'fromApprovals'  => $fromApprovals,
+            'svc'            => $this->svc,
+        ]);
+    }
+
+    /* ------------------------------------------------------------------
+     | Verifikasi per IKU
+     * ------------------------------------------------------------------ */
+
+    public function verificationQueue()
+    {
+        helper(['url']);
+
+        $employeeId = $this->employeeId();
+        $canManage  = can('sakip.manage');
+
+        if ($employeeId === null && ! $canManage) {
+            return redirect()->to(site_url('panel/sakip'))->with('error', 'Anda tidak berhak membuka antrean verifikasi SAKIP.');
+        }
+
+        $year  = (int) ($this->request->getGet('year') ?: date('Y'));
+        $month = (int) ($this->request->getGet('month') ?: 0);
+
+        $db = Database::connect();
+        $builder = $db->table('sakip_achievements a')
+            ->select('a.*, t.code_snapshot, t.name_snapshot, t.unit_snapshot, t.pic_name_snapshot, t.verifier_name_snapshot, a.period_year AS ach_year')
+            ->join('sakip_indicator_targets t', 't.id = a.target_id', 'inner')
+            ->where('a.status', 'submitted')
+            ->where('a.period_year', $year)
+            ->orderBy('a.period_month', 'ASC')
+            ->orderBy('a.submitted_at', 'ASC')
+            ->orderBy('a.id', 'ASC');
+
+        if ($month >= 1 && $month <= 12) {
+            $builder->where('a.period_month', $month);
+        }
+
+        // Hanya IKU yang verifikatornya saya (atau pengelola semua).
+        if (! $canManage) {
+            $builder->where('t.verifier_employee_id', $employeeId);
+        }
+        // Laporan sendiri tidak pernah masuk antrean.
+        if ($employeeId !== null) {
+            $builder->where('a.submitted_by_employee_id !=', $employeeId);
+        }
+
+        $rows = $builder->get()->getResultArray();
+        helper(['approval']);
+        $pendingCount = pending_sakip_count();
+
+        return view('panel/sakip/verify_queue', [
+            'title'        => 'Verifikasi Capaian SAKIP — Tata Kelola',
+            'pageHeading'  => 'Verifikasi Capaian Bulanan',
+            'activeMenu'   => 'sakip_verify',
+            'rows'         => $rows,
+            'year'         => $year,
+            'month'        => $month,
+            'pendingCount' => $pendingCount,
+            'svc'          => $this->svc,
+        ]);
+    }
+
+    public function verifyAchievement(int $id)
+    {
+        helper(['url']);
+
+        $ach = $this->findAchievement($id);
+        if (! $ach) {
+            throw PageNotFoundException::forPageNotFound('Laporan capaian tidak ditemukan.');
+        }
+        $target = $this->findTarget((int) $ach['target_id']);
+        if (! $target || ! $this->canVerifyAchievement($ach, $target)) {
+            return redirect()->to(site_url('panel/sakip/verifikasi'))
+                ->with('error', 'Anda tidak berhak memverifikasi laporan ini, atau laporan sudah diputus.');
+        }
+
+        $decision = trim((string) ($this->request->getPost('decision') ?? ''));
+        $note     = trim((string) ($this->request->getPost('verification_note') ?? ''));
+        $fromQ    = trim((string) ($this->request->getPost('from_approvals') ?? '')) === '1';
+
+        if (! in_array($decision, ['verified', 'correction'], true)) {
+            return redirect()->back()->withInput()->with('error', 'Keputusan verifikasi tidak valid.');
+        }
+        if ($decision === 'correction' && $note === '') {
+            return redirect()->back()->withInput()->with('error', 'Catatan koreksi wajib diisi agar PIC dapat memperbaikinya.');
+        }
+
+        $verifier = $this->svc->employeeSnapshot($this->employeeId());
+
+        (new SakipAchievementModel())->update($id, [
+            'status'                 => $decision,
+            'verified_at'            => date('Y-m-d H:i:s'),
+            'verified_by_employee_id'=> $this->employeeId(),
+            'verified_by_name'       => $verifier['name'],
+            'verification_note'      => $note !== '' ? $note : null,
+        ]);
+
+        AuditLog::record('sakip.achievement.verify', 'sakip_achievement', $id, [
+            'decision' => $decision,
+            'target_id' => (int) $ach['target_id'],
+        ]);
+
+        // Notifikasi ke pengisi (PIC).
+        try {
+            $actorId = session()->get('user_id') ? (int) session()->get('user_id') : null;
+            $url     = Notifier::relativePath(site_url('panel/sakip/capaian/' . $id));
+            $label   = $decision === 'verified' ? 'Terverifikasi' : 'Perlu Koreksi';
+            $body    = 'Capaian ' . $this->svc->monthLabel((int) $ach['period_month']) . ' ' . $ach['period_year']
+                . ' untuk ' . ($target['code_snapshot'] ?? '') . ' telah ' . mb_strtolower($label)
+                . ($note !== '' ? '. Catatan: ' . mb_substr($note, 0, 200) : '.');
+            if (! empty($ach['submitted_by_employee_id'])) {
+                Notifier::notifyEmployees([(int) $ach['submitted_by_employee_id']], 'sakip.verified', 'Capaian SAKIP ' . mb_strtolower($label), $body, $url, $actorId, ['sakip_achievement_id' => $id]);
+            }
+        } catch (Throwable $e) {
+            log_message('error', 'Notifikasi verifikasi SAKIP gagal: ' . $e->getMessage());
+        }
+
+        $back = $fromQ
+            ? site_url('panel/sakip/verifikasi')
+            : site_url('panel/sakip/capaian/' . $id);
+
+        return redirect()->to($back)->with('success', $decision === 'verified'
+            ? 'Laporan capaian terverifikasi.'
+            : 'Laporan dikembalikan untuk koreksi. PIC akan menerima notifikasi beserta catatan Anda.');
+    }
+
+    /* ------------------------------------------------------------------
+     | Bukti pendukung (privat)
+     * ------------------------------------------------------------------ */
+
+    public function storeEvidence(int $achievementId)
+    {
+        helper(['url']);
+
+        $ach = $this->findAchievement($achievementId);
+        if (! $ach) {
+            throw PageNotFoundException::forPageNotFound('Laporan capaian tidak ditemukan.');
+        }
+        $target = $this->findTarget((int) $ach['target_id']);
+        if (! $target || ! $this->canReportTarget($target)) {
+            return redirect()->to(site_url('panel/sakip/capaian/' . $achievementId))->with('error', 'Anda bukan PIC untuk IKU tersebut.');
+        }
+        if (! in_array((string) $ach['status'], ['draft', 'correction'], true)) {
+            return redirect()->to(site_url('panel/sakip/capaian/' . $achievementId))->with('error', 'Bukti hanya dapat ditambah pada laporan draft/perlu koreksi.');
+        }
+
+        $file = $this->request->getFile('evidence');
+        if ($file === null || ! $file->isValid() || $file->hasMoved()) {
+            return redirect()->to(site_url('panel/sakip/capaian/' . $achievementId . '#bukti'))->with('error', 'Berkas bukti tidak valid atau belum dipilih.');
+        }
+        if ($file->getSizeByUnit('kb') > self::ATTACH_MAX_KB) {
+            return redirect()->to(site_url('panel/sakip/capaian/' . $achievementId . '#bukti'))->with('error', 'Ukuran berkas bukti melebihi 10 MB.');
+        }
+        $mime = (string) $file->getMimeType();
+        if (! in_array($mime, self::ATTACH_MIMES, true)) {
+            return redirect()->to(site_url('panel/sakip/capaian/' . $achievementId . '#bukti'))
+                ->with('error', 'Format berkas tidak diizinkan. Gunakan PDF, Word, Excel, PowerPoint, gambar, atau teks.');
+        }
+
+        $label    = trim((string) ($this->request->getPost('label') ?? ''));
+        $origName = (string) $file->getClientName();
+        if ($label === '') {
+            $label = $origName !== '' ? $origName : 'Bukti capaian';
+        }
+
+        $uploader  = $this->svc->employeeSnapshot($this->employeeId());
+        $targetDir = WRITEPATH . self::ATTACH_DIR . '/' . $achievementId;
+        if (! is_dir($targetDir)) {
+            @mkdir($targetDir, 0755, true);
+        }
+        $newName = $file->getRandomName();
+
+        try {
+            $file->move($targetDir, $newName);
+        } catch (Throwable $e) {
+            log_message('error', 'Sakip evidence move error: ' . $e->getMessage());
+            return redirect()->to(site_url('panel/sakip/capaian/' . $achievementId . '#bukti'))->with('error', 'Gagal menyimpan berkas bukti.');
+        }
+
+        $model = new SakipEvidenceModel();
+        try {
+            $model->insert([
+                'achievement_id'            => $achievementId,
+                'label'                     => $label,
+                'file_name_asli'            => $origName,
+                'file_path'                 => self::ATTACH_DIR . '/' . $achievementId . '/' . $newName,
+                'mime_type'                 => $mime,
+                'file_size_bytes'           => (int) $file->getSize(),
+                'uploaded_by_employee_id'   => $uploader['id'],
+                'uploaded_by_name'          => $uploader['name'],
+                'sort_order'                => 0,
+            ]);
+            $evId = (int) $model->getInsertID();
+        } catch (Throwable $e) {
+            @unlink($targetDir . '/' . $newName);
+            log_message('error', 'Sakip evidence insert error: ' . $e->getMessage());
+            return redirect()->to(site_url('panel/sakip/capaian/' . $achievementId . '#bukti'))->with('error', 'Gagal mencatat berkas bukti.');
+        }
+
+        AuditLog::record('sakip.evidence.upload', 'sakip_evidence', $evId, ['achievement_id' => $achievementId]);
+
+        return redirect()->to(site_url('panel/sakip/capaian/' . $achievementId . '#bukti'))
+            ->with('success', 'Bukti capaian berhasil diunggah.');
+    }
+
+    public function downloadEvidence(int $achievementId, int $evidenceId)
+    {
+        $ach = $this->findAchievement($achievementId);
+        if (! $ach) {
+            throw PageNotFoundException::forPageNotFound('Laporan capaian tidak ditemukan.');
+        }
+        $target = $this->findTarget((int) $ach['target_id']);
+        if (! $target || ! $this->canViewAchievement($ach, $target)) {
+            throw PageNotFoundException::forPageNotFound('Laporan capaian tidak ditemukan.');
+        }
+
+        $evidence = (new SakipEvidenceModel())
+            ->where('achievement_id', $achievementId)
+            ->find($evidenceId);
+        if (! $evidence) {
+            throw PageNotFoundException::forPageNotFound('Bukti tidak ditemukan.');
+        }
+
+        $full = $this->evidenceFullPath($evidence);
+        if ($full === null) {
+            throw PageNotFoundException::forPageNotFound('Berkas bukti tidak tersedia.');
+        }
+
+        AuditLog::record('sakip.evidence.download', 'sakip_evidence', $evidenceId, ['achievement_id' => $achievementId]);
+
+        $mime = trim((string) ($evidence['mime_type'] ?? '')) !== ''
+            ? (string) $evidence['mime_type']
+            : (mime_content_type($full) ?: 'application/octet-stream');
+
+        return $this->response
+            ->setHeader('Content-Type', $mime)
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $this->safeFilename((string) ($evidence['file_name_asli'] ?? 'bukti')) . '"')
+            ->setHeader('Content-Length', (string) filesize($full))
+            ->setHeader('Cache-Control', 'private, no-store')
+            ->setBody(file_get_contents($full));
+    }
+
+    public function deleteEvidence(int $achievementId, int $evidenceId)
+    {
+        helper(['url']);
+
+        $ach = $this->findAchievement($achievementId);
+        if (! $ach) {
+            throw PageNotFoundException::forPageNotFound('Laporan capaian tidak ditemukan.');
+        }
+        $target = $this->findTarget((int) $ach['target_id']);
+        if (! $target || ! $this->canReportTarget($target)) {
+            return redirect()->to(site_url('panel/sakip/capaian/' . $achievementId))->with('error', 'Anda bukan PIC untuk IKU tersebut.');
+        }
+        if (! in_array((string) $ach['status'], ['draft', 'correction'], true)) {
+            return redirect()->to(site_url('panel/sakip/capaian/' . $achievementId))->with('error', 'Bukti hanya dapat dihapus pada laporan draft/perlu koreksi.');
+        }
+
+        $evidence = (new SakipEvidenceModel())->where('achievement_id', $achievementId)->find($evidenceId);
+        if (! $evidence) {
+            return redirect()->to(site_url('panel/sakip/capaian/' . $achievementId . '#bukti'))->with('error', 'Bukti tidak ditemukan.');
+        }
+
+        $full = $this->evidenceFullPath($evidence);
+        try {
+            (new SakipEvidenceModel())->delete($evidenceId);
+            if ($full !== null) {
+                @unlink($full);
+            }
+        } catch (Throwable $e) {
+            log_message('error', 'Sakip evidence delete error: ' . $e->getMessage());
+            return redirect()->to(site_url('panel/sakip/capaian/' . $achievementId . '#bukti'))->with('error', 'Gagal menghapus berkas bukti.');
+        }
+
+        AuditLog::record('sakip.evidence.delete', 'sakip_evidence', $evidenceId, ['achievement_id' => $achievementId]);
+
+        return redirect()->to(site_url('panel/sakip/capaian/' . $achievementId . '#bukti'))
+            ->with('success', 'Bukti capaian dihapus.');
+    }
+
+    /* ------------------------------------------------------------------
+     | Rekap
+     * ------------------------------------------------------------------ */
+
+    public function recap()
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage') && ! can('sakip.verify')) {
+            return redirect()->to(site_url('panel/sakip'))->with('error', 'Anda tidak berhak membuka rekap SAKIP.');
+        }
+
+        $year    = (int) ($this->request->getGet('year') ?: date('Y'));
+        $quarter = (int) ($this->request->getGet('quarter') ?: 0); // 0 = tahunan
+        $months  = SakipService::quarterMonths($quarter);
+
+        $agreement = Database::connect()->table('sakip_performance_agreements')->where('year', $year)->get()->getRowArray();
+        $rows = $agreement ? $this->svc->recapRows((int) $agreement['id'], $months) : [];
+
+        // Verifikator non-pengelola hanya melihat IKU-nya sendiri di rekap.
+        if (! can('sakip.manage') && $this->employeeId() !== null) {
+            $empId = $this->employeeId();
+            $rows = array_values(array_filter($rows, static fn ($r) => (int) ($r['target']['verifier_employee_id'] ?? 0) === $empId));
+        }
+
+        return view('panel/sakip/recap', [
+            'title'       => 'Rekap Capaian SAKIP — Tata Kelola',
+            'pageHeading' => 'Rekap Capaian SAKIP',
+            'activeMenu'  => 'sakip_recap',
+            'year'        => $year,
+            'quarter'     => $quarter,
+            'months'      => $months,
+            'agreement'   => $agreement,
+            'rows'        => $rows,
+            'svc'         => $this->svc,
+        ]);
+    }
+
+    public function recapCsv()
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage') && ! can('sakip.verify')) {
+            return redirect()->to(site_url('panel/sakip'))->with('error', 'Anda tidak berhak mengunduh rekap SAKIP.');
+        }
+
+        $year    = (int) ($this->request->getGet('year') ?: date('Y'));
+        $quarter = (int) ($this->request->getGet('quarter') ?: 0);
+        $months  = SakipService::quarterMonths($quarter);
+
+        $agreement = Database::connect()->table('sakip_performance_agreements')->where('year', $year)->get()->getRowArray();
+        $rows = $agreement ? $this->svc->recapRows((int) $agreement['id'], $months) : [];
+
+        if (! can('sakip.manage') && $this->employeeId() !== null) {
+            $empId = $this->employeeId();
+            $rows = array_values(array_filter($rows, static fn ($r) => (int) ($r['target']['verifier_employee_id'] ?? 0) === $empId));
+        }
+
+        $lines = [];
+        $lines[] = ['Sasaran Strategis', 'Kode IKU', 'Indikator Kinerja', 'Satuan', 'Metode', 'PIC', 'Verifikator', 'Target', 'Realisasi', 'Bulan Terlapor', 'Capaian (%)', 'Status'];
+        foreach ($rows as $r) {
+            $lines[] = [
+                $r['goal_code'] . ($r['goal_title'] !== '' ? ' - ' . $r['goal_title'] : ''),
+                $r['code'],
+                $r['name'],
+                $r['unit'],
+                SakipService::AGGREGATION_LABELS[$r['aggregation']] ?? $r['aggregation'],
+                $r['pic_name'],
+                $r['verifier_name'],
+                $r['target_period'],
+                $r['realization'] ?? '',
+                $r['reported'] . ' bulan',
+                $r['percentage'] === null ? '' : round((float) $r['percentage'], 2),
+                $r['realization'] === null ? 'Belum lapor' : 'Terlapor',
+            ];
+        }
+
+        $buf = fopen('php://temp', 'r+b');
+        foreach ($lines as $line) {
+            fputcsv($buf, $line, ';');
+        }
+        rewind($buf);
+        $csv = stream_get_contents($buf);
+        fclose($buf);
+
+        $suffix = $quarter >= 1 && $quarter <= 4 ? '-triwulan' . $quarter : '-tahunan';
+        AuditLog::record('sakip.recap.download', 'sakip_performance_agreement', (int) ($agreement['id'] ?? 0), ['year' => $year, 'quarter' => $quarter]);
+
+        return $this->response
+            ->setHeader('Content-Type', 'text/csv; charset=UTF-8')
+            ->setHeader('Content-Disposition', 'attachment; filename="rekap-sakip-' . $year . $suffix . '.csv"')
+            ->setBody("\xEF\xBB\xBF" . (string) $csv);
+    }
+
+    /* ------------------------------------------------------------------
+     | Helper
+     * ------------------------------------------------------------------ */
+
+    private function employeeId(): ?int
+    {
+        $id = session()->get('employee_id');
+        return $id ? (int) $id : null;
+    }
+
+    private function findAgreement(int $id): ?array
+    {
+        $row = Database::connect()->table('sakip_performance_agreements')->where('id', $id)->get()->getRowArray();
+        return $row ?: null;
+    }
+
+    private function findTarget(int $id): ?array
+    {
+        $row = Database::connect()->table('sakip_indicator_targets')->where('id', $id)->get()->getRowArray();
+        return $row ?: null;
+    }
+
+    private function findAchievement(int $id): ?array
+    {
+        $row = Database::connect()->table('sakip_achievements')->where('id', $id)->get()->getRowArray();
+        return $row ?: null;
+    }
+
+    /** PIC snapshot pada target boleh mengisi (pengelola juga boleh). */
+    private function canReportTarget(array $target): bool
+    {
+        if (can('sakip.manage')) {
+            return true;
+        }
+        $employeeId = $this->employeeId();
+        return $employeeId !== null
+            && (int) ($target['pic_employee_id'] ?? 0) === $employeeId;
+    }
+
+    /** Lihat laporan: pengelola, PIC, verifikator snapshot, atau pengisi. */
+    private function canViewAchievement(array $ach, array $target): bool
+    {
+        if (can('sakip.manage')) {
+            return true;
+        }
+        $employeeId = $this->employeeId();
+        if ($employeeId === null) {
+            return false;
+        }
+        if ((int) ($ach['submitted_by_employee_id'] ?? 0) === $employeeId) {
+            return true;
+        }
+        if ((int) ($target['pic_employee_id'] ?? 0) === $employeeId) {
+            return true;
+        }
+        return (int) ($target['verifier_employee_id'] ?? 0) === $employeeId;
+    }
+
+    /** Verifikator snapshot (atau pengelola) — tidak boleh laporan sendiri. */
+    private function canVerifyAchievement(array $ach, array $target): bool
+    {
+        if ((string) ($ach['status'] ?? '') !== 'submitted') {
+            return false;
+        }
+        $employeeId = $this->employeeId();
+        if ($employeeId !== null && (int) ($ach['submitted_by_employee_id'] ?? 0) === $employeeId) {
+            return false;
+        }
+        if (can('sakip.manage')) {
+            return true;
+        }
+        return $employeeId !== null
+            && (int) ($target['verifier_employee_id'] ?? 0) === $employeeId
+            && can('sakip.verify');
+    }
+
+    /** Jumlah antrean verifikasi saya (definisi sama dengan helper badge). */
+    private function pendingVerifyCount(?int $employeeId, bool $canManage): int
+    {
+        if ($employeeId === null && ! $canManage) {
+            return 0;
+        }
+        try {
+            $db = Database::connect();
+            $b  = $db->table('sakip_achievements a')
+                ->join('sakip_indicator_targets t', 't.id = a.target_id', 'inner')
+                ->where('a.status', 'submitted');
+            if ($employeeId !== null) {
+                $b->where('a.submitted_by_employee_id !=', $employeeId);
+            }
+            if (! $canManage) {
+                $b->where('t.verifier_employee_id', $employeeId ?? 0);
+            }
+            return (int) $b->countAllResults();
+        } catch (Throwable $e) {
+            return 0;
+        }
+    }
+
+    private function notifyVerifier(array $target, array $ach, int $achievementId): void
+    {
+        try {
+            $actorId   = session()->get('user_id') ? (int) session()->get('user_id') : null;
+            $url       = Notifier::relativePath(site_url('panel/sakip/capaian/' . $achievementId));
+            $verifierId = (int) ($target['verifier_employee_id'] ?? 0);
+            $text      = 'Capaian bulanan ' . $this->svc->monthLabel((int) $ach['period_month']) . ' ' . $ach['period_year']
+                . ' untuk ' . ($target['code_snapshot'] ?? '') . ' — ' . ($target['name_snapshot'] ?? '')
+                . ' menunggu verifikasi Anda.';
+            if ($verifierId > 0) {
+                Notifier::notifyEmployees([$verifierId], 'sakip.submitted', 'Capaian SAKIP menunggu verifikasi', $text, $url, $actorId, ['sakip_achievement_id' => $achievementId]);
+            } else {
+                Notifier::notifyPermissionHolders('sakip.manage', 'sakip.submitted', 'Capaian SAKIP menunggu verifikasi', $text, $url, $actorId, ['sakip_achievement_id' => $achievementId]);
+            }
+        } catch (Throwable $e) {
+            log_message('error', 'Notifikasi pengajuan SAKIP gagal: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Simpan/barbarui satu baris realisasi dari form PIC.
+     * $submit=true tidak dipakai di sini (pengajuan lewat submitAchievement).
+     */
+    private function saveAchievementRow(array $target, int $year, int $month, bool $submit): int
+    {
+        $db = Database::connect();
+
+        if ($year < 2000 || $year > 2100 || $month < 1 || $month > 12) {
+            throw new \InvalidArgumentException('Periode laporan tidak valid.');
+        }
+
+        // Hanya boleh mengisi bulan yang dibuka (kecuali koreksi yang
+        // sudah lebih dulu diajukan — tetap tunduk pada periode terbuka
+        // untuk pengajuan ulang; penyimpanan draft mengikuti status ini
+        // di submitAchievement).
+        $existing = $db->table('sakip_achievements')
+            ->where('target_id', (int) $target['id'])
+            ->where('period_year', $year)
+            ->where('period_month', $month)
+            ->get()->getRowArray();
+
+        if ($existing && ! in_array((string) $existing['status'], ['draft', 'correction', 'cancelled'], true)) {
+            throw new \RuntimeException('Laporan bulan ini sudah diajukan/terverifikasi dan tidak dapat diubah.');
+        }
+
+        $value = $this->parseDecimal((string) ($this->request->getPost('realization_value') ?? ''));
+        $note  = trim((string) ($this->request->getPost('realization_note') ?? ''));
+        $link  = trim((string) ($this->request->getPost('evidence_link') ?? ''));
+
+        $actor = $this->svc->employeeSnapshot($this->employeeId());
+        $monthTarget = $this->svc->monthTarget((int) $target['id'], (float) $target['target_year'], $month);
+
+        $data = [
+            'target_id'              => (int) $target['id'],
+            'period_year'            => $year,
+            'period_month'           => $month,
+            'target_month_snapshot'  => $monthTarget,
+            'realization_value'      => $value,
+            'realization_note'       => $note !== '' ? $note : null,
+            'evidence_link'          => $link !== '' ? $link : null,
+            'submitted_by_employee_id' => $this->employeeId(),
+            'submitted_by_name'      => $actor['name'],
+        ];
+
+        $model = new SakipAchievementModel();
+        if ($existing) {
+            // Revisi dari correction/cancelled kembali menjadi draft.
+            $data['status'] = 'draft';
+            $data['verified_at'] = null;
+            $data['verified_by_employee_id'] = null;
+            $data['verified_by_name'] = null;
+            $data['verification_note'] = null;
+            $data['cancelled_at'] = null;
+            $data['cancelled_by_employee_id'] = null;
+            $data['cancel_reason'] = null;
+            $model->update((int) $existing['id'], $data);
+            return (int) $existing['id'];
+        }
+
+        $data['status'] = 'draft';
+        return (int) $model->insert($data, true);
+    }
+
+    /** @return array<string,mixed>|null */
+    private function validateIndicatorPayload(?int $excludeId = null): ?array
+    {
+        $code  = trim((string) ($this->request->getPost('code') ?? ''));
+        $name  = trim((string) ($this->request->getPost('name') ?? ''));
+        $unit  = trim((string) ($this->request->getPost('unit') ?? ''));
+        $agg   = trim((string) ($this->request->getPost('aggregation_method') ?? 'sum'));
+
+        if ($code === '' || $name === '' || $unit === '') {
+            session()->setFlashdata('sakip_error', 'Kode, nama, dan satuan IKU wajib diisi.');
+            return null;
+        }
+        if (! in_array($agg, SakipService::AGGREGATIONS, true)) {
+            session()->setFlashdata('sakip_error', 'Metode agregasi IKU tidak valid.');
+            return null;
+        }
+
+        $db = Database::connect();
+        $q  = $db->table('sakip_indicators')->where('code', $code);
+        if ($excludeId) {
+            $q->where('id !=', $excludeId);
+        }
+        if ($q->countAllResults() > 0) {
+            session()->setFlashdata('sakip_error', 'Kode IKU sudah dipakai indikator lain.');
+            return null;
+        }
+
+        $pic      = $this->svc->employeeSnapshot($this->parseNullableInt($this->request->getPost('pic_employee_id')));
+        $verifier = $this->svc->employeeSnapshot($this->parseNullableInt($this->request->getPost('verifier_employee_id')));
+        $unitCostRaw = trim((string) ($this->request->getPost('unit_cost') ?? ''));
+
+        return [
+            'goal_id'              => $this->parseNullableInt($this->request->getPost('goal_id')),
+            'code'                 => $code,
+            'name'                 => $name,
+            'unit'                 => $unit,
+            'aggregation_method'   => $agg,
+            'unit_cost'            => $unitCostRaw !== '' ? $this->parseDecimal($unitCostRaw) : null,
+            'calculation_method'   => trim((string) ($this->request->getPost('calculation_method') ?? '')) ?: null,
+            'pic_employee_id'      => $pic['id'],
+            'pic_name'             => $pic['name'],
+            'pic_nip'              => $pic['nip'],
+            'verifier_employee_id' => $verifier['id'],
+            'verifier_name'        => $verifier['name'],
+            'verifier_nip'         => $verifier['nip'],
+            'is_active'            => $this->request->getPost('is_active') ? 1 : 0,
+        ];
+    }
+
+    private function saveMonthlyTargets(int $targetId): void
+    {
+        $model = new SakipMonthlyTargetModel();
+        $db    = Database::connect();
+
+        // Bersihkan target bulanan lama, isi ulang dari form (kosong = hapus).
+        $db->table('sakip_indicator_monthly_targets')->where('target_id', $targetId)->delete();
+
+        for ($m = 1; $m <= 12; $m++) {
+            $raw = trim((string) ($this->request->getPost('month_' . $m) ?? ''));
+            if ($raw === '') {
+                continue;
+            }
+            $val = $this->parseDecimal($raw);
+            if ($val !== null) {
+                $model->insert([
+                    'target_id'    => $targetId,
+                    'month'        => $m,
+                    'target_value' => $val,
+                ]);
+            }
+        }
+    }
+
+    private function parseDecimal(string $raw): ?float
+    {
+        $raw = trim(str_replace(['.', ','], ['', '.'], $raw));
+        // Format Indonesia: ribuan "." desimal "," -> setelah replace di atas
+        // "1.250,5" menjadi "1250.5". Angka polos tetap valid.
+        if ($raw === '' || ! is_numeric($raw)) {
+            return null;
+        }
+
+        return (float) $raw;
+    }
+
+    private function parseNullableInt($value): ?int
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        $v = (int) $value;
+
+        return $v > 0 ? $v : null;
+    }
+
+    private function parseDate($value): ?string
+    {
+        $v = trim((string) ($value ?? ''));
+        if ($v === '') {
+            return null;
+        }
+        if (preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $v)) {
+            return $v;
+        }
+
+        return null;
+    }
+
+    /** @param array<string,mixed> $evidence */
+    private function evidenceFullPath(array $evidence): ?string
+    {
+        $rel = trim((string) ($evidence['file_path'] ?? ''));
+        if ($rel === '' || str_contains($rel, '..') || str_starts_with($rel, '/')) {
+            return null;
+        }
+        $real = realpath(WRITEPATH . $rel);
+        if ($real === false || ! str_starts_with($real, realpath(WRITEPATH . self::ATTACH_DIR) ?: WRITEPATH . self::ATTACH_DIR)) {
+            // Toleransi bila direktori belum ada realpath (staging).
+            $candidate = WRITEPATH . $rel;
+            return is_file($candidate) ? $candidate : null;
+        }
+
+        return is_file($real) ? $real : null;
+    }
+
+    private function safeFilename(string $name): string
+    {
+        $name = basename($name);
+        $name = preg_replace('/[^A-Za-z0-9._-]+/', '_', $name) ?? 'bukti';
+        return $name !== '' ? $name : 'bukti';
+    }
+}

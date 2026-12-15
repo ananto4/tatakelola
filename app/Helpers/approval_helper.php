@@ -125,6 +125,52 @@ if (! function_exists('pending_exit_permits_count')) {
     }
 }
 
+if (! function_exists('pending_sakip_count')) {
+    /**
+     * Hitung realisasi SAKIP berstatus `submitted` yang BENAR-BENAR bisa
+     * diputus pengguna yang sedang login — definisi yang sama persis
+     * dengan SakipController::canVerifyAchievement():
+     *   - laporan milik sendiri selalu dikeluarkan (tidak boleh verifikasi sendiri),
+     *   - verifier_employee_id pada target = saya, atau
+     *   - saya pemegang sakip.manage.
+     * Pemegang sakip.verify yang bukan verifikator snapshot tidak dihitung
+     * (verifikasi dilakukan per IKU, bukan global).
+     *
+     * Aman dipanggil dari view mana pun: kegagalan query menghasilkan 0.
+     */
+    function pending_sakip_count(): int
+    {
+        $session    = session();
+        $employeeId = $session->get('employee_id') ? (int) $session->get('employee_id') : null;
+        $canManage  = can('sakip.manage');
+
+        if ($employeeId === null && ! $canManage) {
+            return 0;
+        }
+
+        try {
+            $db        = Database::connect();
+            $idList    = $employeeId !== null ? (string) $employeeId : '0';
+            $empSql    = $employeeId !== null ? (int) $employeeId : 0;
+            $verSql    = ($employeeId !== null && can('sakip.verify')) ? '1' : '0';
+            $manageSql = $canManage ? '1' : '0';
+
+            $sql = "SELECT COUNT(*) AS c FROM sakip_achievements a
+                     JOIN sakip_indicator_targets t ON t.id = a.target_id
+                     WHERE a.status = 'submitted'
+                       AND COALESCE(a.submitted_by_employee_id, 0) <> {$empSql}
+                       AND (t.verifier_employee_id IN ({$idList}) AND {$verSql} = 1 OR {$manageSql} = 1)";
+            $row = $db->query($sql)->getRowArray();
+
+            return (int) ($row['c'] ?? 0);
+        } catch (Throwable $e) {
+            log_message('error', 'Hitung antrean verifikasi SAKIP gagal: ' . $e->getMessage());
+
+            return 0;
+        }
+    }
+}
+
 /**
  * Hitung cuti yang sudah `approved` tetapi surat izinnya belum terbit
  * (belum ada baris apa pun di leave_permits) — definisi yang sama dengan

@@ -185,6 +185,12 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
                 </article>
 
                 <article class="card feature-card">
+                    <div class="feature-icon">15</div>
+                    <h3>Kinerja SAKIP Bulanan</h3>
+                    <p>Sasaran Strategis → IKU → Perjanjian Kinerja dengan target tahunan/bulanan; PIC mengisi realisasi per bulan dengan bukti, verifikator per IKU memeriksa, lalu rekap triwulanan/tahunan otomatis untuk bahan LKjIP.</p>
+                </article>
+
+                <article class="card feature-card">
                     <div class="feature-icon">14</div>
                     <h3>Pembaruan Terverifikasi &amp; RBAC</h3>
                     <p>Updater khusus super admin dengan paket bertanda tangan RSA + SHA-256 (allowlist direktori), audit log, dan permission berbasis peran (<code>modul.aksi</code>).</p>

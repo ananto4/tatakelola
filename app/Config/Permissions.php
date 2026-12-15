@@ -64,6 +64,9 @@ class Permissions extends BaseConfig
         'exitpermit.request'         => ['module' => 'Izin Keluar', 'label' => 'Mengajukan dan melihat izin keluar kantor sendiri (keluar sementara / pulang awal, tanpa potong cuti)', 'roles' => ['employee', 'hr_verifier', 'approver']],
         'exitpermit.approve'         => ['module' => 'Izin Keluar', 'label' => 'Menyetujui/menolak izin keluar sebagai atasan langsung', 'roles' => ['hr_verifier', 'approver']],
         'exitpermit.report'          => ['module' => 'Izin Keluar', 'label' => 'Melihat layar pantau izin keluar hari ini dan mengunduh rekap izin keluar', 'roles' => ['hr_verifier']],
+        'sakip.manage'               => ['module' => 'SAKIP', 'label' => 'Mengelola SAKIP: Sasaran Strategis, IKU, Perjanjian Kinerja & target, periode pengumpulan bulanan, dan rekap (verifikasi semua IKU)', 'roles' => ['hr_verifier']],
+        'sakip.report'               => ['module' => 'SAKIP', 'label' => 'Mengisi realisasi capaian bulanan IKU yang di-PIC-kan kepadanya dan mengunggah bukti', 'roles' => ['employee', 'hr_verifier', 'approver']],
+        'sakip.verify'               => ['module' => 'SAKIP', 'label' => 'Memverifikasi/mengoreksi realisasi bulanan IKU yang menjadi tanggung jawab verifikasinya', 'roles' => ['hr_verifier', 'approver']],
 
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],
