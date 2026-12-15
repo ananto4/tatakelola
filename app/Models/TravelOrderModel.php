@@ -16,6 +16,7 @@ class TravelOrderModel extends Model
         'destination_text', 'departure_date', 'return_date', 'transport_text',
         'vehicle_asset_id', 'vehicle_detail_snapshot',
         'st_signature_employee_id', 'st_signature_name', 'st_signature_nip', 'st_signature_position',
+        'event_date', 'event_time', 'event_place', 'event_name', 'budget_text', 'carbon_copy',
         'notes',
     ];
 }

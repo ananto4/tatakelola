@@ -1,7 +1,22 @@
 {
-    "build": 84,
-    "name": "1.0.83",
+    "build": 85,
+    "name": "1.0.84",
     "releases": [
+        {
+            "build": 85,
+            "name": "1.0.84",
+            "version": "2026-12-15",
+            "notes": "Desain baru Word Surat Tugas (buildTravelOrder): kalimat pembuka penugaskan, tabel peserta, Untuk + dasar undangan, rincian Hari/Tanggal (terbilang hari), Waktu, Tempat, Acara, lama perjalanan terbilang, kalimat biaya opsional, pelaporan tertulis, tembusan satu baris per penerima; tambah field event_date/event_time/event_place/event_name/budget_text/carbon_copy (migrasi 000050) dgn fallback tanggal/tujuan lama, form+detail; SPPD tidak berubah",
+            "files": [
+                "app/Controllers/TravelController.php",
+                "app/Database/Migrations/2026-12-15-000050_AddEventDetailsToTravelOrders.php",
+                "app/Libraries/TravelDocumentDocx.php",
+                "app/Models/TravelOrderModel.php",
+                "app/Views/home.php",
+                "app/Views/panel/travel/form.php",
+                "app/Views/panel/travel/show.php"
+            ]
+        },
         {
             "build": 84,
             "name": "1.0.83",

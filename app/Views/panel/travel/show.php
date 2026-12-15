@@ -42,6 +42,9 @@
         <?php if (! empty($order['legal_basis'])): ?>
             <dt style="color: var(--text-muted);">Dasar</dt><dd style="margin:0;"><?= nl2br(esc((string) $order['legal_basis'])) ?></dd>
         <?php endif; ?>
+        <?php if (! empty($order['event_date']) || ! empty($order['event_time']) || ! empty($order['event_place']) || ! empty($order['event_name'])): ?>
+            <dt style="color: var(--text-muted);">Acara</dt><dd style="margin:0;"><?= esc(implode(' — ', array_filter([(string) ($order['event_name'] ?? ''), (string) ($order['event_date'] ?? ''), (string) ($order['event_time'] ?? ''), (string) ($order['event_place'] ?? '')]))) ?></dd>
+        <?php endif; ?>
         <dt style="color: var(--text-muted);">Alat Angkut</dt><dd style="margin:0;"><?= esc((string) ($order['transport_text'] ?? '') ?: '-') ?></dd>
         <?php if (! empty($order['vehicle_detail_snapshot'])): ?>
             <dt style="color: var(--text-muted);">Kendaraan Dinas</dt><dd style="margin:0;"><?= esc((string) $order['vehicle_detail_snapshot']) ?></dd>
@@ -52,6 +55,12 @@
                 <?= esc((string) $order['st_signature_name']) ?><?php if (! empty($order['st_signature_position'])): ?> — <?= esc((string) $order['st_signature_position']) ?><?php endif; ?><?php if (! empty($order['st_signature_nip'])): ?> <span style="color: var(--text-muted);">(NIP <?= esc((string) $order['st_signature_nip']) ?>)</span><?php endif; ?>
             <?php else: ?>—<?php endif; ?>
         </dd>
+        <?php if (! empty($order['budget_text'])): ?>
+            <dt style="color: var(--text-muted);">Pembiayaan</dt><dd style="margin:0;"><?= esc((string) $order['budget_text']) ?></dd>
+        <?php endif; ?>
+        <?php if (! empty($order['carbon_copy'])): ?>
+            <dt style="color: var(--text-muted);">Tembusan</dt><dd style="margin:0;"><?= nl2br(esc((string) $order['carbon_copy'])) ?></dd>
+        <?php endif; ?>
         <?php if (! empty($order['notes'])): ?>
             <dt style="color: var(--text-muted);">Catatan</dt><dd style="margin:0;"><?= nl2br(esc((string) $order['notes'])) ?></dd>
         <?php endif; ?>

@@ -42,42 +42,82 @@ class TravelDocumentDocx
     public function buildTravelOrder(array $order, array $participants, array $institution): string
     {
         $body = '';
+
+        // Judul & nomor (tanggal dipindah ke blok tanda tangan: "Dikeluarkan di / Pada tanggal")
         $body .= $this->p([$this->r('SURAT TUGAS', ['b' => true, 'sz' => 26])], ['jc' => 'center', 'after' => 60]);
-        $body .= $this->p([$this->r('Nomor: ' . $this->dash((string) ($order['st_number'] ?? '')))], ['jc' => 'center', 'after' => 200]);
-        $body .= $this->p([$this->r('Tanggal: ' . $this->dash(self::formatDate((string) ($order['st_date'] ?? ''))))], ['jc' => 'center', 'after' => 300]);
+        $body .= $this->p([$this->r('Nomor: ' . $this->dash((string) ($order['st_number'] ?? '')))], ['jc' => 'center', 'after' => 300]);
 
-        $basis = trim((string) ($order['legal_basis'] ?? ''));
-        if ($basis !== '') {
-            $body .= $this->h('Dasar');
-            $body .= $this->multiline($basis);
+        // Kalimat pembuka: jabatan penandatangan, fallback "Ketua {instansi}" / "Pimpinan"
+        $instName = trim((string) ($institution['name'] ?? ''));
+        $head     = trim((string) ($order['st_signature_position'] ?? ''));
+        if ($head === '') {
+            $head = $instName !== '' ? 'Ketua ' . $instName : 'Pimpinan';
         }
+        $body .= $this->p([$this->r($head . ' dengan ini menugaskan:')], ['after' => 120]);
 
-        $body .= $this->h('Memerintahkan Kepada');
+        // Data pegawai (Nama, NIP, Pangkat/Gol, Jabatan)
         $body .= $this->participantsTable($participants);
 
-        $body .= $this->h('Maksud dan Tujuan Tugas');
-        $body .= $this->multiline((string) ($order['purpose'] ?? ''));
-
-        $body .= $this->spacer();
-        $body .= $this->kv('Tempat Berangkat', (string) ($order['origin_text'] ?? ''));
-        $body .= $this->kv('Tempat Tujuan', (string) ($order['destination_text'] ?? ''));
-        $body .= $this->kv('Tanggal Berangkat', self::formatDate((string) ($order['departure_date'] ?? '')));
-        $body .= $this->kv('Tanggal Kembali', self::formatDate((string) ($order['return_date'] ?? '')));
-        $dur = $this->durationDays((string) ($order['departure_date'] ?? ''), (string) ($order['return_date'] ?? ''));
-        if ($dur !== null && $dur > 0) {
-            $body .= $this->kv('Lama Perjalanan', $dur . ' hari');
+        // Untuk: maksud tugas + dasar undangan
+        $purpose = trim((string) ($order['purpose'] ?? ''));
+        $basis   = trim((string) ($order['legal_basis'] ?? ''));
+        $untuk   = 'Untuk : ' . $this->dash($purpose);
+        if ($basis !== '') {
+            $untuk .= ' sesuai ' . $basis;
         }
+        $untuk .= ', yang akan dilaksanakan pada:';
+        $body .= $this->p([$this->r($untuk)], ['before' => 200, 'after' => 120]);
+
+        // Rincian kegiatan (event_* opsional; fallback dari tanggal/tujuan perjalanan)
+        $eventDateRaw = trim((string) ($order['event_date'] ?? ''));
+        if ($eventDateRaw === '') {
+            $eventDateRaw = trim((string) ($order['departure_date'] ?? ''));
+        }
+        $eventPlace = trim((string) ($order['event_place'] ?? ''));
+        if ($eventPlace === '') {
+            $eventPlace = trim((string) ($order['destination_text'] ?? ''));
+        }
+        $body .= $this->kv('Hari/Tanggal', trim($this->dayName($eventDateRaw) . ', ' . self::formatDate($eventDateRaw), ', '));
+        $body .= $this->kv('Waktu', (string) ($order['event_time'] ?? ''));
+        $body .= $this->kv('Tempat', $eventPlace);
+        $body .= $this->kv('Acara', (string) ($order['event_name'] ?? ''));
+
+        // Lama perjalanan (terbilang)
+        $depRaw = (string) ($order['departure_date'] ?? '');
+        $retRaw = (string) ($order['return_date'] ?? '');
+        $dur    = $this->durationDays($depRaw, $retRaw);
+
         $transport = trim((string) ($order['transport_text'] ?? ''));
         if ($transport === '' && trim((string) ($order['vehicle_detail_snapshot'] ?? '')) !== '') {
             $transport = (string) $order['vehicle_detail_snapshot'];
         }
-        $body .= $this->kv('Alat Angkut', $transport);
-        if (trim((string) ($order['vehicle_detail_snapshot'] ?? '')) !== '') {
-            $body .= $this->kv('Kendaraan Dinas', (string) $order['vehicle_detail_snapshot']);
+
+        $trip = 'Lama perjalanan dinas';
+        if ($dur !== null && $dur > 0) {
+            $trip .= ' selama ' . $dur . ' (' . $this->terbilang($dur) . ') hari';
+        }
+        $trip .= ', terhitung mulai tanggal ' . $this->dash(self::formatDate($depRaw))
+               . ' s.d. ' . $this->dash(self::formatDate($retRaw))
+               . ', dengan tujuan dari ' . $this->dash((string) ($order['origin_text'] ?? ''))
+               . ' ke ' . $this->dash((string) ($order['destination_text'] ?? ''))
+               . ' (pulang pergi)';
+        if ($transport !== '') {
+            $trip .= ' menggunakan ' . $transport;
+        }
+        $trip .= '.';
+        $body .= $this->p([$this->r($trip)], ['before' => 200, 'after' => 120]);
+
+        // Biaya (opsional)
+        $budget = trim((string) ($order['budget_text'] ?? ''));
+        if ($budget !== '') {
+            $body .= $this->p([$this->r('Biaya perjalanan dinas dibebankan pada ' . $budget . '.')], ['after' => 120]);
         }
 
-        $body .= $this->p([$this->r('Para pegawai tersebut di atas diperintahkan untuk melaksanakan tugas sebagaimana dimaksud dan melaporkan hasilnya setelah selesai.')], ['before' => 200]);
+        // Pelaporan & penutup
+        $body .= $this->p([$this->r('Setelah selesai melaksanakan tugas, yang bersangkutan agar melaporkan hasilnya secara tertulis kepada ' . $head . '.')], ['after' => 120]);
+        $body .= $this->p([$this->r('Demikian surat tugas ini dibuat untuk dilaksanakan dengan penuh tanggung jawab.')], ['after' => 200]);
 
+        // Tanda tangan: "Dikeluarkan di ... / Pada tanggal ..."
         $body .= $this->signatureBlock(
             (string) ($institution['city'] ?? ''),
             (string) ($order['st_date'] ?? date('Y-m-d')),
@@ -86,9 +126,22 @@ class TravelDocumentDocx
             (string) ($order['st_signature_nip'] ?? '')
         );
 
+        // Tembusan (satu baris per item di field carbon_copy)
+        $cc = trim((string) ($order['carbon_copy'] ?? ''));
+        if ($cc !== '') {
+            $body .= $this->p([$this->r('Tembusan:', ['b' => true])], ['before' => 300, 'after' => 60]);
+            $i = 1;
+            foreach (preg_split('/\R/', $cc) as $line) {
+                $line = trim($line);
+                if ($line === '') {
+                    continue;
+                }
+                $body .= $this->p([$this->r($i++ . '. ' . $line)], ['after' => 0]);
+            }
+        }
+
         return $this->buildDoc($this->kopBlock($institution) . $body);
     }
-
     /**
      * @param array<string,mixed> $sppd baris sppds bergabung
      * @param array<string,mixed> $order travel_orders (untuk nomor ST)
@@ -475,6 +528,32 @@ class TravelDocumentDocx
         return $o;
     }
 
+    private function dayName(string $date): string
+    {
+        $ts = strtotime($date);
+        if ($ts === false || trim($date) === '') {
+            return '';
+        }
+        $days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+        return $days[(int) date('w', $ts)];
+    }
+
+    private function terbilang(int $n): string
+    {
+        $w = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+        if ($n < 12) {
+            return $w[$n];
+        }
+        if ($n < 20) {
+            return $w[$n - 10] . ' belas';
+        }
+        if ($n < 100) {
+            return $w[intdiv($n, 10)] . ' puluh' . ($n % 10 ? ' ' . $w[$n % 10] : '');
+        }
+
+        return (string) $n; // di atas 99 hari jarang dipakai
+    }
     private function durationDays(string $from, string $to): ?int
     {
         $a = strtotime($from);

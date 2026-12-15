@@ -126,6 +126,12 @@ class TravelController extends Controller
                 'st_signature_name' => $signatory['name'] !== '' ? $signatory['name'] : null,
                 'st_signature_nip' => $signatory['nip'],
                 'st_signature_position' => $signatory['position'] !== '' ? $signatory['position'] : null,
+                'event_date' => $this->nullIfEmpty($this->request->getPost('event_date')),
+                'event_time' => $this->nullIfEmpty($this->request->getPost('event_time')),
+                'event_place' => $this->nullIfEmpty($this->request->getPost('event_place')),
+                'event_name' => $this->nullIfEmpty($this->request->getPost('event_name')),
+                'budget_text' => $this->nullIfEmpty($this->request->getPost('budget_text')),
+                'carbon_copy' => $this->nullIfEmpty($this->request->getPost('carbon_copy')),
                 'notes' => $this->nullIfEmpty($this->request->getPost('notes')),
             ]);
             $orderId = (int) $orderModel->getInsertID();
@@ -292,6 +298,12 @@ class TravelController extends Controller
                 'st_signature_name' => $locked ? $existing['st_signature_name'] : ($signatory['name'] !== '' ? $signatory['name'] : null),
                 'st_signature_nip' => $locked ? $existing['st_signature_nip'] : $signatory['nip'],
                 'st_signature_position' => $locked ? $existing['st_signature_position'] : ($signatory['position'] !== '' ? $signatory['position'] : null),
+                'event_date' => $locked ? $existing['event_date'] : $this->nullIfEmpty($this->request->getPost('event_date')),
+                'event_time' => $locked ? $existing['event_time'] : $this->nullIfEmpty($this->request->getPost('event_time')),
+                'event_place' => $locked ? $existing['event_place'] : $this->nullIfEmpty($this->request->getPost('event_place')),
+                'event_name' => $locked ? $existing['event_name'] : $this->nullIfEmpty($this->request->getPost('event_name')),
+                'budget_text' => $locked ? $existing['budget_text'] : $this->nullIfEmpty($this->request->getPost('budget_text')),
+                'carbon_copy' => $locked ? $existing['carbon_copy'] : $this->nullIfEmpty($this->request->getPost('carbon_copy')),
                 'notes' => $locked ? $existing['notes'] : $this->nullIfEmpty($this->request->getPost('notes')),
             ];
             if (! $locked) {
@@ -810,6 +822,12 @@ class TravelController extends Controller
             'transport_text' => 'permit_empty|max_length[255]',
             'vehicle_asset_id' => 'permit_empty|is_natural_no_zero',
             'st_signature_employee_id' => 'permit_empty|is_natural_no_zero',
+            'event_date' => 'permit_empty|valid_date[Y-m-d]',
+            'event_time' => 'permit_empty|max_length[100]',
+            'event_place' => 'permit_empty|max_length[255]',
+            'event_name' => 'permit_empty|max_length[255]',
+            'budget_text' => 'permit_empty|max_length[500]',
+            'carbon_copy' => 'permit_empty|max_length[5000]',
             'notes' => 'permit_empty|max_length[5000]',
         ];
     }
@@ -831,6 +849,7 @@ class TravelController extends Controller
             'departure_date' => ['required' => 'Tanggal berangkat wajib diisi.', 'valid_date' => 'Tanggal berangkat tidak valid.'],
             'return_date' => ['required' => 'Tanggal kembali wajib diisi.', 'valid_date' => 'Tanggal kembali tidak valid.'],
             'st_signature_employee_id' => ['is_natural_no_zero' => 'Penandatangan ST tidak valid.'],
+            'event_date' => ['valid_date' => 'Tanggal acara tidak valid.'],
         ];
     }
 

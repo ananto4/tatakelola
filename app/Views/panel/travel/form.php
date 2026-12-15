@@ -127,6 +127,41 @@ $checkedMap = array_flip(array_map('intval', $checkedParticipants));
             <textarea class="form-control" id="purpose" name="purpose" rows="3" required maxlength="5000" <?= $locked ? 'disabled' : '' ?>><?= esc((string) (old('purpose') ?? ($o['purpose'] ?? ''))) ?></textarea>
             <?php if ($locked): ?><input type="hidden" name="purpose" value="<?= esc((string) $o['purpose'], 'attr') ?>"><?php endif; ?>
         </div>
+        <div class="form-grid" style="margin-top: 1rem;">
+            <div>
+                <label class="form-label" for="event_date">Tanggal Acara</label>
+                <input class="form-control" id="event_date" name="event_date" type="date" value="<?= $val('event_date') ?>" <?= $locked ? 'disabled' : '' ?>>
+                <?php if ($locked): ?><input type="hidden" name="event_date" value="<?= esc((string) ($o['event_date'] ?? ''), 'attr') ?>"><?php endif; ?>
+                <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">Kosongkan bila acara mengikuti tanggal berangkat.</div>
+            </div>
+            <div>
+                <label class="form-label" for="event_time">Waktu Acara</label>
+                <input class="form-control" id="event_time" name="event_time" type="text" value="<?= $val('event_time') ?>" maxlength="100" placeholder="Misal: 08.00 WITA s.d. selesai" <?= $locked ? 'disabled' : '' ?>>
+                <?php if ($locked): ?><input type="hidden" name="event_time" value="<?= esc((string) ($o['event_time'] ?? ''), 'attr') ?>"><?php endif; ?>
+            </div>
+            <div>
+                <label class="form-label" for="event_place">Tempat Acara</label>
+                <input class="form-control" id="event_place" name="event_place" type="text" value="<?= $val('event_place') ?>" maxlength="255" placeholder="Kosongkan bila mengikuti tempat tujuan" <?= $locked ? 'disabled' : '' ?>>
+                <?php if ($locked): ?><input type="hidden" name="event_place" value="<?= esc((string) ($o['event_place'] ?? ''), 'attr') ?>"><?php endif; ?>
+            </div>
+            <div>
+                <label class="form-label" for="event_name">Nama Acara</label>
+                <input class="form-control" id="event_name" name="event_name" type="text" value="<?= $val('event_name') ?>" maxlength="255" <?= $locked ? 'disabled' : '' ?>>
+                <?php if ($locked): ?><input type="hidden" name="event_name" value="<?= esc((string) ($o['event_name'] ?? ''), 'attr') ?>"><?php endif; ?>
+            </div>
+        </div>
+
+        <div style="margin-top: 1rem;">
+            <label class="form-label" for="budget_text">Pembiayaan (Biaya Perjalanan Dinas)</label>
+            <input class="form-control" id="budget_text" name="budget_text" type="text" value="<?= $val('budget_text') ?>" maxlength="500" placeholder="Misal: DIPA Pengadilan Agama Sengkang Tahun Anggaran 2026" <?= $locked ? 'disabled' : '' ?>>
+            <?php if ($locked): ?><input type="hidden" name="budget_text" value="<?= esc((string) ($o['budget_text'] ?? ''), 'attr') ?>"><?php endif; ?>
+        </div>
+
+        <div style="margin-top: 1rem;">
+            <label class="form-label" for="carbon_copy">Tembusan</label>
+            <textarea class="form-control" id="carbon_copy" name="carbon_copy" rows="3" maxlength="5000" placeholder="Satu penerima per baris, misal: 1. Para ASN sebagaimana tersebut; 2. Arsip" <?= $locked ? 'disabled' : '' ?>><?= esc((string) (old('carbon_copy') ?? ($o['carbon_copy'] ?? ''))) ?></textarea>
+            <?php if ($locked): ?><input type="hidden" name="carbon_copy" value="<?= esc((string) ($o['carbon_copy'] ?? ''), 'attr') ?>"><?php endif; ?>
+        </div>
 
         <div style="margin-top: 1.25rem;">
             <label class="form-label">Peserta Perjalanan *</label>
