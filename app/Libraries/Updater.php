@@ -114,6 +114,42 @@ class Updater
             }
         }
 
+        $targetBuild = (int) ($signed['build'] ?? 0);
+
+        // 2b. Backup pra-update WAJIB berhasil sebelum berkas apa pun
+        //     ditulis (v1.0.72): dump DB + arsip writable/uploads +
+        //     snapshot trio & berkas rilis untuk rollback satu paket.
+        //     Bila pembuatan gagal, update dibatalkan di sini.
+        $preBackup = null;
+        try {
+            $backupSvc = new DatabaseBackup();
+            if (! $backupSvc->acquireLock()) {
+                throw new RuntimeException('Proses backup/restore lain masih berjalan; update dibatalkan.');
+            }
+            try {
+                $preBackup = $backupSvc->create(
+                    'pre_update',
+                    'Pra-update ke build ' . $targetBuild,
+                    true,
+                    $targetBuild > 0 ? $targetBuild : null,
+                    true,
+                    array_merge($files, $removed)
+                );
+            } finally {
+                $backupSvc->releaseLock();
+            }
+            AuditLog::record('backup.pre_update', 'database_backup', $preBackup['filename'], [
+                'target_build' => $targetBuild,
+                'sha256'       => $preBackup['sha256'],
+                'rows'         => $preBackup['row_count'],
+            ]);
+        } catch (\Throwable $e) {
+            throw new RuntimeException(
+                'Backup pra-update gagal; tidak ada berkas yang diubah. Perbaiki penyebabnya lalu coba Update lagi. Rincian: '
+                . $e->getMessage()
+            );
+        }
+
         // 3. Unduh ke memori/staging dan verifikasi hash SHA-256 terhadap integrity.json
         $staged    = [];
         $totalSize = 0;
@@ -168,11 +204,21 @@ class Updater
         file_put_contents(ROOTPATH . 'version.sig', $sigB64);
 
         // 7. Jalankan migrasi database jika ada migrasi baru
+        //    Kegagalan di sini TIDAK menggagalkan tulis berkas (kode sudah
+        //    terpasang), tetapi ditandai jelas di hasil update agar admin
+        //    bisa memulihkan dari backup pra-update (menu Backup Database).
+        $migrationError = null;
         if (is_dir(APPPATH . 'Database/Migrations')) {
             try {
                 \Config\Services::migrations()->latest();
             } catch (\Throwable $e) {
-                log_message('error', 'Migrasi pasca-update gagal: ' . $e->getMessage());
+                $migrationError = $e->getMessage();
+                log_message('error', 'Migrasi pasca-update gagal: ' . $migrationError);
+                AuditLog::record('backup.update_migration_failed', 'database_backup', $preBackup['filename'] ?? null, [
+                    'target_build'  => $targetBuild,
+                    'error'         => $migrationError,
+                    'pre_backup'    => $preBackup['filename'] ?? null,
+                ]);
             }
         }
 
@@ -184,11 +230,13 @@ class Updater
         }
 
         return [
-            'updated'       => true,
-            'version'       => $signed['name'],
-            'build'         => $signed['build'],
-            'files_count'   => count($staged),
-            'removed_count' => count($removed),
+            'updated'        => true,
+            'version'        => $signed['name'],
+            'build'          => $signed['build'],
+            'files_count'    => count($staged),
+            'removed_count'  => count($removed),
+            'backup'         => $preBackup['filename'] ?? null,
+            'migration_error' => $migrationError,
         ];
     }
 

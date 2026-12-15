@@ -1,7 +1,29 @@
 {
-    "build": 72,
-    "name": "1.0.71",
+    "build": 73,
+    "name": "1.0.72",
     "releases": [
+        {
+            "build": 73,
+            "name": "1.0.72",
+            "version": "2026-12-15",
+            "notes": "Modul Backup Database: dump .sql.gz PHP murni streaming + manifest SHA-256 + arsip writable/uploads ke writable/backups (permission system.backup), restore berkonfirmasi RESTORE selalu membuat backup pengaman dulu, backup pra-update wajib di updater (snapshot trio+berkas untuk rollback kode satu paket), command spark backup:create, migrasi 000047",
+            "files": [
+                "README.md",
+                "app/Commands/BackupCreate.php",
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/BackupController.php",
+                "app/Controllers/UpdaterController.php",
+                "app/Database/Migrations/2026-12-14-000047_CreateDatabaseBackupsTable.php",
+                "app/Libraries/DatabaseBackup.php",
+                "app/Libraries/Updater.php",
+                "app/Models/DatabaseBackupModel.php",
+                "app/Views/home.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/backup/index.php",
+                "app/Views/updater.php"
+            ]
+        },
         {
             "build": 72,
             "name": "1.0.71",
@@ -1839,5 +1861,5 @@
             ]
         }
     ],
-    "version": "2026-12-14"
+    "version": "2026-12-15"
 }

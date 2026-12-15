@@ -46,9 +46,16 @@
                     <?php endforeach; ?>
                 </ul>
 
+                <div class="alert alert-ok" style="background:#fff3cd; color:#664d03; border:1px solid #ffecb5;">
+                    Sebelum memasang pembaruan, sistem <strong>selalu membuat backup pra-update</strong>
+                    (dump database + arsip <code>writable/uploads/</code> + snapshot kode) di menu
+                    <strong>Backup Database</strong>. Bila backup gagal, pembaruan dibatalkan dan tidak ada berkas yang diubah.
+                    Bila migrasi sesudah update gagal, pulihkan dari backup pra-update tersebut.
+                </div>
+
                 <form method="post" action="<?= site_url('updater/run') ?>">
                     <?= csrf_field() ?>
-                    <button type="submit" class="btn" onclick="return confirm('Pasang pembaruan sekarang?')">
+                    <button type="submit" class="btn" onclick="return confirm('Pasang pembaruan sekarang? Backup pra-update akan dibuat terlebih dulu.')">
                         Pasang Pembaruan Sekarang
                     </button>
                 </form>

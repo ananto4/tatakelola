@@ -40,7 +40,7 @@ app/
   Libraries/                Service: LeaveCalculator, LeavePermitService/Pdf,
                             LeaveFormDocx, AttendanceService, InstallerService, dsb.
   Views/panel/              View panel (extend layouts/panel)
-  Database/Migrations/      Migrasi skema (46 migrasi s.d. import API pegawai)
+  Database/Migrations/      Migrasi skema (47 migrasi s.d. backup database)
   Database/Seeds/           Seeder data awal & opsional
   Config/Permissions.php    Katalog RBAC
 public/                     Satu-satunya document root web server
@@ -347,5 +347,5 @@ Khusus admin (`institution.manage`) di menu *Pengaturan Satker*: nama aplikasi/s
 
 - Jangan pernah memakai akun seed pengembangan di production; ganti semua kata sandi bawaan segera setelah instalasi.
 - Pat privasi: halaman verifikasi publik sengaja tidak menampilkan NIP; foto pegawai sebaiknya disimpan di storage privat dan hanya disajikan lewat controller berizin.
-- Backup berkala database + `writable/` (termasuk PDF surat izin & lampiran), dan uji restore sebelum mengandalkan rilis baru.
+- Backup berkala memakai menu **Backup Database** (permission `system.backup`): dump `.sql.gz` + manifest SHA-256 + arsip `writable/uploads/` ke `writable/backups/`; backup pra-update dibuat otomatis sebelum Pembaruan Sistem dan wajib berhasil, restore (ketik `RESTORE`) selalu membuat backup pengaman dulu; cron: `0 2 * * * php spark backup:create`. `.env` tidak ikut dicadangkan — amankan manual di luar aplikasi. Uji restore sebelum mengandalkan rilis baru.
 - Production wajib: `CI_ENVIRONMENT=production`, HTTPS, `.env` `600`, dan tidak memublikasikan port database/phpMyAdmin ke internet.

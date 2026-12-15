@@ -71,5 +71,6 @@ class Permissions extends BaseConfig
         'audit.view'               => ['module' => 'Sistem', 'label' => 'Melihat log audit perubahan hak akses', 'roles' => []],
         'role.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola peran dan permission', 'roles' => []],
         'system.update'            => ['module' => 'Sistem', 'label' => 'Memperbarui aplikasi', 'roles' => []],
+        'system.backup'            => ['module' => 'Sistem', 'label' => 'Membuat, mengunduh, dan memulihkan cadangan database; backup pra-update otomatis ikut berjalan', 'roles' => []],
     ];
 }

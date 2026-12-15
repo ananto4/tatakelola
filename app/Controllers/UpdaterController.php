@@ -43,6 +43,11 @@ class UpdaterController extends BaseController
                 'message',
                 "Berhasil diperbarui ke versi {$result['version']} (build {$result['build']}). "
                 . "{$result['files_count']} berkas diperbarui, {$result['removed_count']} berkas dihapus."
+                . (! empty($result['backup']) ? " Backup pra-update: {$result['backup']}." : '')
+                . (! empty($result['migration_error'])
+                    ? ' PERINGATAN: migrasi pasca-update gagal (' . $result['migration_error']
+                      . '). Pulihkan dari menu Backup Database bila aplikasi tidak normal.'
+                    : '')
             );
         } catch (Throwable $e) {
             return redirect()->to('/updater')->with('error', 'Update gagal: ' . $e->getMessage());

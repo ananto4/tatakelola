@@ -23,6 +23,17 @@ $routes->group('updater', ['filter' => 'permission:system.update'], static funct
     $routes->post('run', 'UpdaterController::run');
 });
 
+// Backup Database: hanya pemegang permission system.backup (admin otomatis).
+// Route di luar grup panel agar URL pendek; semua aksi di controller.
+$routes->group('panel/backup', ['filter' => 'permission:system.backup'], static function ($routes) {
+    $routes->get('/', 'BackupController::index');
+    $routes->post('buat', 'BackupController::create');
+    $routes->post('retensi', 'BackupController::prune');
+    $routes->get('(:segment)/unduh', 'BackupController::download/$1');
+    $routes->post('(:segment)/restore', 'BackupController::restore/$1');
+    $routes->post('(:segment)/hapus', 'BackupController::delete/$1');
+});
+
 $routes->get('login', 'Auth::loginForm');
 $routes->post('login', 'Auth::login');
 $routes->post('logout', 'Auth::logout');
