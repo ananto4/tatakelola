@@ -1,7 +1,16 @@
 {
-    "build": 75,
-    "name": "1.0.74",
+    "build": 76,
+    "name": "1.0.75",
     "releases": [
+        {
+            "build": 76,
+            "name": "1.0.75",
+            "version": "2026-12-15",
+            "notes": "Pindahkan menu SAKIP ke grup sidebar tersendiri: keluarkan item Kinerja SAKIP/Capaian/Verifikasi/Sasaran/IKU/PK/Periode/Rekap dari Menu Utama, buat dropdown SAKIP (sakipKeys, terbuka otomatis, badge pending verifikasi di judul grup & item Verifikasi); tanpa migrasi baru",
+            "files": [
+                "app/Views/layouts/panel.php"
+            ]
+        },
         {
             "build": 75,
             "name": "1.0.74",
