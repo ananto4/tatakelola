@@ -178,16 +178,45 @@ class Updater
             $staged[$path] = $content;
         }
 
-        // 4. Tulis seluruh berkas terverifikasi ke disk
+        // 3b. Prasyarat izin dicek SEBELUM berkas apa pun ditulis. Tanpa
+        //     ini, updater bisa berhenti di tengah paket (mis. berkas ke-18
+        //     di folder modul baru) dan menyisakan instalasi setengah
+        //     terupdate. Setiap folder tujuan yang belum-bisa-ditulis
+        //     dilaporkan sekaligus dengan petunjuk izin cPanel-nya.
+        $unwritableDirs = [];
+        foreach (array_keys($staged) as $path) {
+            $dir = dirname(ROOTPATH . $path);
+            if (is_dir($dir)) {
+                if (! is_writable($dir)) {
+                    @chmod($dir, 0775);
+                    clearstatcache(true, $dir);
+                }
+                if (! is_writable($dir)) {
+                    $unwritableDirs[$dir] = true;
+                }
+            }
+        }
+        if ($unwritableDirs !== []) {
+            $list = implode('; ', array_keys($unwritableDirs));
+            throw new RuntimeException(
+                "Update dibatalkan sebelum menulis berkas apa pun: folder tujuan berikut tidak bisa "
+                . "ditulis user PHP hosting: {$list}. Di cPanel File Manager, ubah Permission folder-folder "
+                . 'itu menjadi 775 (folder induknya juga bila perlu), lalu coba Update lagi. Backup '
+                . "pra-update {$preBackup['filename']} sudah dibuat dan bisa dipakai dari menu Backup Database."
+            );
+        }
+
+        // 4. Tulis seluruh berkas terverifikasi ke disk.
+        //    Shared hosting (cPanel) sering memakai user PHP yang berbeda
+        //    dari pemilik folder hasil extract (mis. folder induk 755 milik
+        //    akun hosting, PHP berjalan sebagai limited). Direktori baru
+        //    (mis. app/Views/panel/<modul-baru>/) karena itu dibuat 0775 dan
+        //    langsung chmod paksa, lalu berkas ditulis lewat file temp di
+        //    direktori tujuan + rename() — pola yang juga menimpa berkas
+        //    lama yang mode-nya read-only (444) selama direktori induknya
+        //    bisa ditulis, tanpa perlu izin tulis pada berkas lama itu.
         foreach ($staged as $path => $content) {
-            $target = ROOTPATH . $path;
-            $dir    = dirname($target);
-            if (! is_dir($dir) && ! mkdir($dir, 0755, true) && ! is_dir($dir)) {
-                throw new RuntimeException("Gagal membuat direktori: {$dir}");
-            }
-            if (file_put_contents($target, $content) === false) {
-                throw new RuntimeException("Gagal menulis berkas: {$path}");
-            }
+            $this->writeVerifiedFile($path, $content);
         }
 
         // 5. Hapus berkas yang dihapus di rilis
@@ -198,10 +227,22 @@ class Updater
             }
         }
 
-        // 6. Perbarui metadata versi lokal
-        file_put_contents(ROOTPATH . 'version.json', $versionJson);
-        file_put_contents(ROOTPATH . 'integrity.json', $integJson);
-        file_put_contents(ROOTPATH . 'version.sig', $sigB64);
+        // 6. Perbarui metadata versi lokal. Trio ditulis dengan pola yang
+        //     sama (temp + rename) agar berkas lama yang read-only tetap
+        //     bisa diganti; kegagalan tulis di titik ini ditandai jelas —
+        //     kode sudah terpasang tetapi build lokal belum naik, sehingga
+        //     Update berikutnya akan mencoba paket yang sama lagi.
+        try {
+            $this->writeVerifiedFile('version.json', $versionJson);
+            $this->writeVerifiedFile('integrity.json', $integJson);
+            $this->writeVerifiedFile('version.sig', $sigB64);
+        } catch (RuntimeException $e) {
+            throw new RuntimeException(
+                'Berkas kode sudah terpasang, tetapi metadata versi gagal ditulis: ' . $e->getMessage()
+                . ' Jangan update dari build yang sama lagi sebelum izin folder induk proyek diperbaiki (775); '
+                . 'backup pra-update tersedia di menu Backup Database.'
+            );
+        }
 
         // 7. Jalankan migrasi database jika ada migrasi baru
         //    Kegagalan di sini TIDAK menggagalkan tulis berkas (kode sudah
@@ -238,6 +279,84 @@ class Updater
             'backup'         => $preBackup['filename'] ?? null,
             'migration_error' => $migrationError,
         ];
+    }
+
+    /**
+     * Tulis satu berkas rilis terverifikasi ke disk secara atomik.
+     *
+     * Urutan: pastikan direktori tujuan ada (dibuat 0775 lalu chmod paksa —
+     * mkdir() tunduk pada umask hosting sehingga mode akhirnya bisa 0750
+     * atau lebih ketat), cek bisa-tulis, tulis ke file temp `.updatertmp-*`
+     * di direktori yang sama, chmod 0644 file temp, lalu rename() menimpa
+     * tujuan. rename() hanya butuh izin tulis pada direktori, bukan pada
+     * berkas lama — jadi berkas 444 pun tertimpa. Bila direktori tujuan
+     * tidak bisa ditulis sama sekali (cPanel: folder hasil extract milik
+     * akun hosting 755, PHP berjalan sebagai user lain), pesan error
+     * menyebut folder persis yang harus diubah izinnya ke 775.
+     */
+    private function writeVerifiedFile(string $path, string $content): void
+    {
+        $target = ROOTPATH . $path;
+        $dir    = dirname($target);
+
+        if (! is_dir($dir)) {
+            if (! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
+                throw new RuntimeException(
+                    "Gagal membuat direktori {$dir}. Di File Manager cPanel, ubah izin folder induknya "
+                    . 'menjadi 775 (atau beri izin tulis ke user PHP hosting), lalu coba Update lagi.'
+                );
+            }
+            @chmod($dir, 0775);
+        }
+
+        if (! is_writable($dir)) {
+            // Coba longgarkan izin direktori yang sudah ada (hasil extract
+            // cPanel biasanya 755; bila proses PHP adalah pemilik/group-nya,
+            // chmod 0775 membuatnya bisa ditulis tanpa intervensi manual).
+            @chmod($dir, 0775);
+            clearstatcache(true, $dir);
+        }
+
+        if (! is_writable($dir)) {
+            throw new RuntimeException(
+                "Folder tujuan tidak bisa ditulis user PHP hosting: {$dir}. "
+                . 'Di cPanel File Manager, ubah Permission folder itu (dan folder induknya bila perlu) '
+                . 'menjadi 775, lalu coba Update lagi. Tidak ada berkas yang diubah pada folder ini; '
+                . 'periksa juga menu Backup Database untuk backup pra-update yang sudah dibuat.'
+            );
+        }
+
+        $tmp = $dir . '/.updatertmp-' . bin2hex(random_bytes(6));
+
+        try {
+            if (@file_put_contents($tmp, $content) === false) {
+                throw new RuntimeException(
+                    "Gagal menulis berkas sementara untuk {$path} di {$dir}. "
+                    . 'Periksa izin folder tujuan (775) dan ruang disk hosting, lalu coba Update lagi.'
+                );
+            }
+            @chmod($tmp, 0644);
+
+            if (! @rename($tmp, $target)) {
+                // rename() gagal di sebagian hosting: file tujuan ada dan
+                // read-only. Hapus tujuan lalu rename ulang (izin tulis
+                // direktori sudah terbukti di atas).
+                if (is_file($target)) {
+                    @unlink($target);
+                }
+                if (! @rename($tmp, $target)) {
+                    throw new RuntimeException(
+                        "Gagal memasang berkas {$path} ke {$target}. Folder {$dir} sudah bisa ditulis, "
+                        . 'tetapi rename ditolak hosting. Periksa izin folder tujuan (775), mode berkas lama, '
+                        . 'dan ruang disk, lalu coba Update lagi.'
+                    );
+                }
+            }
+        } finally {
+            if (is_file($tmp)) {
+                @unlink($tmp);
+            }
+        }
     }
 
     /**

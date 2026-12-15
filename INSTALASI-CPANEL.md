@@ -101,6 +101,11 @@ writable/uploads writable/uploads/permits writable/uploads/branding writable/upl
 
 Folder utama proyek (`tela-kelola/`) juga perlu bisa ditulis (wizard menulis `.env` di root proyek) → `775`.
 
+> **Updater in-app butuh izin tulis ke `app/` juga.** Menu *Pembaruan Sistem* menulis berkas rilis ke `app/`, `public/assets/`, dan root proyek. Tidak cukup `writable/` saja: bila folder aplikasi hasil extract berizin `755` milik akun hosting sedangkan PHP berjalan sebagai user lain, update ke subfolder **baru** (mis. `app/Views/panel/guestbook/`) gagal dengan pesan “Folder tujuan tidak bisa ditulis user PHP hosting”. Perbaikannya:
+>
+> 1. Di File Manager, pilih folder proyek (`tela-kelola/`) → *Change Permissions* → `775`, lalu **Recurse into subdirectories only** untuk `app/` dan `public/assets/` (jangan rekursif penuh — `.env` tetap `600`).
+> 2. Klik *Update* lagi. Updater kini memeriksa izin **sebelum** menulis berkas apa pun dan melaporkan folder persis yang bermasalah.
+
 > Di sebagian provider, pemilik file PHP adalah user hosting sendiri, jadi `775` langsung lolos. Bila halaman persyaratan wizard menunjukkan folder `writable` “tidak bisa ditulis”, naikkan sementara ke `777`, selesaikan instalasi, lalu turunkan kembali ke `775` dan uji ulang halaman panel.
 
 ## Langkah 6 — Jalankan Wizard Instalasi
@@ -175,6 +180,7 @@ Karena folder `vendor/` ter-commit, update cukup mengganti file aplikasi — tan
 | Lupa kata sandi admin | Reset lewat phpMyAdmin hanya sebagai jalan terakhir (hash `password_hash` PHP) — lebih aman minta provider reset; akun admin selalu bisa dibuat ulang dari menu Users oleh super admin lain |
 | Absensi: kamera/lokasi tidak jalan | Akses masih HTTP — aktifkan AutoSSL + HTTPS penuh; GPS & `getUserMedia` diblokir browser di HTTP biasa |
 | Perkakas 500 `Permission denied` pada view baru | File hasil unzip/ekstrak berizin salah — `775` folder & `644` file di folder terkait |
+| Update gagal: `file_put_contents(.../app/Views/panel/<modul-baru>/...php): Failed to open stream: Permission denied` | Folder tujuan updater tidak bisa ditulis user PHP hosting (hasil extract `755`, folder modul baru belum ada/baru dibuat `755`). Di File Manager: folder proyek & `app/` → `775` (rekursi subfolder `app/` + `public/assets/` saja; `.env` tetap `600`), lalu klik *Update* lagi. Rilis v1.0.79+ sudah memeriksa izin sebelum menulis apa pun — pesannya menyebut folder persis yang harus diubah |
 
 ## Catatan untuk Shared Hosting
 

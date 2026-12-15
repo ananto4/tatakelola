@@ -1,7 +1,16 @@
 {
-    "build": 79,
-    "name": "1.0.78",
+    "build": 80,
+    "name": "1.0.79",
     "releases": [
+        {
+            "build": 80,
+            "name": "1.0.79",
+            "version": "2026-12-15",
+            "notes": "Perbaiki updater gagal Permission denied di cPanel/shared hosting: direktori tujuan dibuat 0775 + chmod paksa, berkas ditulis atomik via file temp + rename (menimpa berkas 444), preflight izin sebelum menulis apa pun dengan pesan menyebut folder persis yang harus diubah ke 775, trio versi ikut pola yang sama; dokumentasi izin app/ untuk updater di INSTALASI-CPANEL.md; tanpa migrasi baru",
+            "files": [
+                "app/Libraries/Updater.php"
+            ]
+        },
         {
             "build": 79,
             "name": "1.0.78",
