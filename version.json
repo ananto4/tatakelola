@@ -1,7 +1,16 @@
 {
-    "build": 81,
-    "name": "1.0.80",
+    "build": 82,
+    "name": "1.0.81",
     "releases": [
+        {
+            "build": 82,
+            "name": "1.0.81",
+            "version": "2026-12-15",
+            "notes": "Perbaiki halaman QR HTML gagal menyiapkan di cPanel: qrPrint() kini merender HTML cetak langsung di controller (tanpa bergantung file view qr-print.php yang belum tentu terpasang bila updater berhenti di tengah karena izin folder), sesi null-safe, dan penyebab asli kegagalan dicatat ke log serta ditampilkan singkat di pesan (kelas + pesan exception); tanpa migrasi baru",
+            "files": [
+                "app/Controllers/GuestbookController.php"
+            ]
+        },
         {
             "build": 81,
             "name": "1.0.80",
