@@ -170,7 +170,130 @@ class TravelDocumentDocx
             (string) ($sppd['sppd_signature_nip'] ?? '')
         );
 
+        // ===================== LEMBAR II ====================
+        $body .= '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+        $body .= $this->sppdSecondSheet($sppd);
+
         return $body;
+    }
+
+    /**
+     * Lembar II: pengesahan keberangkatan dan kedatangan.
+     *
+     * @param array<string,mixed> $sppd
+     */
+    private function sppdSecondSheet(array $sppd): string
+    {
+        $origin = (string) ($sppd['origin_text'] ?? '');
+        $destination = (string) ($sppd['destination_text'] ?? '');
+        $departure = self::formatDate((string) ($sppd['departure_date'] ?? ''));
+        $return = self::formatDate((string) ($sppd['return_date'] ?? ''));
+
+        $position = (string) ($sppd['sppd_signature_position'] ?? '');
+        $name = (string) ($sppd['sppd_signature_name'] ?? '');
+        $nip = (string) ($sppd['sppd_signature_nip'] ?? '');
+        $officer = $this->sheetSignature($position, $name, $nip);
+        $blank = $this->sheetSignature('Kepala', '', '');
+
+        $xml = $this->p([$this->r('Lembar II', ['sz' => 18])], ['jc' => 'right', 'after' => 0]);
+        $xml .= $this->p([$this->r('SPPD Nomor: ' . $this->dash((string) ($sppd['sppd_number'] ?? '')), ['sz' => 18])], ['jc' => 'right', 'after' => 80]);
+
+        $xml .= '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>';
+        foreach (['top', 'left', 'bottom', 'right', 'insideH', 'insideV'] as $side) {
+            $xml .= '<w:' . $side . ' w:val="single" w:sz="4" w:space="0" w:color="000000"/>';
+        }
+        $xml .= '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>';
+        $xml .= '<w:tblGrid><w:gridCol w:w="4513"/><w:gridCol w:w="4513"/></w:tblGrid>';
+
+        // I. Berangkat dari tempat kedudukan
+        $xml .= $this->sheetRow(
+            $this->sheetLine('I. Berangkat dari', $origin)
+                . $this->sheetLine('(Tempat Kedudukan)', null)
+                . $this->sheetLine('Ke', $destination)
+                . $this->sheetLine('Pada Tanggal', $departure)
+                . $officer,
+            null
+        );
+
+        // II - IV. Diisi dan dicap oleh pejabat di tempat tujuan/persinggahan
+        foreach (['II' => $destination, 'III' => '', 'IV' => ''] as $number => $place) {
+            $xml .= $this->sheetRow(
+                $this->sheetLine($number . '. Tiba di', $place)
+                    . $this->sheetLine('Pada Tanggal', '')
+                    . $blank,
+                $this->sheetLine('Berangkat dari', $place)
+                    . $this->sheetLine('Ke', '')
+                    . $this->sheetLine('Pada Tanggal', '')
+                    . $blank
+            );
+        }
+
+        // V. Tiba kembali di tempat kedudukan
+        $xml .= $this->sheetRow(
+            $this->sheetLine('V. Tiba di', $origin)
+                . $this->sheetLine('(Tempat Kedudukan)', null)
+                . $this->sheetLine('Pada Tanggal', $return)
+                . $officer,
+            $this->sheetLine('Telah diperiksa dengan keterangan bahwa perjalanan tersebut di atas dilakukan atas perintahnya dan semata-mata untuk kepentingan jabatan dalam waktu yang sesingkat-singkatnya.', null)
+                . $officer
+        );
+
+        $xml .= $this->sheetRow($this->sheetLine('VI. Catatan Lain-lain', ''), null);
+        $xml .= $this->sheetRow(
+            $this->sheetLine('VII. PERHATIAN', null)
+                . $this->sheetLine('PPK yang menerbitkan SPD, pegawai yang melakukan perjalanan dinas, para pejabat yang mengesahkan tanggal berangkat/tiba, serta bendahara pengeluaran bertanggung jawab berdasarkan peraturan-peraturan Keuangan Negara apabila negara menderita rugi akibat kesalahan, kelalaian, dan kealpaannya.', null),
+            null
+        );
+
+        $xml .= '</w:tbl>';
+
+        return $xml;
+    }
+
+    /** Satu baris tabel. Jika $right null, sel kiri melebar 2 kolom. */
+    private function sheetRow(string $left, ?string $right): string
+    {
+        $row = '<w:tr><w:trPr><w:cantSplit/></w:trPr>';
+        if ($right === null) {
+            $row .= '<w:tc><w:tcPr><w:tcW w:w="5000" w:type="pct"/><w:gridSpan w:val="2"/></w:tcPr>' . $left . '</w:tc>';
+        } else {
+            foreach ([$left, $right] as $content) {
+                $row .= '<w:tc><w:tcPr><w:tcW w:w="2500" w:type="pct"/></w:tcPr>' . $content . '</w:tc>';
+            }
+        }
+
+        return $row . '</w:tr>';
+    }
+
+    /** Baris "Label : isi". Jika $value null, hanya label yang ditampilkan. */
+    private function sheetLine(string $label, ?string $value): string
+    {
+        $style = ['sz' => 18];
+        if ($value === null) {
+            return $this->p([$this->r($label, $style)], ['after' => 0]);
+        }
+
+        return '<w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="1700"/></w:tabs>'
+            . '<w:spacing w:after="0"/><w:ind w:left="1840" w:hanging="1840"/></w:pPr>'
+            . $this->r($label, $style)
+            . '<w:r><w:tab/></w:r>'
+            . $this->r(': ' . $value, $style)
+            . '</w:p>';
+    }
+
+    /** Blok tanda tangan di dalam sel. Nama/NIP kosong menjadi titik-titik. */
+    private function sheetSignature(string $position, string $name, string $nip): string
+    {
+        $style = ['sz' => 18];
+        $center = ['jc' => 'center', 'after' => 0];
+        $name = trim($name) !== '' ? $name : '..........................................';
+
+        $xml = $this->p([$this->r($position, $style)], $center);
+        $xml .= str_repeat($this->p([$this->r('', $style)], $center), 3);
+        $xml .= $this->p([$this->r('( ' . $name . ' )', $style)], $center);
+        $xml .= $this->p([$this->r('NIP. ' . trim($nip), $style)], $center);
+
+        return $xml;
     }
 
     /**

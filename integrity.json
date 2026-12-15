@@ -1,6 +1,6 @@
 {
-    "build": 76,
-    "name": "1.0.75",
+    "build": 77,
+    "name": "1.0.76",
     "files": {
         ".gitignore": "3daeeca1fcafffb85099ab03b3efc4a1d93e65f87d35568ea4c807610c658f11",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -199,7 +199,7 @@
         "app/Libraries/StockBonPdf.php": "a053b8b367052fb579d17bb5dfc93ac2d87fc9609bf19277aabfe93c11147fd3",
         "app/Libraries/StockService.php": "059683a703e3d040c50fbb7cf5d7eed4b1fc353654596717b6fc33049ee06deb",
         "app/Libraries/TanggalMerahClient.php": "88f6329c117e0bec784a858cfaf13ca5dd0b33cfc16133bf005cd32d178118f9",
-        "app/Libraries/TravelDocumentDocx.php": "6112c0902c0ce466a41b9d86d7537971b2d35f6037eb404e739cf6ee1e6572e0",
+        "app/Libraries/TravelDocumentDocx.php": "3bef5aaf0d93540c3e7265fc6c8aaa5297e8525a5591ee57fd0aa76e8718a4c5",
         "app/Libraries/Updater.php": "5fd74ab966d5f8d3e87e4e9f3ff101cf9f195c6f179bb9592e801046a575b480",
         "app/Libraries/VersionCheck.php": "aad0748cda13eca389d262ce82b970ee9d606fa8f450ec4630995c12a96179e2",
         "app/Libraries/VersionCheck.php2": "847cc3ae862b292dd5a12b846804d2bca26fdcdb6ff38cfb26e49c44b67dafb9",

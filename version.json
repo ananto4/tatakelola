@@ -1,7 +1,16 @@
 {
-    "build": 76,
-    "name": "1.0.75",
+    "build": 77,
+    "name": "1.0.76",
     "releases": [
+        {
+            "build": 77,
+            "name": "1.0.76",
+            "version": "2026-12-15",
+            "notes": "Tambah Lembar II SPPD pada DOCX Surat Perjalanan Dinas: pengesahan keberangkatan/kedatangan bagian I-VII (tabel 2 kolom, tanda tangan pejabat pemberi perintah dan Kepala di tempat tujuan/persinggahan), page break otomatis sesudah Lembar I termasuk pada SPPD gabungan; tanpa migrasi baru",
+            "files": [
+                "app/Libraries/TravelDocumentDocx.php"
+            ]
+        },
         {
             "build": 76,
             "name": "1.0.75",
