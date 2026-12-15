@@ -67,3 +67,22 @@
 #--------------------------------------------------------------------
 
 # logger.threshold = 4
+
+#--------------------------------------------------------------------
+# PUSH FCM (Firebase Cloud Messaging) — opsional
+#--------------------------------------------------------------------
+# Isi dari Firebase Console proyek yang sama (Project settings > Your apps >
+# Web app untuk api_key/auth_domain/storage_bucket/messaging_sender_id/app_id;
+# Cloud Messaging > Web Push certificates untuk vapid_public_key).
+# fcm.service_account_file: path JSON service account dari "Project settings >
+# Service accounts > Generate new private key" — simpan di writable/ (jangan
+# pernah ter-commit). Tanpa blok ini inbox internal tetap berjalan.
+
+# fcm.project_id =
+# fcm.api_key =
+# fcm.auth_domain =
+# fcm.storage_bucket =
+# fcm.messaging_sender_id =
+# fcm.web_app_id =
+# fcm.vapid_public_key =
+# fcm.service_account_file = writable/firebase-service-account.json

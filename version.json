@@ -1,7 +1,16 @@
 {
-    "build": 77,
-    "name": "1.0.76",
+    "build": 78,
+    "name": "1.0.77",
     "releases": [
+        {
+            "build": 78,
+            "name": "1.0.77",
+            "version": "2026-12-15",
+            "notes": "Blok fcm.* terdokumentasi pada wizard instalasi & env contoh: instalasi baru di hosting lain langsung melihat 8 setting FCM yang harus diisi (project_id, api_key, auth_domain, storage_bucket, messaging_sender_id, web_app_id, vapid_public_key, service_account_file) beserta sumbernya di Firebase Console; tanpa kredensial apa pun ter-commit; tanpa migrasi baru",
+            "files": [
+                "app/Libraries/InstallerService.php"
+            ]
+        },
         {
             "build": 77,
             "name": "1.0.76",

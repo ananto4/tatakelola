@@ -197,6 +197,18 @@ class InstallerService
             'leave.formCity = ' . $this->envValue((string) $data['form_city']),
             'leave.formPaper = ' . $this->envValue((string) $data['form_paper']),
             '',
+            '# Push FCM (Firebase Cloud Messaging) — opsional. Isi dari Firebase Console',
+            '# proyek yang sama, lalu letakkan file JSON service account di writable/.',
+            '# Tanpa ini inbox internal tetap berjalan; push aktif setelah lengkap.',
+            '# fcm.project_id =',
+            '# fcm.api_key =',
+            '# fcm.auth_domain =',
+            '# fcm.storage_bucket =',
+            '# fcm.messaging_sender_id =',
+            '# fcm.web_app_id =',
+            '# fcm.vapid_public_key =',
+            '# fcm.service_account_file = writable/firebase-service-account.json',
+            '',
         ];
 
         $content = implode("\n", $lines);

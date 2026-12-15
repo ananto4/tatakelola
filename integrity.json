@@ -1,6 +1,6 @@
 {
-    "build": 77,
-    "name": "1.0.76",
+    "build": 78,
+    "name": "1.0.77",
     "files": {
         ".gitignore": "3daeeca1fcafffb85099ab03b3efc4a1d93e65f87d35568ea4c807610c658f11",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -180,7 +180,7 @@
         "app/Libraries/ExitPermitPdf.php": "787d45726e003630ee79e97666c197e97719cbf040ddac7de712307d218e0535",
         "app/Libraries/FcmClient.php": "60602e4dd572ea258b67303137b0aee689b067c01736c63235c1ae395e8ab79c",
         "app/Libraries/GenericDocumentDocx.php": "a23220dd363721b0abb1278fc43e5cdfc46b951ac70ce78ab73ff3e55ba6bca4",
-        "app/Libraries/InstallerService.php": "f95e1acb71ea470d4b10c62624cdf71aa50a3126007399d6d147ef30ce2cab47",
+        "app/Libraries/InstallerService.php": "c41aafc4c0d1faac1f65eeec0f9a8ad2125fca268927df62be0f1596e33eb998",
         "app/Libraries/InstitutionLetterhead.php": "50cb71844d989ecde65a86f4db87124782ff20bc14f5bf132f0ef7bd3c03500a",
         "app/Libraries/Integrity.php": "40a914cb424da1380d9783605c273fc86b78a1e00cce9a8f821e508279f00517",
         "app/Libraries/LeaveCalculator.php": "603d3ef9a10b894f293ee6ba46702fb5d34710355a0c1d4156f8fe132d5d38b8",
@@ -402,7 +402,7 @@
         "deploy/cek-tanda-tangan.php": "be50a86dc2ecde40b31b23be2a63e7c62579f06a54b72f2b9e67c8af34b65113",
         "deploy/rilis.php": "f805192fc3099da21b511d003197458bbd9f31ac9232257011f1a12243678e62",
         "deploy/tanda-tangan.php": "418a906e9a0b9b970fb6d1ada7a867f7502951b6b2f09dc9cd8159988e63413a",
-        "env": "9d29edfbf996099ed0f73454f16b1ac5e1ba85470bd5a0c5be71712ae087f753",
+        "env": "6ce8ae73a51e680cfce9940eacad0d3064a9d80972c4250a43e3060884c6e8a4",
         "phpunit.dist.xml": "51cef7a70342d84e8b5fb60dce6795eee63d22f1c328059874bc046bcf57c91d",
         "preload.php": "6d0dd87d4dabf7bb32f98980a95d2b068ef85961b0e6fcba109b441a17ef3050",
         "public/.htaccess": "328c42a9958cc7a952686723af19e685977080d1129aa229c4e295744a10c493",
