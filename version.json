@@ -1,7 +1,16 @@
 {
-    "build": 83,
-    "name": "1.0.82",
+    "build": 84,
+    "name": "1.0.83",
     "releases": [
+        {
+            "build": 84,
+            "name": "1.0.83",
+            "version": "2026-12-15",
+            "notes": "Perbaiki teks Memuat QR... tertinggal di halaman QR Buku Tamu: library qrcode.min.js menambahkan canvas tanpa menghapus isi wadah #guestQr, sehingga teks placeholder ikut tercetak di samping QR; kini teks dikosongkan sebelum QR digambar (el.textContent = empty) dan min-height 300px mencegah layout meloncat; bila qrcode.min.js absen/gagal, gambar server fallback kini benar-benar ditampilkan (id guestQrImg + showFallback()) alih-alih teks error di dalam wadah QR. Tanpa migrasi baru",
+            "files": [
+                "app/Controllers/GuestbookController.php"
+            ]
+        },
         {
             "build": 83,
             "name": "1.0.82",

@@ -346,9 +346,9 @@ class GuestbookController extends Controller
             $city  = $e($institution['city']);
             $url   = $e($publicUrl);
             $exp   = $e($expiresLabel);
-            $qrImg = '<div id="guestQr" class="qr-img" style="display:flex; align-items:center; justify-content:center;">Memuat QR...</div>'
+            $qrImg = '<div id="guestQr" class="qr-img" style="display:flex; align-items:center; justify-content:center;min-height:300px;">Memuat QR...</div>'
                 . ($qrDataUri !== ''
-                    ? '<img class="qr-img" style="display:none;" src="' . $e($qrDataUri) . '" alt="QR Buku Tamu">'
+                    ? '<img id="guestQrImg" class="qr-img" style="display:none;" src="' . $e($qrDataUri) . '" alt="QR Buku Tamu">'
                     : '');
 
             $html = '<!doctype html><html lang="id"><head><meta charset="utf-8">'
@@ -387,9 +387,12 @@ class GuestbookController extends Controller
                 . '<script>'
                 . '(function () {'
                 . ' var el = document.getElementById(\'guestQr\');'
-                . ' if (!el || typeof QRCode === \'undefined\') { el && (el.textContent = \'QR tidak tersedia — periksa assets/js/qrcode.min.js\'); return; }'
+                . ' var img = document.getElementById(\'guestQrImg\');'
+                . ' var showFallback = function () { if (img) { img.style.display = \'block\'; if (el) { el.style.display = \'none\'; } } else if (el) { el.textContent = \'QR tidak tersedia\'; } };'
+                . ' if (!el || typeof QRCode === \'undefined\') { showFallback(); return; }'
+                . ' el.textContent = \'\';'
                 . ' try { new QRCode(el, { text: ' . json_encode($publicUrl) . ', width: 300, height: 300, correctLevel: QRCode.CorrectLevel.M }); }'
-                . ' catch (err) { el.textContent = \'QR tidak tersedia\'; }'
+                . ' catch (err) { showFallback(); }'
                 . '})();'
                 . '</script>'
                 . '</body></html>';
