@@ -322,8 +322,10 @@ class GuestbookController extends Controller
         // Dompdf, dan bukan file view terpisah): file view baru tidak
         // selalu ikut terpasang bila updater berhenti di tengah karena
         // izin folder di shared hosting, sedangkan halaman ini harus
-        // selalu bisa dibuka begitu method-nya terpasang. QR memakai
-        // library yang sama; petugas mencetak dari dialog browser.
+        // selalu bisa dibuka begitu method-nya terpasang. QR digambar
+        // JavaScript lokal di browser (bukan library PHP chillerlan —
+        // di cPanel class vendor bisa "not found"); gambar server dari
+        // GuestbookQrHtml hanya fallback bila library tersedia.
         try {
             $session   = $this->svc->activeSession($token);
             $qrGen     = new GuestbookQrHtml();
@@ -344,9 +346,10 @@ class GuestbookController extends Controller
             $city  = $e($institution['city']);
             $url   = $e($publicUrl);
             $exp   = $e($expiresLabel);
-            $qrImg = $qrDataUri !== ''
-                ? '<img class="qr-img" src="' . $e($qrDataUri) . '" alt="QR Buku Tamu">'
-                : '<div class="qr-img" style="border:2px solid #111; display:flex; align-items:center; justify-content:center; color:#64748b; font-size:13px;">QR tidak tersedia</div>';
+            $qrImg = '<div id="guestQr" class="qr-img" style="display:flex; align-items:center; justify-content:center;">Memuat QR...</div>'
+                . ($qrDataUri !== ''
+                    ? '<img class="qr-img" style="display:none;" src="' . $e($qrDataUri) . '" alt="QR Buku Tamu">'
+                    : '');
 
             $html = '<!doctype html><html lang="id"><head><meta charset="utf-8">'
                 . '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -379,7 +382,17 @@ class GuestbookController extends Controller
                 . '<div style="margin-top: 6px;">' . $qrImg . '</div>'
                 . '<div class="qr-url">' . $url . '</div>'
                 . '<div class="qr-exp">Tautan aktif sampai: ' . $exp . ' — setelah itu minta petugas mengaktifkan kembali.</div>'
-                . '</main></body></html>';
+                . '</main>'
+                . '<script src="' . $e(base_url('assets/js/qrcode.min.js')) . '"></script>'
+                . '<script>'
+                . '(function () {'
+                . ' var el = document.getElementById(\'guestQr\');'
+                . ' if (!el || typeof QRCode === \'undefined\') { el && (el.textContent = \'QR tidak tersedia — periksa assets/js/qrcode.min.js\'); return; }'
+                . ' try { new QRCode(el, { text: ' . json_encode($publicUrl) . ', width: 300, height: 300, correctLevel: QRCode.CorrectLevel.M }); }'
+                . ' catch (err) { el.textContent = \'QR tidak tersedia\'; }'
+                . '})();'
+                . '</script>'
+                . '</body></html>';
 
             return $this->response->setBody($html);
         } catch (Throwable $e) {

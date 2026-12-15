@@ -1,7 +1,17 @@
 {
-    "build": 82,
-    "name": "1.0.81",
+    "build": 83,
+    "name": "1.0.82",
     "releases": [
+        {
+            "build": 83,
+            "name": "1.0.82",
+            "version": "2026-12-15",
+            "notes": "Halaman QR Buku Tamu tidak lagi bergantung library PHP chillerlan: QR digambar JavaScript lokal (assets/js/qrcode.min.js, pola surat izin cuti & QR absensi) pada canvas di browser; GuestbookQrHtml kini hanya fallback server-side dengan pemeriksaan class_exists di dalam try/catch (class_exists ber-autoload sendiri bisa melempar ErrorException bila berkas vendor hilang di shared hosting). Halaman tetap 200 walau vendor/chillerlan absen. Tanpa migrasi baru",
+            "files": [
+                "app/Controllers/GuestbookController.php",
+                "app/Libraries/GuestbookQrHtml.php"
+            ]
+        },
         {
             "build": 82,
             "name": "1.0.81",
