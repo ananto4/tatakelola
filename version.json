@@ -1,7 +1,41 @@
 {
-    "build": 78,
-    "name": "1.0.77",
+    "build": 79,
+    "name": "1.0.78",
     "releases": [
+        {
+            "build": 79,
+            "name": "1.0.78",
+            "version": "2026-12-15",
+            "notes": "Modul Buku Tamu Digital: form publik via QR hanya aktif saat petugas mengaktifkan (token sesi 8 jam), GPS divalidasi server radius 100 m tanpa pilihan pegawai, antrean petugas memilih pegawai (atau tanpa pegawai tetap dicatat) dengan notifikasi FCM, pegawai konfirmasi pertemuan lalu notif balik ke petugas, tandai masuk/pulang, cetak QR PDF, master tujuan + titik GPS; permission guestbook.manage/view, migrasi 000049",
+            "files": [
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/Dashboard.php",
+                "app/Controllers/GuestbookController.php",
+                "app/Controllers/GuestbookPublicController.php",
+                "app/Database/Migrations/2026-12-15-000049_CreateGuestbookTables.php",
+                "app/Helpers/approval_helper.php",
+                "app/Libraries/GuestbookQrPdf.php",
+                "app/Libraries/GuestbookService.php",
+                "app/Models/GuestPurposeModel.php",
+                "app/Models/GuestVisitModel.php",
+                "app/Models/GuestbookSessionModel.php",
+                "app/Models/GuestbookSettingModel.php",
+                "app/Views/home.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/dashboard.php",
+                "app/Views/panel/guestbook/all.php",
+                "app/Views/panel/guestbook/create.php",
+                "app/Views/panel/guestbook/index.php",
+                "app/Views/panel/guestbook/mine.php",
+                "app/Views/panel/guestbook/process.php",
+                "app/Views/panel/guestbook/public-closed.php",
+                "app/Views/panel/guestbook/public-form.php",
+                "app/Views/panel/guestbook/public-success.php",
+                "app/Views/panel/guestbook/purposes.php",
+                "app/Views/panel/guestbook/settings.php"
+            ]
+        },
         {
             "build": 78,
             "name": "1.0.77",

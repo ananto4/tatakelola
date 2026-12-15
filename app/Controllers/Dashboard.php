@@ -223,6 +223,30 @@ class Dashboard extends Controller
                 || $meetingSummary['myFollowup'] > 0;
         }
 
+        // Ringkasan Buku Tamu hari ini (petugas & pegawai yang ditemui).
+        $guestbookSummary = [
+            'visible'   => false,
+            'canManage' => can('guestbook.manage'),
+            'today'     => 0,
+            'inside'    => 0,
+            'pending'   => 0,
+            'waiting'   => 0,
+        ];
+        if ($guestbookSummary['canManage'] || can('guestbook.view')) {
+            $today = date('Y-m-d');
+            $guestbookSummary['today'] = (int) $db->table('guest_visits')->where('DATE(created_at)', $today)->countAllResults();
+            $guestbookSummary['inside'] = (int) $db->table('guest_visits')->where('DATE(created_at)', $today)->where('status', 'di_dalam')->countAllResults();
+            if ($guestbookSummary['canManage']) {
+                $guestbookSummary['waiting'] = (int) $db->table('guest_visits')->whereIn('status', ['menunggu'])->countAllResults();
+            }
+            if ($employeeId) {
+                $guestbookSummary['pending'] = (int) $db->table('guest_visits')->where('employee_id', (int) $employeeId)->where('status', 'ditugaskan')->countAllResults();
+            }
+            $guestbookSummary['visible'] = $guestbookSummary['canManage']
+                || $guestbookSummary['pending'] > 0
+                || $guestbookSummary['today'] > 0;
+        }
+
         // Status cuti & izin keluar hari ini untuk pegawai yang login.
         $attSvc = new AttendanceService();
         $leaveToday = ['on_leave' => false, 'has_pending' => false, 'approved' => [], 'pending' => []];
@@ -245,6 +269,7 @@ class Dashboard extends Controller
             'leaveToday'           => $leaveToday,
             'exitToday'            => $exitToday,
             'meetingSummary'       => $meetingSummary,
+            'guestbookSummary'     => $guestbookSummary,
             'versionInfo'          => $versionInfo,
             'updateInfo'           => $updateInfo,
             'serverNow'            => date('Y-m-d H:i:s'),

@@ -87,7 +87,7 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
                     </div>
                     <div class="stat-box">
                         <div class="stat-label">Skema Database</div>
-                        <p class="stat-value">47 Migrasi</p>
+                        <p class="stat-value">49 Migrasi</p>
                     </div>
                 </div>
                 <div style="margin-top: 1rem;">
@@ -188,6 +188,12 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
                     <div class="feature-icon">15</div>
                     <h3>Kinerja SAKIP Bulanan</h3>
                     <p>Sasaran Strategis → IKU → Perjanjian Kinerja dengan target tahunan/bulanan; PIC mengisi realisasi per bulan dengan bukti, verifikator per IKU memeriksa, lalu rekap triwulanan/tahunan otomatis untuk bahan LKjIP.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">16</div>
+                    <h3>Buku Tamu Digital</h3>
+                    <p>Form publik dari QR di lobby: aktif hanya saat petugas mengaktifkan, posisi divalidasi GPS dalam radius kantor, tanpa pilihan pegawai. Petugas memilih pegawai yang ditemui (atau tanpa pegawai, tetap dicatat), pegawai menerima notifikasi FCM dan mengonfirmasi pertemuan, petugas menandai masuk/pulang.</p>
                 </article>
 
                 <article class="card feature-card">

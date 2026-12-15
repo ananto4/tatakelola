@@ -57,6 +57,11 @@ $routes->get('verify-bmn/([a-f0-9-]{36})', 'BmnVerifyController::verify/$1');
 // Verifikasi publik Surat Izin Keluar Kantor via QR/token (tanpa login; setiap akses tercatat).
 $routes->get('verify-exitpermit/([a-f0-9-]{36})', 'ExitPermitVerifyController::verify/$1');
 $routes->get('verify-exitpermit', 'ExitPermitVerifyController::verify/');
+
+// Form publik Buku Tamu via QR (tanpa login; hanya hidup saat sesi petugas aktif).
+$routes->get('buku-tamu/form/([a-f0-9]{48})', 'GuestbookPublicController::form/$1');
+$routes->post('buku-tamu/form/([a-f0-9]{48})', 'GuestbookPublicController::submit/$1');
+$routes->get('buku-tamu/form/([a-f0-9]{48})/sukses', 'GuestbookPublicController::success/$1');
 $routes->get('verify-bmn', 'BmnVerifyController::verify/');
 $routes->get('verify-leave', 'LeaveVerifyController::verify/');
 
@@ -300,6 +305,30 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         // Rekap (CSV memakai query ?year=&quarter=)
         $routes->get('rekap', 'SakipController::recap');
         $routes->get('rekap.csv', 'SakipController::recapCsv');
+    });
+
+    // Buku Tamu — petugas (guestbook.manage) + pegawai (guestbook.view).
+    // Antrean/proses/aktivasi/QR/tujuan/pengaturan khusus petugas
+    // (dicek ulang di controller); konfirmasi khusus pegawai yang ditemui.
+    $routes->group('buku-tamu', ['filter' => 'permission:guestbook.manage,guestbook.view'], static function ($routes) {
+        $routes->get('/', 'GuestbookController::index');
+        $routes->get('tambah', 'GuestbookController::create');
+        $routes->post('simpan', 'GuestbookController::store');
+        $routes->get('semua', 'GuestbookController::visitsAll');
+        $routes->get('kunjungan-saya', 'GuestbookController::myVisits');
+        $routes->post('(:num)/konfirmasi', 'GuestbookController::confirm/$1');
+        $routes->get('(:num)/proses', 'GuestbookController::processForm/$1');
+        $routes->post('(:num)/proses', 'GuestbookController::process/$1');
+        $routes->post('(:num)/masuk', 'GuestbookController::checkIn/$1');
+        $routes->post('(:num)/keluar', 'GuestbookController::checkOut/$1');
+        $routes->post('aktifkan', 'GuestbookController::activate');
+        $routes->post('nonaktifkan', 'GuestbookController::deactivate');
+        $routes->get('qr-pdf', 'GuestbookController::qrPdf');
+        $routes->get('tujuan', 'GuestbookController::purposes');
+        $routes->post('tujuan/simpan', 'GuestbookController::purposeStore');
+        $routes->post('tujuan/(:num)/toggle', 'GuestbookController::purposeToggle/$1');
+        $routes->get('pengaturan', 'GuestbookController::settingsForm');
+        $routes->post('pengaturan/simpan', 'GuestbookController::settingsSave');
     });
 
     // Kepegawaian

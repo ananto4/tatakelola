@@ -282,6 +282,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             $pendingApprovalsMenu = can('leave.approval.access') ? pending_approvals_count() : 0;
             $pendingExitMenu = can('exitpermit.approve') ? pending_exit_permits_count() : 0;
             $pendingSakipMenu = can('sakip.verify', 'sakip.manage') ? pending_sakip_count() : 0;
+            $pendingGuestbookMenu = can('guestbook.manage', 'guestbook.view') ? pending_guestbook_count() : 0;
             $unissuedPermitsMenu = can('leave.permit.issue') ? unissued_permits_count() : 0;
             ?>
             <div class="nav-dropdown <?= $mainOpen ? 'is-open has-active' : '' ?>">
@@ -417,6 +418,44 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                             <?php endif; ?>
                             <?php if (can('attendance.report.view')): ?>
                                 <?= $menuLink('attendance_report', site_url('panel/absensi/rekap'), 'Rekap Absensi') ?>
+                            <?php endif; ?>
+                        </nav>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <?php if (can('guestbook.manage', 'guestbook.view')): ?>
+                <?php
+                $guestKeys = ['guestbook_queue', 'guestbook_all', 'guestbook_mine', 'guestbook_purposes', 'guestbook_settings'];
+                $guestOpen = $hasActiveChild($guestKeys);
+                ?>
+                <div class="nav-dropdown <?= $guestOpen ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $guestOpen ? 'true' : 'false' ?>">
+                        <span class="sidebar-group" style="margin:0; padding:0;">Buku Tamu</span>
+                        <?php if ($pendingGuestbookMenu > 0): ?>
+                            <span class="sidebar-notif-count" title="<?= (int) $pendingGuestbookMenu ?> kunjungan buku tamu menunggu tindakan Anda" aria-label="<?= (int) $pendingGuestbookMenu ?> kunjungan menunggu tindakan Anda"><?= $pendingGuestbookMenu > 99 ? '99+' : (int) $pendingGuestbookMenu ?></span>
+                        <?php endif; ?>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu Buku Tamu">
+                            <?php if (can('guestbook.manage')): ?>
+                                <a class="sidebar-link<?= $activeMenu === 'guestbook_queue' ? ' active' : '' ?>"
+                                   href="<?= esc(site_url('panel/buku-tamu')) ?>"
+                                   data-menu-item data-menu-label="antrean buku tamu"
+                                   <?= $activeMenu === 'guestbook_queue' ? 'aria-current="page"' : '' ?>>
+                                    <span class="nav-indicator" aria-hidden="true"></span>
+                                    <span>Antrean &amp; Proses</span>
+                                    <?php if ($pendingGuestbookMenu > 0): ?>
+                                        <span class="sidebar-notif-count" title="<?= (int) $pendingGuestbookMenu ?> kunjungan menunggu tindakan Anda" aria-label="<?= (int) $pendingGuestbookMenu ?> kunjungan menunggu tindakan Anda"><?= $pendingGuestbookMenu > 99 ? '99+' : (int) $pendingGuestbookMenu ?></span>
+                                    <?php endif; ?>
+                                </a>
+                                <?= $menuLink('guestbook_all', site_url('panel/buku-tamu/semua'), 'Semua Kunjungan') ?>
+                                <?= $menuLink('guestbook_purposes', site_url('panel/buku-tamu/tujuan'), 'Tujuan Kunjungan') ?>
+                                <?= $menuLink('guestbook_settings', site_url('panel/buku-tamu/pengaturan'), 'Titik GPS Kantor') ?>
+                            <?php endif; ?>
+                            <?php if (can('guestbook.view')): ?>
+                                <?= $menuLink('guestbook_mine', site_url('panel/buku-tamu/kunjungan-saya'), 'Kunjungan Saya') ?>
                             <?php endif; ?>
                         </nav>
                     </div>

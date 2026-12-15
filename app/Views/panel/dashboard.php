@@ -199,6 +199,32 @@ $exitWindow = static function (array $r): string {
     </article>
 </section>
 
+<?php if (! empty($guestbookSummary) && ! empty($guestbookSummary['visible'])): ?>
+<section class="card" style="margin-bottom: 1.25rem;" aria-label="Ringkasan Buku Tamu">
+    <div class="flex-between wrap gap-2">
+        <div>
+            <h2 style="margin: 0; font-size: 1.1rem;">Buku Tamu</h2>
+            <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
+                <?= esc((string) ($guestbookSummary['today'] ?? 0)) ?> tamu hari ini &bull;
+                <?= esc((string) ($guestbookSummary['inside'] ?? 0)) ?> sedang di dalam
+                <?php if (! empty($guestbookSummary['canManage'])): ?>
+                    &bull; <strong><?= esc((string) ($guestbookSummary['waiting'] ?? 0)) ?> menunggu diproses</strong>
+                <?php endif; ?>
+                <?php if (! empty($guestbookSummary['pending'])): ?>
+                    &bull; <strong><?= esc((string) $guestbookSummary['pending']) ?> menunggu konfirmasi Anda</strong>
+                <?php endif; ?>
+            </p>
+        </div>
+        <div class="flex gap-1">
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/buku-tamu') ?>">Antrean</a>
+            <?php if (! empty($guestbookSummary['pending'])): ?>
+                <a class="btn btn-primary btn-sm" href="<?= site_url('panel/buku-tamu/kunjungan-saya') ?>">Konfirmasi Tamu</a>
+            <?php endif; ?>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+
 <?php if (! empty($meetingSummary) && ! empty($meetingSummary['visible'])): ?>
 <section class="card" style="margin-bottom: 1.25rem;" aria-label="Ringkasan Rapat">
     <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">

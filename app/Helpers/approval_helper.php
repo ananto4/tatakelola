@@ -172,6 +172,43 @@ if (! function_exists('pending_sakip_count')) {
 }
 
 /**
+ * Hitung kunjungan buku tamu yang menunggu tindakan pengguna saat ini:
+ *  - petugas (guestbook.manage): status menunggu diproses;
+ *  - pegawai yang ditemui: status ditugaskan menunggu konfirmasinya.
+ * Aman dipanggil dari view mana pun: kegagalan query menghasilkan 0.
+ */
+if (! function_exists('pending_guestbook_count')) {
+    function pending_guestbook_count(): int
+    {
+        $isOfficer  = can('guestbook.manage');
+        $employeeId = (int) (session()->get('employee_id') ?? 0);
+
+        if (! $isOfficer && $employeeId <= 0) {
+            return 0;
+        }
+
+        try {
+            $db       = Database::connect();
+            $total    = 0;
+            $empSql   = $employeeId;
+            $manageSql = $isOfficer ? '1' : '0';
+
+            $row = $db->query(
+                "SELECT COUNT(*) AS c FROM guest_visits
+                  WHERE ({$manageSql} = 1 AND status = 'menunggu')
+                     OR (employee_id = {$empSql} AND status = 'ditugaskan')"
+            )->getRowArray();
+
+            return (int) ($row['c'] ?? 0);
+        } catch (Throwable $e) {
+            log_message('error', 'Hitung antrean buku tamu gagal: ' . $e->getMessage());
+
+            return 0;
+        }
+    }
+}
+
+/**
  * Hitung cuti yang sudah `approved` tetapi surat izinnya belum terbit
  * (belum ada baris apa pun di leave_permits) — definisi yang sama dengan
  * substatus "Belum Terbit" di ApprovalController.
