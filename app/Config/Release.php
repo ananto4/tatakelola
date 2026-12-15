@@ -14,6 +14,16 @@ class Release extends BaseConfig
     public int    $baseBuild   = 1;
 
     /**
+     * Umur maksimum (detik) hasil cache cek pembaruan di
+     * writable/cache/update_check.json sebelum Dashboard/updater
+     * mencobanya kembali secara latar belakang. Dashboard TIDAK
+     * pernah menunggu jaringan: ia hanya membaca cache ini; cek
+     * jaringan hanya dipicu bila cache basi (dan hanya untuk
+     * pemegang permission system.update).
+     */
+    public int $updateCheckTtlSeconds = 3600;
+
+    /**
      * Kunci publik RSA (hasil dari `php deploy/buat-kunci.php`).
      * Hanya rilis yang ditandatangani dengan kunci privat pasangannya yang diterima.
      */

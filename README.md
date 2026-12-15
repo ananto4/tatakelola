@@ -232,7 +232,7 @@ Buka `/login`, masuk dengan **username atau NIP** + kata sandi. Setelah 5 kali g
 
 ### Dashboard
 
-Menampilkan ringkasan pengajuan, persetujuan yang menunggu tindakan Anda, sisa cuti, **jam berjalan sesuai jam server (WITA)**, dan (bila Anda pengelola/peserta rapat) **ringkasan Rapat**: rapat mendatang serta tindak lanjut mendesak/lewat tenggat termasuk tugas PIC Anda. Jam ini sama dengan yang dipakai validasi absensi — mengubah jam HP tidak berpengaruh.
+Menampilkan ringkasan pengajuan, persetujuan yang menunggu tindakan Anda, sisa cuti, **jam berjalan sesuai jam server (WITA)**, dan (bila Anda pengelola/peserta rapat) **ringkasan Rapat**: rapat mendatang serta tindak lanjut mendesak/lewat tenggat termasuk tugas PIC Anda. Jam ini sama dengan yang dipakai validasi absensi — mengubah jam HP tidak berpengaruh. Khusus pemegang permission `system.update`, Dashboard juga menampilkan **banner pembaruan** bila ada rilis baru: sumbernya cache `writable/cache/update_check.json` (dibaca tanpa jaringan); cache disegarkan otomatis saat dibuka admin bila sudah basi (TTL `updateCheckTtlSeconds`, default 1 jam, timeout jaringan pendek, gagal cek tidak menggagalkan Dashboard), saat halaman Pembaruan Sistem dibuka, atau lewat cron `php spark update:check` (mis. tiap jam). Pengguna non-`system.update` tidak memicu cek jaringan dan tidak melihat banner.
 
 ### Master Data (menu Kepegawaian/Organisasi)
 
@@ -327,7 +327,7 @@ Khusus admin (`institution.manage`) di menu *Pengaturan Satker*: nama aplikasi/s
 
 - **Delegasi Plt/Plh** (`delegation.manage`): tetapkan pejabat pengganti beserta periode; persetujuan PyB yang berhalangan otomatis diteruskan ke pemegang delegasi.
 - **Audit**: telusuri jejak tindakan pengguna (termasuk verifikasi surat publik dan koreksi absensi).
-- **Updater**: khusus super admin. Paket update bertanda tangan dapat diunggah dari menu ini; file di luar allowlist `app/` dan `public/assets/` tidak akan pernah diterapkan.
+- **Updater**: khusus super admin. Paket update bertanda tangan dapat diunggah dari menu ini; file di luar allowlist `app/` dan `public/assets/` tidak akan pernah diterapkan. Banner “Pembaruan tersedia” di Dashboard (khusus `system.update`) memakai cache `writable/cache/update_check.json` yang disegarkan oleh halaman ini, oleh Dashboard admin saat cache basi, atau cron `php spark update:check` (tiap jam disarankan) — Dashboard tidak pernah menunggu jaringan saat dibuka.
 
 ## Troubleshooting
 

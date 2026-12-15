@@ -17,6 +17,8 @@ class UpdaterController extends BaseController
         $error   = null;
 
         try {
+            // check() selalu mencatat hasil ke cache Dashboard
+            // (writable/cache/update_check.json) lewat VersionCheck.
             $status = $checker->check();
         } catch (Throwable $e) {
             $error = $e->getMessage();
@@ -36,8 +38,17 @@ class UpdaterController extends BaseController
             $result  = $updater->apply();
 
             if (! $result['updated']) {
+                // Segarkan cache banner Dashboard: tidak ada update.
+                try {
+                    (new VersionCheck())->check();
+                } catch (Throwable $e) {
+                    // Abaikan: Dashboard akan mencoba lagi nanti.
+                }
                 return redirect()->to('/updater')->with('message', 'Aplikasi sudah menggunakan versi terbaru.');
             }
+
+            // Build lokal berubah: cache banner lama tidak lagi relevan.
+            (new VersionCheck())->clearUpdateCache();
 
             return redirect()->to('/updater')->with(
                 'message',

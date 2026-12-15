@@ -1,7 +1,22 @@
 {
-    "build": 73,
-    "name": "1.0.72",
+    "build": 74,
+    "name": "1.0.73",
     "releases": [
+        {
+            "build": 74,
+            "name": "1.0.73",
+            "version": "2026-12-15",
+            "notes": "Banner pembaruan di Dashboard: cache writable/cache/update_check.json (TTL 1 jam) dibaca tanpa jaringan; cek cepat latar belakang hanya untuk system.update bila cache basi, hasil dicatat VersionCheck::check (SHA-first + timeout pendek), command spark update:check, halaman updater menyegarkan cache & update berhasil membersihkannya; tanpa migrasi baru",
+            "files": [
+                "README.md",
+                "app/Commands/UpdateCheck.php",
+                "app/Config/Release.php",
+                "app/Controllers/Dashboard.php",
+                "app/Controllers/UpdaterController.php",
+                "app/Libraries/VersionCheck.php",
+                "app/Views/panel/dashboard.php"
+            ]
+        },
         {
             "build": 73,
             "name": "1.0.72",

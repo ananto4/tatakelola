@@ -8,6 +8,43 @@
     </div>
 <?php endif; ?>
 
+<?php if (! empty($updateInfo['has_update']) && is_array($updateInfo['remote'] ?? null)): ?>
+<?php
+$updRemoteName = (string) ($updateInfo['remote']['name'] ?? '');
+$updRemoteBuild = (int) ($updateInfo['remote']['build'] ?? 0);
+$updCheckedLabelPos = ! empty($updateInfo['checked_at'])
+    ? str_replace(['{d}', '{t}'], [date('d/m/Y', (int) $updateInfo['checked_at']), date('H:i', (int) $updateInfo['checked_at'])], '{d} {t}')
+    : '';
+?>
+<section class="card" style="margin-bottom: 1.25rem; background:#ecfdf5; border:1px solid #059669;" aria-label="Pembaruan Tersedia">
+    <div class="flex-between wrap gap-2" style="align-items:flex-start;">
+        <div style="flex:1 1 320px;">
+            <h2 style="margin: 0; font-size: 1.05rem;">
+                Pembaruan tersedia: v<?= esc($updRemoteName !== '' ? $updRemoteName : '?') ?> (build <?= esc((string) $updRemoteBuild) ?>)
+            </h2>
+            <p style="margin: 0.35rem 0 0; font-size: 0.9rem; color: var(--text-muted);">
+                Anda memakai v<?= esc((string) ($versionInfo['name'] ?? '')) ?> (build <?= esc((string) ($versionInfo['build'] ?? '')) ?>). Pembaruan mencakup <?= esc((string) count($updateInfo['changelog'] ?? [])) ?> rilis.
+                Buka Pembaruan Sistem untuk menerapkan; sistem membuat backup pra-update otomatis sebelum berkas diganti.
+                <?php if ($updCheckedLabelPos !== ''): ?> Terakhir dicek <?= esc($updCheckedLabelPos) ?> WITA.<?php endif; ?>
+            </p>
+            <?php if (! empty($updateInfo['changelog'])): ?>
+                <ul style="margin: 0.6rem 0 0; padding-left: 1.1rem;">
+                    <?php foreach ($updateInfo['changelog'] as $rel): ?>
+                        <li style="margin-bottom: 0.35rem; font-size: 0.9rem;">
+                            <strong>v<?= esc((string) ($rel['name'] ?? '')) ?> (build <?= esc((string) ($rel['build'] ?? '')) ?>)</strong>
+                            <?php if (! empty($rel['notes'])): ?> &mdash; <?= nl2br(esc((string) $rel['notes'])) ?><?php endif; ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <a class="btn btn-primary btn-sm" href="<?= site_url('updater') ?>">Pembaruan Sistem</a>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+
 <section class="card" style="margin-bottom: 1.25rem; padding: 1rem 1.25rem;" aria-label="Jam Server">
     <div class="flex-between wrap gap-2" style="align-items:center;">
         <div>
@@ -155,6 +192,9 @@ $exitWindow = static function (array $r): string {
         <p class="stat-value" style="font-size: 1.65rem;">v<?= esc((string) ($versionInfo['name'] ?? '1.0.0')) ?></p>
         <p style="margin: 0.3rem 0 0; font-size: 0.84rem; color: var(--text-muted);">
             Build #<?= esc((string) ($versionInfo['build'] ?? 1)) ?> &bull; <a href="<?= site_url('updater') ?>">Cek Update</a>
+            <?php if (! empty($updateInfo['has_update'])): ?>
+                &bull; <span style="color:#059669; font-weight:700;">Pembaruan tersedia</span>
+            <?php endif; ?>
         </p>
     </article>
 </section>

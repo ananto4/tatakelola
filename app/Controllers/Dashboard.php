@@ -7,6 +7,7 @@ use App\Libraries\VersionCheck;
 use App\Models\AnnualLeaveBalanceModel;
 use CodeIgniter\Controller;
 use Config\Database;
+use Throwable;
 
 class Dashboard extends Controller
 {
@@ -69,7 +70,43 @@ class Dashboard extends Controller
 
         $recentRequests = $myRequestsQuery->get()->getResultArray();
 
-        $versionInfo = (new VersionCheck())->localVersion();
+        $checker     = new VersionCheck();
+        $versionInfo = $checker->localVersion();
+
+        // Info pembaruan untuk banner Dashboard. Dashboard TIDAK pernah
+        // menunggu jaringan: ia hanya membaca cache
+        // writable/cache/update_check.json. Bila cache basi dan pengguna
+        // ini pemegang system.update, picu satu kali cek cepat (timeout
+        // pendek) sebagai pemicu latar belakang; hasilnya dibaca lagi
+        // dari cache. Gagal cek tidak pernah menggagalkan Dashboard.
+        $updateInfo = [
+            'has_update' => false,
+            'remote'     => null,
+            'changelog'  => [],
+            'checked_at' => 0,
+            'stale'      => true,
+            'error'      => null,
+        ];
+        if (can('system.update')) {
+            $cached = $checker->cachedUpdateInfo();
+            if (($cached['stale'] ?? true)) {
+                try {
+                    $checker->check(true);
+                } catch (Throwable $e) {
+                    // Sengaja diam: cache lama tetap dipakai, error hanya
+                    // tercatat di update_check.json (lihat VersionCheck).
+                }
+                $cached = $checker->cachedUpdateInfo();
+            }
+            $updateInfo = [
+                'has_update' => (bool) ($cached['has_update'] ?? false),
+                'remote'     => $cached['remote'] ?? null,
+                'changelog'  => is_array($cached['changelog'] ?? null) ? $cached['changelog'] : [],
+                'checked_at' => (int) ($cached['checked_at'] ?? 0),
+                'stale'      => (bool) ($cached['stale'] ?? true),
+                'error'      => $cached['error'] ?? null,
+            ];
+        }
 
         // Ringkasan Rapat (tanpa approval): rapat mendatang + tindak lanjut.
         // Pemegang meeting.manage melihat semua; pemegang meeting.view hanya
@@ -209,6 +246,7 @@ class Dashboard extends Controller
             'exitToday'            => $exitToday,
             'meetingSummary'       => $meetingSummary,
             'versionInfo'          => $versionInfo,
+            'updateInfo'           => $updateInfo,
             'serverNow'            => date('Y-m-d H:i:s'),
             'serverTimezone'       => app_timezone(),
             'serverTimestamp'      => time(),
