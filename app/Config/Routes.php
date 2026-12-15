@@ -323,7 +323,7 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('(:num)/keluar', 'GuestbookController::checkOut/$1');
         $routes->post('aktifkan', 'GuestbookController::activate');
         $routes->post('nonaktifkan', 'GuestbookController::deactivate');
-        $routes->get('qr-pdf', 'GuestbookController::qrPdf');
+        $routes->get('qr-html', 'GuestbookController::qrPrint');
         $routes->get('tujuan', 'GuestbookController::purposes');
         $routes->post('tujuan/simpan', 'GuestbookController::purposeStore');
         $routes->post('tujuan/(:num)/toggle', 'GuestbookController::purposeToggle/$1');

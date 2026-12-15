@@ -2,7 +2,7 @@
 
 namespace App\Controllers;
 
-use App\Libraries\GuestbookQrPdf;
+use App\Libraries\GuestbookQrHtml;
 use App\Libraries\GuestbookService;
 use App\Models\GuestbookSettingModel;
 use App\Models\GuestPurposeModel;
@@ -18,7 +18,7 @@ use Throwable;
  *
  * Petugas (guestbook.manage): antrean publik, proses (pilih pegawai /
  * tanpa pegawai), catat manual, tandai masuk/keluar, aktivasi form
- * publik + cetak QR PDF, master tujuan, titik GPS satker.
+ * publik + cetak QR (HTML), master tujuan, titik GPS satker.
  * Pegawai (guestbook.view): Kunjungan Saya + konfirmasi pertemuan.
  */
 class GuestbookController extends Controller
@@ -306,7 +306,7 @@ class GuestbookController extends Controller
         return redirect()->to(site_url('panel/buku-tamu'))->with('success', 'Form publik dinonaktifkan. QR yang sudah tercetak tidak lagi dapat dipakai.');
     }
 
-    public function qrPdf()
+    public function qrPrint()
     {
         helper(['url']);
         $this->requireManage();
@@ -318,27 +318,29 @@ class GuestbookController extends Controller
                 ->with('error', 'Form publik belum aktif. Klik “Aktifkan Form Publik” terlebih dahulu.');
         }
 
+        // HTML cetak (bukan PDF): Dompdf tidak dipakai lagi karena di
+        // shared hosting sering gagal membuat berkas (font cache/temp).
+        // QR tetap dari library yang sama; petugas mencetak dari browser.
         try {
             $session = $this->svc->activeSession($token);
-            $bytes = (new GuestbookQrPdf())->render(
-                site_url('buku-tamu/form/' . $token),
-                [
-                    'name'       => institution('institution_name', app_name()),
-                    'address'    => institution('address'),
-                    'city'       => institution('city'),
-                    'logo_path'  => institution('logo_path'),
-                ],
-                (string) ($session['expires_at'] ?? date('Y-m-d H:i:s', time() + 3600))
-            );
-        } catch (Throwable $e) {
-            log_message('error', 'Guestbook QR PDF gagal: ' . $e->getMessage());
-            return redirect()->to(site_url('panel/buku-tamu'))->with('error', 'Gagal membuat PDF QR. Coba lagi beberapa saat.');
-        }
+            $qrGen   = new GuestbookQrHtml();
+            $publicUrl = site_url('buku-tamu/form/' . $token);
 
-        return $this->response
-            ->setContentType('application/pdf')
-            ->setHeader('Content-Disposition', 'inline; filename="buku-tamu-qr.pdf"')
-            ->setBody($bytes);
+            return view('panel/guestbook/qr-print', [
+                'title'         => 'Cetak QR Buku Tamu',
+                'qrDataUri'     => $qrGen->qrDataUri($publicUrl),
+                'publicUrl'     => $publicUrl,
+                'expiresLabel'  => $qrGen->formatDateTime((string) ($session['expires_at'] ?? date('Y-m-d H:i:s', time() + 3600))),
+                'institution'   => [
+                    'name'    => institution('institution_name', app_name()),
+                    'address' => institution('address'),
+                    'city'    => institution('city'),
+                ],
+            ]);
+        } catch (Throwable $e) {
+            log_message('error', 'Guestbook QR HTML gagal: ' . $e->getMessage());
+            return redirect()->to(site_url('panel/buku-tamu'))->with('error', 'Gagal menyiapkan halaman QR. Coba lagi beberapa saat.');
+        }
     }
 
     // ------------------------------------------------------------------ tujuan

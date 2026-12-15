@@ -22,7 +22,7 @@
         </div>
         <div class="flex gap-1 wrap">
             <?php if ($publicActive): ?>
-                <a class="btn btn-outline btn-sm" href="<?= site_url('panel/buku-tamu/qr-pdf') ?>" target="_blank" rel="noopener">Cetak QR (PDF)</a>
+                <a class="btn btn-outline btn-sm" href="<?= site_url('panel/buku-tamu/qr-html') ?>" target="_blank" rel="noopener">Cetak QR</a>
                 <form action="<?= site_url('panel/buku-tamu/nonaktifkan') ?>" method="post" style="display: inline;" onsubmit="return confirm('Nonaktifkan form publik? QR yang sudah tercetak langsung tidak berlaku.');">
                     <?= csrf_field() ?>
                     <button class="btn btn-outline btn-sm" type="submit" style="color: var(--danger);">Nonaktifkan</button>

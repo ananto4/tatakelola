@@ -1,7 +1,23 @@
 {
-    "build": 80,
-    "name": "1.0.79",
+    "build": 81,
+    "name": "1.0.80",
     "releases": [
+        {
+            "build": 81,
+            "name": "1.0.80",
+            "version": "2026-12-15",
+            "notes": "Ganti cetak QR Buku Tamu dari PDF Dompdf ke HTML cetak browser: halaman A4 qr-print (QR PNG data-URI sama, tombol window.print, @media print menyembunyikan toolbar) agar tidak gagal di shared hosting (font cache/temp Dompdf); route qr-pdf -> qr-html (GuestbookController::qrPrint), library GuestbookQrPdf dihapus diganti GuestbookQrHtml; tanpa migrasi baru",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/GuestbookController.php",
+                "app/Libraries/GuestbookQrHtml.php",
+                "app/Views/panel/guestbook/index.php",
+                "app/Views/panel/guestbook/qr-print.php"
+            ],
+            "removed": [
+                "app/Libraries/GuestbookQrPdf.php"
+            ]
+        },
         {
             "build": 80,
             "name": "1.0.79",
