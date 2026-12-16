@@ -45,6 +45,9 @@ class HolidayController extends Controller
         $model    = new HolidayModel();
         $keyword  = trim((string) ($this->request->getGet('q') ?? ''));
         $year     = trim((string) ($this->request->getGet('tahun') ?? ''));
+        if ($year === '' || ! ctype_digit($year)) {
+            $year = (string) active_year();
+        }
         $jenis    = trim((string) ($this->request->getGet('jenis') ?? ''));
 
         $builder = $model->orderBy('holiday_date', 'ASC');
@@ -267,7 +270,7 @@ class HolidayController extends Controller
             'pageHeading'  => 'Impor Hari Libur',
             'activeMenu'   => 'holidays',
             'sourceYears'  => $sourceYears,
-            'selectedYear' => $year ?? (int) date('Y'),
+            'selectedYear' => $year ?? active_year(),
             'preview'      => $preview,
         ]);
     }
@@ -482,7 +485,17 @@ class HolidayController extends Controller
                 'SELECT DISTINCT YEAR(holiday_date) AS y FROM holidays ORDER BY y DESC'
             )->getResultArray();
 
-            return array_map('intval', array_column($rows, 'y'));
+            $years = array_map('intval', array_column($rows, 'y'));
+
+            // Tahun aktif selalu hadir di dropdown walau belum ada libur
+            // padanya, agar bawaan filter (active_year) benar-benar terpilih.
+            $active = active_year();
+            if (! in_array($active, $years, true)) {
+                $years[] = $active;
+                rsort($years, SORT_NUMERIC);
+            }
+
+            return $years;
         } catch (Throwable $e) {
             log_message('error', 'Holiday years error: ' . $e->getMessage());
 

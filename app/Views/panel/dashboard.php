@@ -8,6 +8,21 @@
     </div>
 <?php endif; ?>
 
+<?php if (! empty($activeYearStale)): ?>
+<section class="card" style="margin-bottom: 1.25rem; background:#fffbeb; border:1px solid #d97706;" aria-label="Pengingat Tahun Aktif">
+    <div class="flex-between wrap gap-2" style="align-items:flex-start;">
+        <div style="flex:1 1 320px;">
+            <h2 style="margin: 0; font-size: 1.05rem;">Tahun aktif sudah berganti tahun</h2>
+            <p style="margin: 0.35rem 0 0; font-size: 0.9rem; color: var(--text-muted);">
+                Tahun aktif satker saat ini <strong><?= esc((string) ($currentYear ?? '')) ?></strong>, padahal tahun kalender sudah <strong><?= esc((string) ($calendarYear ?? '')) ?></strong>.
+                Perbarui di <strong>Pengaturan Satker &raquo; Tahun Aktif</strong> agar filter tahun Dashboard, Hari Libur, Saldo Cuti, dan SAKIP membuka tahun yang benar secara bawaan.
+            </p>
+        </div>
+        <a class="btn btn-primary btn-sm" href="<?= site_url('panel/pengaturan') ?>">Perbarui Tahun Aktif</a>
+    </div>
+</section>
+<?php endif; ?>
+
 <?php if (! empty($updateInfo['has_update']) && is_array($updateInfo['remote'] ?? null)): ?>
 <?php
 $updRemoteName = (string) ($updateInfo['remote']['name'] ?? '');

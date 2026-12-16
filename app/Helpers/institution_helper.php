@@ -127,6 +127,54 @@ if (! function_exists('institution_location')) {
     }
 }
 
+if (! function_exists('active_year')) {
+    /**
+     * Tahun aktif satker untuk NILAI BAWAAAN filter tahun
+     * (Dashboard, Hari Libur, Saldo Cuti, SAKIP).
+     *
+     * Urutan: setting `active_year` (2000–2099) bila terisi sah;
+     * selain itu tahun kalender berjalan. Bukan pengunci — halaman
+     * tetap menerima parameter tahun eksplisit dari pengguna.
+     */
+    function active_year(): int
+    {
+        $row  = institution_setting();
+        $year = $row['active_year'] ?? null;
+
+        if ($year === null || $year === '' || $year === 0 || $year === '0000') {
+            return (int) date('Y');
+        }
+
+        $year = (int) $year;
+
+        return ($year >= 2000 && $year <= 2099) ? $year : (int) date('Y');
+    }
+}
+
+if (! function_exists('active_year_stale')) {
+    /**
+     * True bila tahun aktif setting sudah tidak sama dengan tahun
+     * kalender (mis. masih 2026 padahal sudah Januari 2027) — dipakai
+     * untuk pengingat di Dashboard agar admin memperbarui ปี aktif.
+     */
+    function active_year_stale(): bool
+    {
+        $row  = institution_setting();
+        $year = $row['active_year'] ?? null;
+
+        if ($year === null || $year === '' || $year === 0 || $year === '0000') {
+            return false; // belum diatur: helper memakai tahun kalender, tidak basi
+        }
+
+        $year = (int) $year;
+        if ($year < 2000 || $year > 2099) {
+            return false;
+        }
+
+        return $year !== (int) date('Y');
+    }
+}
+
 if (! function_exists('institution_city')) {
     /**
      * Kota untuk kop dokumen. Prioritas: setting admin, lalu .env lama.

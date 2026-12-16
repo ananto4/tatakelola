@@ -16,7 +16,7 @@ class AnnualLeaveBalanceController extends Controller
         helper(['url', 'form']);
 
         $db      = Database::connect();
-        $year    = (int) ($this->request->getGet('year') ?: date('Y'));
+        $year    = (int) ($this->request->getGet('year') ?: active_year());
         $keyword = trim((string) ($this->request->getGet('q') ?? ''));
 
         $builder = $db->table('annual_leave_balances alb')
@@ -65,7 +65,7 @@ class AnnualLeaveBalanceController extends Controller
     {
         helper(['url', 'form']);
 
-        $year = (int) ($this->request->getGet('year') ?: date('Y'));
+        $year = (int) ($this->request->getGet('year') ?: active_year());
 
         return view('panel/leave_balances/form', [
             'title'       => 'Tambah Saldo Cuti — Tata Kelola',
@@ -237,7 +237,7 @@ class AnnualLeaveBalanceController extends Controller
     {
         helper(['url']);
 
-        $year         = (int) ($this->request->getPost('year') ?: date('Y'));
+        $year         = (int) ($this->request->getPost('year') ?: active_year());
         $defaultQuota = (int) ($this->request->getPost('current_year_quota') ?: 12);
         $defaultN1    = (int) ($this->request->getPost('previous_year_remaining') ?: 0);
         $defaultN2    = (int) ($this->request->getPost('two_years_ago_remaining') ?: 0);

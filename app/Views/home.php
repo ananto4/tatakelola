@@ -87,7 +87,7 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
                     </div>
                     <div class="stat-box">
                         <div class="stat-label">Skema Database</div>
-                        <p class="stat-value">50 Migrasi</p>
+                        <p class="stat-value">51 Migrasi</p>
                     </div>
                 </div>
                 <div style="margin-top: 1rem;">

@@ -53,6 +53,7 @@ class InstitutionController extends Controller
                 'letterhead_mode'  => 'text',
                 'letterhead_path'  => null,
                 'employee_api_url' => null,
+                'active_year'      => null,
                 'latitude'         => null,
                 'longitude'        => null,
                 'location_name'    => '',
@@ -100,6 +101,7 @@ class InstitutionController extends Controller
             'effective_to'     => 'permit_empty|valid_date[Y-m-d]',
             'letterhead_mode'  => 'permit_empty|in_list[text,image]',
             'employee_api_url' => 'permit_empty|valid_url|max_length[500]',
+            'active_year'      => 'permit_empty|integer|exact_length[4]',
         ];
 
         if (! $this->validate($rules)) {
@@ -160,6 +162,19 @@ class InstitutionController extends Controller
                 ->with('error', 'URL API data pegawai harus diawali http:// atau https://.');
         }
         $data['employee_api_url'] = $apiUrlRaw !== '' ? $apiUrlRaw : null;
+
+        // --- Tahun Aktif: kosong = tahun kalender berjalan; rentang sah 2000–2099.
+        $activeYearRaw = trim((string) $r->getPost('active_year'));
+        if ($activeYearRaw === '') {
+            $data['active_year'] = null;
+        } else {
+            $activeYear = (int) $activeYearRaw;
+            if ($activeYear < 2000 || $activeYear > 2099) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'Tahun aktif harus antara 2000 dan 2099 (atau dikosongkan untuk mengikuti tahun kalender).');
+            }
+            $data['active_year'] = $activeYear;
+        }
 
         // --- Kop dokumen (hybrid): mode + berkas dipertahankan kecuali diubah ---
         $letterheadMode = trim((string) ($r->getPost('letterhead_mode') ?? ''));

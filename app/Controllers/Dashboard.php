@@ -18,7 +18,8 @@ class Dashboard extends Controller
         $db          = Database::connect();
         $session     = session();
         $employeeId  = $session->get('employee_id');
-        $currentYear = (int) date('Y');
+        // Tahun aktif satker (Pengaturan) — fallback tahun kalender.
+        $currentYear = function_exists('active_year') ? active_year() : (int) date('Y');
 
         $balanceModel = new AnnualLeaveBalanceModel();
         $balanceRow   = null;
@@ -261,6 +262,8 @@ class Dashboard extends Controller
             'pageHeading'          => 'Dashboard Tata Kelola',
             'activeMenu'           => 'dashboard',
             'currentYear'          => $currentYear,
+            'activeYearStale'      => function_exists('active_year_stale') ? active_year_stale() : false,
+            'calendarYear'         => (int) date('Y'),
             'balanceRow'           => $balanceRow,
             'remainingDays'        => $remainingDays,
             'pendingApprovalCount' => $pendingApprovalCount,

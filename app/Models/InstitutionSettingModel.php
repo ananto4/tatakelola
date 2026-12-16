@@ -34,6 +34,8 @@ class InstitutionSettingModel extends Model
         'is_active',
         // URL API data pegawai (SIMTEPA); kosong = tombol import nonaktif.
         'employee_api_url',
+        // Tahun aktif satker; NULL = tahun kalender berjalan.
+        'active_year',
     ];
 
     protected array $casts = [
@@ -42,5 +44,6 @@ class InstitutionSettingModel extends Model
         'latitude'        => '?float',
         'longitude'       => '?float',
         'is_active'       => 'boolean',
+        'active_year'     => '?integer',
     ];
 }

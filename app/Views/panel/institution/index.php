@@ -157,6 +157,21 @@ $selPpk = (string) (old('ppk_employee_id') ?? ($sch['ppk_employee_id'] ?? ''));
     </section>
 
     <section class="card" style="margin-bottom: 1.25rem;">
+        <h3 style="margin: 0 0 1rem; font-size: 1rem;">Tahun Aktif</h3>
+        <p style="margin: 0 0 1rem; font-size: .86rem; color: var(--text-muted);">
+            Tahun berjalan satker yang menjadi <strong>nilai bawaan filter tahun</strong> di Dashboard, Hari Libur, Saldo Cuti Tahunan, dan SAKIP.
+            Ini bukan pengunci — pada tiap halaman tahun tetap bisa dipilih lain bila perlu melihat data tahun sebelumnya.
+            Kosongkan untuk mengikuti tahun kalender berjalan. Bila tahun aktif sudah tidak sama dengan tahun kalender, Dashboard menampilkan pengingat untuk memperbaruinya.
+        </p>
+
+        <div class="form-group">
+            <label class="form-label" for="active_year">Tahun Aktif</label>
+            <input class="form-control" id="active_year" name="active_year" type="number" min="2000" max="2099" step="1" maxlength="4" inputmode="numeric" value="<?= $val('active_year') ?>" placeholder="Contoh: <?= esc(date('Y')) ?> (kosong = tahun kalender)">
+            <small style="color: var(--text-muted);">Antara 2000 dan 2099. Kosongkan bila mengikuti tahun kalender.</small>
+        </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 1.25rem;">
         <h3 style="margin: 0 0 1rem; font-size: 1rem;">Lokasi Kantor (Titik Absensi)</h3>
         <p style="margin: 0 0 1rem; font-size: .86rem; color: var(--text-muted);">
             Titik ini menjadi <strong>default lokasi Jadwal Absensi</strong> (latitude/longitude + radius dihitung dari titik ini).

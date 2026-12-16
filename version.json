@@ -1,7 +1,26 @@
 {
-    "build": 85,
-    "name": "1.0.84",
+    "build": 86,
+    "name": "1.0.85",
     "releases": [
+        {
+            "build": 86,
+            "name": "1.0.85",
+            "version": "2026-12-16",
+            "notes": "Modul Tahun Aktif (opsi 1, bukan modul Tahun terpisah): kolom institution_settings.active_year (migrasi 000051, YEAR nullable; NULL = tahun kalender) + helper active_year()/active_year_stale(); field di Pengaturan Satker (2000-2099); dipakai sebagai nilai bawaan filter tahun Dashboard, Saldo Cuti Tahunan (index/create/initializeYear), Hari Libur (index + dropdown selalu memuat tahun aktif), dan SAKIP (ringkasan/capaian/verifikasi/rekap/CSV) — parameter tahun eksplisit tetap menang; banner Dashboard bila tahun aktif != tahun kalender",
+            "files": [
+                "app/Controllers/AnnualLeaveBalanceController.php",
+                "app/Controllers/Dashboard.php",
+                "app/Controllers/HolidayController.php",
+                "app/Controllers/InstitutionController.php",
+                "app/Controllers/SakipController.php",
+                "app/Database/Migrations/2026-12-15-000051_AddActiveYearToInstitutionSettings.php",
+                "app/Helpers/institution_helper.php",
+                "app/Models/InstitutionSettingModel.php",
+                "app/Views/home.php",
+                "app/Views/panel/dashboard.php",
+                "app/Views/panel/institution/index.php"
+            ]
+        },
         {
             "build": 85,
             "name": "1.0.84",
@@ -2040,5 +2059,5 @@
             ]
         }
     ],
-    "version": "2026-12-15"
+    "version": "2026-12-16"
 }

@@ -76,7 +76,7 @@ class SakipController extends Controller
         $canManage      = can('sakip.manage');
         $canReport      = can('sakip.report');
         $canVerify      = can('sakip.verify');
-        $year           = (int) ($this->request->getGet('year') ?: date('Y'));
+        $year           = (int) ($this->request->getGet('year') ?: active_year());
 
         $agreement = $db->table('sakip_performance_agreements')
             ->where('year', $year)
@@ -688,7 +688,7 @@ class SakipController extends Controller
             return redirect()->to(site_url('panel/sakip'))->with('error', 'Akun Anda belum terhubung ke data pegawai.');
         }
 
-        $year  = (int) ($this->request->getGet('year') ?: date('Y'));
+        $year  = (int) ($this->request->getGet('year') ?: active_year());
         $month = (int) ($this->request->getGet('month') ?: date('n'));
         if ($month < 1 || $month > 12) {
             $month = (int) date('n');
@@ -902,7 +902,7 @@ class SakipController extends Controller
             return redirect()->to(site_url('panel/sakip'))->with('error', 'Anda tidak berhak membuka antrean verifikasi SAKIP.');
         }
 
-        $year  = (int) ($this->request->getGet('year') ?: date('Y'));
+        $year  = (int) ($this->request->getGet('year') ?: active_year());
         $month = (int) ($this->request->getGet('month') ?: 0);
 
         $db = Database::connect();
@@ -1174,7 +1174,7 @@ class SakipController extends Controller
             return redirect()->to(site_url('panel/sakip'))->with('error', 'Anda tidak berhak membuka rekap SAKIP.');
         }
 
-        $year    = (int) ($this->request->getGet('year') ?: date('Y'));
+        $year    = (int) ($this->request->getGet('year') ?: active_year());
         $quarter = (int) ($this->request->getGet('quarter') ?: 0); // 0 = tahunan
         $months  = SakipService::quarterMonths($quarter);
 
@@ -1208,7 +1208,7 @@ class SakipController extends Controller
             return redirect()->to(site_url('panel/sakip'))->with('error', 'Anda tidak berhak mengunduh rekap SAKIP.');
         }
 
-        $year    = (int) ($this->request->getGet('year') ?: date('Y'));
+        $year    = (int) ($this->request->getGet('year') ?: active_year());
         $quarter = (int) ($this->request->getGet('quarter') ?: 0);
         $months  = SakipService::quarterMonths($quarter);
 
