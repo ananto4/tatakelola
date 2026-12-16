@@ -1,7 +1,22 @@
 {
-    "build": 89,
-    "name": "1.0.88",
+    "build": 90,
+    "name": "1.0.89",
     "releases": [
+        {
+            "build": 90,
+            "name": "1.0.89",
+            "version": "2026-12-16",
+            "notes": "Katalog + Keranjang Persediaan ala belanja online: halaman Katalog Barang (kartu per item, badge stok tersedia/menipis/habis per gudang, pencarian+kategori+gudang) dan Keranjang Saya yang menumpang draft bon existing (satu gudang per keranjang, stok tidak dikunci); checkout menyimpan draft atau mengajukan bon langsung (nomor manual/otomatis, validasi stok server, notifikasi pengurus); sidebar Persediaan berbadge jumlah keranjang; form manual lama tetap ada. Tanpa migrasi baru",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/StockController.php",
+                "app/Helpers/approval_helper.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/persediaan/cart.php",
+                "app/Views/panel/persediaan/catalog.php",
+                "app/Views/panel/persediaan/requests_index.php"
+            ]
+        },
         {
             "build": 89,
             "name": "1.0.88",

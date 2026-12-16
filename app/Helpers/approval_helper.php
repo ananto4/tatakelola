@@ -238,3 +238,33 @@ if (! function_exists('unissued_permits_count')) {
         }
     }
 }
+
+/**
+ * Jumlah baris keranjang persediaan pegawai yang login saat ini
+ * (draft bon terakhirnya). 0 bila tidak ada draft / belum tertaut.
+ * Aman dipanggil dari view mana pun: kegagalan query menghasilkan 0.
+ */
+if (! function_exists('stock_cart_count')) {
+    function stock_cart_count(): int
+    {
+        $employeeId = (int) (session()->get('employee_id') ?? 0);
+        if ($employeeId <= 0) {
+            return 0;
+        }
+        try {
+            $row = Database::connect()->query(
+                "SELECT COUNT(*) AS c FROM stock_request_lines l
+                  JOIN stock_requests q ON q.id = l.request_id
+                  WHERE q.requester_employee_id = {$employeeId} AND q.status = 'draft'
+                    AND q.id = (SELECT MAX(id) FROM stock_requests
+                                 WHERE requester_employee_id = {$employeeId} AND status = 'draft')"
+            )->getRowArray();
+
+            return (int) ($row['c'] ?? 0);
+        } catch (Throwable $e) {
+            log_message('error', 'Hitung keranjang persediaan gagal: ' . $e->getMessage());
+
+            return 0;
+        }
+    }
+}

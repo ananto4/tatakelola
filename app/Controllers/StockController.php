@@ -512,6 +512,364 @@ class StockController extends Controller
         ]);
     }
 
+    // ------------------------------------------------------------------ katalog & keranjang (belanja online)
+
+    /**
+     * Katalog barang: kartu per item dengan stok tersedia per gudang.
+     * Keranjang menumpang draft bon pegawai (status=draft) — tidak ada
+     * tabel keranjang baru dan stok tidak pernah dikunci oleh keranjang.
+     */
+    public function catalog()
+    {
+        helper(['url', 'form']);
+        $db = Database::connect();
+        $q        = trim((string) ($this->request->getGet('q') ?? ''));
+        $category = trim((string) ($this->request->getGet('kategori') ?? ''));
+        $locRaw   = $this->request->getGet('gudang');
+
+        $catRows = $db->query("SELECT DISTINCT category FROM stock_items WHERE is_active = 1 AND category IS NOT NULL AND category <> '' ORDER BY category ASC")->getResultArray();
+        $categories = array_column($catRows, 'category');
+
+        $cart  = $this->cartContext();
+        $draft = $cart['draft'];
+        $locId = ($locRaw !== null && $locRaw !== '') ? (int) $locRaw : (int) ($draft['location_id'] ?? 0);
+        if ($locId <= 0) {
+            $first = $db->table('stock_locations')->where('is_active', 1)->orderBy('name', 'ASC')->limit(1)->get()->getRowArray();
+            $locId = (int) ($first['id'] ?? 0);
+        }
+
+        $items = $this->catalogItems($q, $category, $locId);
+
+        return view('panel/persediaan/catalog', [
+            'title'        => 'Katalog Persediaan — Tata Kelola',
+            'pageHeading'  => 'Katalog Persediaan',
+            'activeMenu'   => 'stock_catalog',
+            'items'        => $items,
+            'categories'   => $categories,
+            'locations'    => $this->locationOptions(),
+            'locationId'   => $locId,
+            'filters'      => ['q' => $q, 'kategori' => $category],
+            'cartCount'    => count($cart['lines']),
+            'cartDraftId'  => $draft ? (int) $draft['id'] : 0,
+            'employeeLinked' => $cart['employee'] !== null,
+        ]);
+    }
+
+    public function cart()
+    {
+        helper(['url', 'form']);
+        $ctx   = $this->cartContext();
+        $draft = $ctx['draft'];
+        $lines = $ctx['lines'];
+        $locId = $draft ? (int) ($draft['location_id'] ?? 0) : 0;
+
+        $available = [];
+        foreach ($lines as $l) {
+            $available[(int) $l['item_id']] = $this->availableQty((int) $l['item_id'], $locId ?: null);
+        }
+        $totals = $this->cartTotals($lines);
+
+        return view('panel/persediaan/cart', [
+            'title'       => 'Keranjang — Tata Kelola',
+            'pageHeading' => 'Keranjang Permintaan',
+            'activeMenu'  => 'stock_cart',
+            'employee'    => $ctx['employee'],
+            'draft'       => $draft,
+            'draftExists' => $draft !== null,
+            'lines'       => $lines,
+            'available'   => $available,
+            'totalItems'  => $totals['count'],
+            'totalQty'    => $totals['qty'],
+            'locations'   => $this->locationOptions(),
+            'employees'   => $this->employeeOptions(),
+            'patterns'    => $this->activePatterns(),
+        ]);
+    }
+
+    public function cartAdd()
+    {
+        helper(['url', 'form']);
+        $ctx = $this->cartContext();
+        $emp = $ctx['employee'];
+        $itemId = (int) ($this->request->getPost('item_id') ?? 0);
+        $locId  = (int) ($this->request->getPost('location_id') ?? 0);
+        $back   = site_url('panel/persediaan/katalog' . ($locId > 0 ? '?gudang=' . $locId : ''));
+
+        if (! $emp) {
+            return redirect()->to($back)->with('error', 'Akun Anda belum tertaut ke data pegawai. Hubungi administrator untuk mengaktifkan keranjang.');
+        }
+        $item = $itemId > 0 ? $this->findItem($itemId) : null;
+        if (! $item || ! (int) ($item['is_active'] ?? 1)) {
+            return redirect()->to($back)->with('error', 'Barang tidak ditemukan atau tidak aktif.');
+        }
+        $qtyRaw = str_replace(',', '.', trim((string) ($this->request->getPost('qty') ?? '1')));
+        $qty = is_numeric($qtyRaw) ? (float) $qtyRaw : 1.0;
+        if ($qty <= 0) {
+            $qty = 1.0;
+        }
+        $avail = $this->availableQty($itemId, $locId ?: null);
+        if ($avail <= 0) {
+            return redirect()->to($back)->with('error', 'Stok "' . $item['name'] . '" habis di gudang terpilih. Keranjang tidak ditambah.');
+        }
+        if ($qty > $avail) {
+            $qty = $avail;
+        }
+
+        $db       = Database::connect();
+        $draftId  = 0;
+        $db->transStart();
+        try {
+            $draft   = $this->ensureCartDraft($emp, $locId);
+            $draftId = (int) $draft['id'];
+            $now     = date('Y-m-d H:i:s');
+            $existing = $db->table('stock_request_lines')
+                ->where('request_id', $draftId)->where('item_id', $itemId)
+                ->get()->getRowArray();
+            if ($existing) {
+                $newQty = min($avail, (float) $existing['qty_requested'] + $qty);
+                $db->table('stock_request_lines')->where('id', (int) $existing['id'])->update([
+                    'qty_requested'       => $newQty,
+                    'item_name_snapshot'  => $item['name'],
+                    'item_code_snapshot'  => $item['code'],
+                    'unit_snapshot'       => $item['unit'],
+                    'updated_at'          => $now,
+                ]);
+            } else {
+                $maxRow = $db->table('stock_request_lines')->selectMax('sequence_no')
+                    ->where('request_id', $draftId)->get()->getRowArray();
+                $db->table('stock_request_lines')->insert([
+                    'request_id'          => $draftId,
+                    'item_id'             => $itemId,
+                    'sequence_no'         => (int) ($maxRow['sequence_no'] ?? 0) + 1,
+                    'item_name_snapshot'  => $item['name'],
+                    'item_code_snapshot'  => $item['code'],
+                    'unit_snapshot'       => $item['unit'],
+                    'qty_requested'       => $qty,
+                    'qty_approved'        => 0,
+                    'qty_issued'          => 0,
+                    'qty_returned'        => 0,
+                    'status'              => 'open',
+                    'created_at'          => $now,
+                    'updated_at'          => $now,
+                ]);
+            }
+            $db->table('stock_requests')->where('id', $draftId)->update(['updated_at' => $now]);
+            $db->transComplete();
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Transaksi keranjang gagal.');
+            }
+        } catch (Throwable $e) {
+            return redirect()->to($back)->with('error', 'Gagal menambah ke keranjang: ' . $e->getMessage());
+        }
+
+        AuditLog::record('stock.cart.add', 'stock_request', $draftId, ['item_id' => $itemId, 'qty' => $qty]);
+        return redirect()->to(site_url('panel/persediaan/keranjang'))
+            ->with('success', '"' . $item['name'] . '" ditambahkan ke keranjang.');
+    }
+
+    public function cartUpdate()
+    {
+        helper(['url', 'form']);
+        $ctx   = $this->cartContext();
+        $draft = $ctx['draft'];
+        if (! $draft) {
+            return redirect()->to(site_url('panel/persediaan/keranjang'))->with('error', 'Keranjang kosong.');
+        }
+        $draftId = (int) $draft['id'];
+        $lineId  = (int) ($this->request->getPost('line_id') ?? 0);
+        $qtyRaw  = str_replace(',', '.', trim((string) ($this->request->getPost('qty') ?? '')));
+        $qty     = is_numeric($qtyRaw) ? (float) $qtyRaw : 0.0;
+
+        $db   = Database::connect();
+        $line = $db->table('stock_request_lines')
+            ->where('id', $lineId)->where('request_id', $draftId)
+            ->get()->getRowArray();
+        if (! $line) {
+            return redirect()->to(site_url('panel/persediaan/keranjang'))->with('error', 'Baris keranjang tidak ditemukan.');
+        }
+        if ($qty <= 0) {
+            $db->table('stock_request_lines')->where('id', $lineId)->delete();
+            $db->table('stock_requests')->where('id', $draftId)->update(['updated_at' => date('Y-m-d H:i:s')]);
+            AuditLog::record('stock.cart.remove', 'stock_request', $draftId, ['line_id' => $lineId]);
+            return redirect()->to(site_url('panel/persediaan/keranjang'))->with('success', 'Baris dihapus dari keranjang.');
+        }
+        $locId = (int) ($draft['location_id'] ?? 0);
+        $avail = $this->availableQty((int) $line['item_id'], $locId ?: null);
+        if ($avail > 0 && $qty > $avail) {
+            $qty = $avail;
+        }
+        $db->table('stock_request_lines')->where('id', $lineId)->update([
+            'qty_requested' => $qty,
+            'updated_at'    => date('Y-m-d H:i:s'),
+        ]);
+        $db->table('stock_requests')->where('id', $draftId)->update(['updated_at' => date('Y-m-d H:i:s')]);
+        AuditLog::record('stock.cart.update', 'stock_request', $draftId, ['line_id' => $lineId, 'qty' => $qty]);
+        return redirect()->to(site_url('panel/persediaan/keranjang'))->with('success', 'Jumlah diperbarui.');
+    }
+
+    public function cartRemoveLine()
+    {
+        helper(['url', 'form']);
+        $ctx   = $this->cartContext();
+        $draft = $ctx['draft'];
+        if (! $draft) {
+            return redirect()->to(site_url('panel/persediaan/keranjang'))->with('error', 'Keranjang kosong.');
+        }
+        $draftId = (int) $draft['id'];
+        $lineId  = (int) ($this->request->getPost('line_id') ?? 0);
+        $db      = Database::connect();
+        $db->table('stock_request_lines')->where('id', $lineId)->where('request_id', $draftId)->delete();
+        $db->table('stock_requests')->where('id', $draftId)->update(['updated_at' => date('Y-m-d H:i:s')]);
+        AuditLog::record('stock.cart.remove', 'stock_request', $draftId, ['line_id' => $lineId]);
+        return redirect()->to(site_url('panel/persediaan/keranjang'))->with('success', 'Baris dihapus dari keranjang.');
+    }
+
+    public function cartClear()
+    {
+        helper(['url', 'form']);
+        $ctx   = $this->cartContext();
+        $draft = $ctx['draft'];
+        if ($draft) {
+            $db = Database::connect();
+            $db->table('stock_request_lines')->where('request_id', (int) $draft['id'])->delete();
+            $db->table('stock_requests')->where('id', (int) $draft['id'])->update([
+                'purpose_text' => null,
+                'notes'        => null,
+                'needed_date'  => null,
+                'updated_at'   => date('Y-m-d H:i:s'),
+            ]);
+            AuditLog::record('stock.cart.clear', 'stock_request', (int) $draft['id'], []);
+        }
+        return redirect()->to(site_url('panel/persediaan/keranjang'))->with('success', 'Keranjang dikosongkan.');
+    }
+
+    /**
+     * Checkout keranjang: simpan draft, atau ajukan bon langsung
+     * (nomor manual/otomatis seperti submitRequest existing).
+     * Validasi stok per item terhadap gudang bon dilakukan di server.
+     */
+    public function cartCheckout()
+    {
+        helper(['url', 'form']);
+        $ctx   = $this->cartContext();
+        $emp   = $ctx['employee'];
+        $draft = $ctx['draft'];
+        $lines = $ctx['lines'];
+
+        if (! $emp) {
+            return redirect()->to(site_url('panel/persediaan/katalog'))
+                ->with('error', 'Akun Anda belum tertaut ke data pegawai.');
+        }
+        if (! $draft || $lines === []) {
+            return redirect()->to(site_url('panel/persediaan/keranjang'))
+                ->with('error', 'Keranjang kosong. Tambahkan barang dari katalog terlebih dahulu.');
+        }
+        $draftId = (int) $draft['id'];
+        $locId   = (int) ($draft['location_id'] ?? 0);
+        $action  = trim((string) ($this->request->getPost('action') ?? 'draft'));
+
+        if ($action === 'submit') {
+            $short = [];
+            foreach ($lines as $l) {
+                $avail = $this->availableQty((int) $l['item_id'], $locId ?: null);
+                if ((float) $l['qty_requested'] > $avail + 0.0005) {
+                    $short[] = $l['item_name_snapshot'] . ' (diminta ' . StockService::qty($l['qty_requested']) . ' ' . $l['unit_snapshot']
+                        . ', tersedia ' . StockService::qty($avail) . ')';
+                }
+            }
+            if ($short !== []) {
+                return redirect()->to(site_url('panel/persediaan/keranjang'))
+                    ->with('error', 'Stok tidak mencukupi di gudang terpilih: ' . implode('; ', $short)
+                        . '. Sesuaikan jumlah di keranjang atau pilih gudang lain di katalog.');
+            }
+            $mode = trim((string) ($this->request->getPost('number_mode') ?? 'manual'));
+            if ($mode !== 'auto' && trim((string) ($this->request->getPost('number_text') ?? '')) === '') {
+                return redirect()->to(site_url('panel/persediaan/keranjang'))
+                    ->with('error', 'Isi nomor bon (mode manual) atau pilih pola otomatis.');
+            }
+        }
+
+        $needed     = $this->nullIfEmpty($this->request->getPost('needed_date'));
+        $purpose    = $this->nullIfEmpty($this->request->getPost('purpose_text'));
+        $notes      = $this->nullIfEmpty($this->request->getPost('notes'));
+        $receiverId = (int) ($this->request->getPost('receiver_employee_id') ?? 0);
+        $receiver   = $receiverId > 0 ? $this->findEmployee($receiverId) : $emp;
+
+        $db  = Database::connect();
+        $now = date('Y-m-d H:i:s');
+        $update = [
+            'needed_date'             => $needed,
+            'purpose_text'            => $purpose,
+            'notes'                   => $notes,
+            'receiver_employee_id'    => $receiver['id'] ?? null,
+            'receiver_name'           => $receiver['display_name'] ?? null,
+            'receiver_nip'            => $receiver['nip'] ?? null,
+            'receiver_position'       => $receiver['position_name'] ?? null,
+            'receiver_work_unit_name' => $receiver['work_unit_name'] ?? null,
+            'updated_at'              => $now,
+        ];
+
+        $db->transStart();
+        try {
+            if ($action === 'submit') {
+                $mode = trim((string) ($this->request->getPost('number_mode') ?? 'manual'));
+                $update['status']       = 'submitted';
+                $update['submitted_at'] = $now;
+                if ($mode === 'auto') {
+                    $patternId = (int) ($this->request->getPost('number_pattern_id') ?? 0);
+                    $pattern   = $this->activePattern($patternId);
+                    if (! $pattern) {
+                        throw new \RuntimeException('Pola penomoran tidak ditemukan atau tidak aktif. Pilih pola atau gunakan nomor manual.');
+                    }
+                    $issued = (new DocumentNumberService())->issue(
+                        $patternId,
+                        (string) $draft['request_date'],
+                        $this->postSegments($pattern),
+                        'stock_request',
+                        $draftId
+                    );
+                    $update = array_merge($update, [
+                        'number_mode'        => 'auto',
+                        'number_text'        => $issued['number_text'],
+                        'number_pattern_id'  => $patternId,
+                        'number_year'        => $issued['year'],
+                        'number_sequence_no' => $issued['sequence_no'],
+                        'number_issue_id'    => $issued['issue_id'],
+                        'segments_snapshot'  => $issued['segments_snapshot'],
+                    ]);
+                } else {
+                    $update['number_mode'] = 'manual';
+                    $update['number_text'] = trim((string) ($this->request->getPost('number_text') ?? ''));
+                }
+            }
+            $db->table('stock_requests')->where('id', $draftId)->where('status', 'draft')->update($update);
+            $db->transComplete();
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Transaksi checkout gagal.');
+            }
+        } catch (Throwable $e) {
+            return redirect()->to(site_url('panel/persediaan/keranjang'))
+                ->with('error', 'Gagal checkout: ' . $e->getMessage());
+        }
+
+        if ($action === 'submit') {
+            AuditLog::record('stock.request.submit', 'stock_request', $draftId, ['number' => $update['number_text'] ?? '', 'source' => 'cart']);
+            $this->notifyManagers(
+                'Permintaan persediaan baru',
+                'Bon ' . ($update['number_text'] ?? '') . ' dari ' . ($draft['requester_name'] ?? '') . ' menunggu verifikasi.',
+                'stock_request',
+                $draftId
+            );
+            return redirect()->to(site_url('panel/persediaan/permintaan/' . $draftId))
+                ->with('success', 'Bon berhasil diajukan' . (! empty($update['number_text']) ? ' dengan nomor ' . $update['number_text'] : '')
+                    . '. Pengurus persediaan akan memverifikasi.');
+        }
+
+        AuditLog::record('stock.cart.checkout_draft', 'stock_request', $draftId, []);
+        return redirect()->to(site_url('panel/persediaan/keranjang'))
+            ->with('success', 'Keranjang disimpan sebagai draft. Anda dapat melanjutkan belanja atau mengajukan bon kapan saja.');
+    }
+
     // ------------------------------------------------------------------ permintaan (bon)
 
     public function requests()
@@ -1652,6 +2010,158 @@ class StockController extends Controller
             'rejected'         => 'Ditolak',
             'cancelled'        => 'Dibatalkan',
         ];
+    }
+
+    // ------------------------------------------------------------------ helper katalog & keranjang
+
+    /** Stok tersedia (on_hand - reserved) satu item, opsional per gudang. */
+    private function availableQty(int $itemId, ?int $locationId = null): float
+    {
+        $db   = Database::connect();
+        $bind = [$itemId];
+        $sql  = 'SELECT COALESCE(SUM(b.qty_on_hand),0) AS oh, COALESCE(SUM(b.qty_reserved),0) AS rv
+                 FROM stock_batches b WHERE b.item_id = ?';
+        if ($locationId !== null && $locationId > 0) {
+            $sql .= ' AND b.location_id = ?';
+            $bind[] = $locationId;
+        }
+        $row  = $db->query($sql, $bind)->getRowArray();
+        $avail = (float) ($row['oh'] ?? 0) - (float) ($row['rv'] ?? 0);
+        return max(0.0, $avail);
+    }
+
+    /**
+     * Item katalog aktif dengan stok tersedia di gudang terpilih
+     * (0 gudang = semua gudang). Item stok habis tetap ditampilkan
+     * agar pegawai tahu harus menunggu penerimaan.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function catalogItems(string $q, string $category, int $locationId): array
+    {
+        $db    = Database::connect();
+        $where = ['i.is_active = 1'];
+        $bind  = [];
+        if ($q !== '') {
+            $where[] = '(i.name LIKE ? OR i.code LIKE ?)';
+            $bind[]  = '%' . $q . '%';
+            $bind[]  = '%' . $q . '%';
+        }
+        if ($category !== '') {
+            $where[] = 'i.category = ?';
+            $bind[]  = $category;
+        }
+        $locJoin = $locationId > 0 ? 'LEFT JOIN stock_batches b ON b.item_id = i.id AND b.location_id = ' . (int) $locationId
+                                   : 'LEFT JOIN stock_batches b ON b.item_id = i.id';
+        $sql = 'SELECT i.id, i.code, i.name, i.category, i.unit, i.min_stock, i.default_location_id,
+                       COALESCE(SUM(b.qty_on_hand),0) AS on_hand,
+                       COALESCE(SUM(b.qty_reserved),0) AS reserved
+                FROM stock_items i ' . $locJoin . '
+                WHERE ' . implode(' AND ', $where) . '
+                GROUP BY i.id, i.code, i.name, i.category, i.unit, i.min_stock, i.default_location_id
+                ORDER BY i.category ASC, i.name ASC';
+        $rows = $db->query($sql, $bind)->getResultArray();
+        foreach ($rows as &$r) {
+            $r['available'] = max(0.0, (float) $r['on_hand'] - (float) $r['reserved']);
+            $r['low']       = (float) $r['min_stock'] > 0 && $r['available'] < (float) $r['min_stock'];
+        }
+        unset($r);
+        return $rows;
+    }
+
+    /**
+     * Konteks keranjang pegawai login: pegawai, draft bon terakhir
+     * miliknya (status=draft), dan baris-barisnya. Tanpa membuat apa pun.
+     *
+     * @return array{employee:?array,draft:?array,lines:list<array<string,mixed>>}
+     */
+    private function cartContext(): array
+    {
+        $emp = $this->currentEmployee();
+        if (! $emp) {
+            return ['employee' => null, 'draft' => null, 'lines' => []];
+        }
+        $db    = Database::connect();
+        $draft = $db->table('stock_requests')
+            ->where('requester_employee_id', (int) $emp['id'])
+            ->where('status', 'draft')
+            ->orderBy('id', 'DESC')->limit(1)
+            ->get()->getRowArray();
+        if (! $draft) {
+            return ['employee' => $emp, 'draft' => null, 'lines' => []];
+        }
+        $lines = $db->table('stock_request_lines')
+            ->where('request_id', (int) $draft['id'])
+            ->orderBy('sequence_no', 'ASC')
+            ->get()->getResultArray();
+        return ['employee' => $emp, 'draft' => $draft, 'lines' => $lines];
+    }
+
+    /**
+     * Ambil draft keranjang pegawai; buat baru bila belum ada atau
+     * gudangnya berbeda dari yang diminta (satu gudang per keranjang).
+     *
+     * @param array<string,mixed> $employee baris findEmployee()
+     * @return array<string,mixed>
+     */
+    private function ensureCartDraft(array $employee, int $locationId): array
+    {
+        $db  = Database::connect();
+        $empId = (int) $employee['id'];
+        $existing = $db->table('stock_requests')
+            ->where('requester_employee_id', $empId)
+            ->where('status', 'draft')
+            ->orderBy('id', 'DESC')->limit(1)
+            ->get()->getRowArray();
+
+        if ($existing) {
+            $curLoc = (int) ($existing['location_id'] ?? 0);
+            if ($locationId <= 0 || $curLoc === $locationId || $curLoc === 0) {
+                if ($locationId > 0 && $curLoc === 0) {
+                    $db->table('stock_requests')->where('id', (int) $existing['id'])
+                        ->update(['location_id' => $locationId, 'updated_at' => date('Y-m-d H:i:s')]);
+                    $existing['location_id'] = $locationId;
+                }
+                return $existing;
+            }
+            // Gudang berbeda: draft lama ditinggalkan sebagai draft biasa;
+            // draft berikutnya dibuat terpisah untuk gudang baru. Draft lama
+            // tetap bisa dibuka dari daftar Permintaan (form manual existing).
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $db->table('stock_requests')->insert([
+            'status'                      => 'draft',
+            'number_mode'                 => 'none',
+            'request_date'                => date('Y-m-d'),
+            'location_id'                 => $locationId > 0 ? $locationId : null,
+            'requester_employee_id'       => $empId,
+            'requester_name'              => $employee['display_name'] ?? $employee['full_name'] ?? '',
+            'requester_nip'               => $employee['nip'] ?? null,
+            'requester_position'          => $employee['position_name'] ?? null,
+            'requester_work_unit_name'    => $employee['work_unit_name'] ?? null,
+            'receiver_employee_id'        => $empId,
+            'receiver_name'               => $employee['display_name'] ?? $employee['full_name'] ?? '',
+            'receiver_nip'                => $employee['nip'] ?? null,
+            'receiver_position'           => $employee['position_name'] ?? null,
+            'receiver_work_unit_name'     => $employee['work_unit_name'] ?? null,
+            'created_by_user_id'          => session()->get('user_id') ? (int) session()->get('user_id') : null,
+            'created_by_name'             => $employee['display_name'] ?? (string) (session()->get('user_name') ?? ''),
+            'created_at'                  => $now,
+            'updated_at'                  => $now,
+        ]);
+        $id = (int) $db->insertID();
+        return $db->table('stock_requests')->where('id', $id)->get()->getRowArray() ?? ['id' => $id, 'location_id' => $locationId ?: null];
+    }
+
+    /** @param list<array<string,mixed>> $lines @return array{count:int,qty:float} */
+    private function cartTotals(array $lines): array
+    {
+        $qty = 0.0;
+        foreach ($lines as $l) {
+            $qty += (float) ($l['qty_requested'] ?? 0);
+        }
+        return ['count' => count($lines), 'qty' => $qty];
     }
 
     private function detachableBatches(): array

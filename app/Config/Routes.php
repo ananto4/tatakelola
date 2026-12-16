@@ -210,6 +210,14 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('penerimaan/tambah', 'StockController::createReceipt');
         $routes->post('penerimaan/simpan', 'StockController::storeReceipt');
         $routes->get('penerimaan/(:num)', 'StockController::showReceipt/$1');
+        // Katalog & keranjang (belanja online): keranjang = draft bon milik pegawai.
+        $routes->get('katalog', 'StockController::catalog');
+        $routes->get('keranjang', 'StockController::cart');
+        $routes->post('keranjang/tambah', 'StockController::cartAdd');
+        $routes->post('keranjang/ubah', 'StockController::cartUpdate');
+        $routes->post('keranjang/hapus-bar', 'StockController::cartRemoveLine');
+        $routes->post('keranjang/kosongkan', 'StockController::cartClear');
+        $routes->post('keranjang/checkout', 'StockController::cartCheckout');
         // Permintaan (bon)
         $routes->get('permintaan', 'StockController::requests');
         $routes->get('permintaan/tambah', 'StockController::createRequest');

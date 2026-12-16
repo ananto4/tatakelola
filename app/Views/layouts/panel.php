@@ -217,6 +217,18 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             line-height: 20px;
             text-align: center;
         }
+        .sidebar-cart-count {
+            margin-left: auto;
+            min-width: 20px; height: 20px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: #0b5ed7;
+            color: #fff;
+            font-size: .72rem;
+            font-weight: 800;
+            line-height: 20px;
+            text-align: center;
+        }
         .sidebar-link > span.sidebar-permit-count:last-child { flex: 0 0 auto; }
         .sidebar-notif-count + .sidebar-permit-count { margin-left: .35rem; }
         .sidebar-link { display: flex; align-items: center; gap: .5rem; }
@@ -583,17 +595,32 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             <?php endif; ?>
             <?php if (can('stock.manage', 'stock.request')): ?>
                 <?php
-                $stockKeys = ['stock', 'stock_locations', 'stock_items', 'stock_requests', 'stock_receipt_create', 'stock_opnames'];
+                $stockKeys = ['stock', 'stock_locations', 'stock_items', 'stock_requests', 'stock_catalog', 'stock_cart', 'stock_receipt_create', 'stock_opnames'];
                 $stockOpen = $hasActiveChild($stockKeys);
+                $stockCartMenu = function_exists('stock_cart_count') ? stock_cart_count() : 0;
                 ?>
                 <div class="nav-dropdown <?= $stockOpen ? 'is-open has-active' : '' ?>">
                     <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $stockOpen ? 'true' : 'false' ?>">
                         <span class="sidebar-group" style="margin:0; padding:0;">Persediaan</span>
+                        <?php if ($stockCartMenu > 0): ?>
+                            <span class="sidebar-cart-count" title="<?= (int) $stockCartMenu ?> barang di keranjang Anda" aria-label="<?= (int) $stockCartMenu ?> barang di keranjang Anda"><?= $stockCartMenu > 99 ? '99+' : (int) $stockCartMenu ?></span>
+                        <?php endif; ?>
                         <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
                     </button>
                     <div class="nav-dropdown-panel">
                         <nav class="sidebar-nav" aria-label="Menu Persediaan">
                             <?= $menuLink('stock', site_url('panel/persediaan'), 'Ringkasan Stok') ?>
+                            <?= $menuLink('stock_catalog', site_url('panel/persediaan/katalog'), 'Katalog Barang') ?>
+                            <a class="sidebar-link<?= $activeMenu === 'stock_cart' ? ' active' : '' ?>"
+                               href="<?= esc(site_url('panel/persediaan/keranjang')) ?>"
+                               data-menu-item data-menu-label="keranjang persediaan"
+                               <?= $activeMenu === 'stock_cart' ? 'aria-current="page"' : '' ?>>
+                                <span class="nav-indicator" aria-hidden="true"></span>
+                                <span>Keranjang Saya</span>
+                                <?php if ($stockCartMenu > 0): ?>
+                                    <span class="sidebar-notif-count" title="<?= (int) $stockCartMenu ?> barang di keranjang" aria-label="<?= (int) $stockCartMenu ?> barang di keranjang"><?= $stockCartMenu > 99 ? '99+' : (int) $stockCartMenu ?></span>
+                                <?php endif; ?>
+                            </a>
                             <?= $menuLink('stock_requests', site_url('panel/persediaan/permintaan'), 'Permintaan (Bon)') ?>
                             <?php if (can('stock.manage')): ?>
                                 <?= $menuLink('stock_locations', site_url('panel/persediaan/gudang'), 'Gudang') ?>

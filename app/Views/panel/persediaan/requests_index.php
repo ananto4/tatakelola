@@ -18,7 +18,11 @@
                 Bon yang diajukan dapat dicetak (PDF/Word); tanda terima tersedia setelah barang dikeluarkan.
             </p>
         </div>
-        <a class="btn btn-primary btn-sm" href="<?= site_url('panel/persediaan/permintaan/tambah') ?>">+ Buat Bon Permintaan</a>
+        <div class="flex gap-1">
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/persediaan/katalog') ?>">Katalog Barang</a>
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/persediaan/keranjang') ?>">Keranjang Saya</a>
+            <a class="btn btn-primary btn-sm" href="<?= site_url('panel/persediaan/permintaan/tambah') ?>">+ Buat Bon Permintaan</a>
+        </div>
     </div>
 
     <form method="get" action="<?= site_url('panel/persediaan/permintaan') ?>" class="flex wrap gap-2" style="align-items: end; margin-top: 1rem;">
