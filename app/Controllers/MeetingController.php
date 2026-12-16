@@ -1345,14 +1345,14 @@ class MeetingController extends Controller
 
         $participants = $this->participantsOf($id);
         $agendas      = $this->agendasOf($id);
-        $bytes = (new MeetingDocumentPdf())->renderInvitation($meeting, $participants, $agendas, $this->institutionData());
+        $result = (new MeetingDocumentPdf())->renderInvitation($meeting, $participants, $agendas, $this->institutionData());
         $filename = 'Undangan-Rapat-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', trim((string) ($meeting['invitation_number_text'] ?? '')) ?: ('ID-' . $id)) . '.pdf';
 
         AuditLog::record('meeting.invitation.pdf', 'meeting', $id, [
             'number_text' => (string) ($meeting['invitation_number_text'] ?? ''),
         ]);
 
-        return $this->pdfResponse($bytes, $filename);
+        return $this->pdfResponse($result, $filename);
     }
 
     public function minutesWord(int $id)
@@ -1397,14 +1397,14 @@ class MeetingController extends Controller
 
         $items = $this->minuteItemsWithAgenda((int) $minutes['id']);
         $participants = $this->participantsWithAttendance($meeting);
-        $bytes = (new MeetingDocumentPdf())->renderMinutes($meeting, $minutes, $items, $participants, $this->institutionData());
+        $result = (new MeetingDocumentPdf())->renderMinutes($meeting, $minutes, $items, $participants, $this->institutionData());
         $filename = 'Notulen-Rapat-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', trim((string) ($minutes['number_text'] ?? '')) ?: ('ID-' . $id)) . '.pdf';
 
         AuditLog::record('meeting.minutes.pdf', 'meeting', $id, [
             'number_text' => (string) ($minutes['number_text'] ?? ''),
         ]);
 
-        return $this->pdfResponse($bytes, $filename);
+        return $this->pdfResponse($result, $filename);
     }
 
     public function attendancePdf(int $id)
@@ -1417,12 +1417,12 @@ class MeetingController extends Controller
         }
 
         $rows = $this->attendanceExportRows($meeting);
-        $bytes = (new MeetingDocumentPdf())->renderAttendanceList($meeting, $rows, $this->institutionData());
+        $result = (new MeetingDocumentPdf())->renderAttendanceList($meeting, $rows, $this->institutionData());
         $filename = 'Daftar-Hadir-Rapat-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', trim((string) ($meeting['title'] ?? '')) ?: ('ID-' . $id)) . '.pdf';
 
         AuditLog::record('meeting.attendance.pdf', 'meeting', $id, []);
 
-        return $this->pdfResponse($bytes, $filename);
+        return $this->pdfResponse($result, $filename);
     }
 
     public function attendanceWord(int $id)
@@ -2324,13 +2324,25 @@ class MeetingController extends Controller
             ->setBody($docx);
     }
 
-    private function pdfResponse(string $bytes, string $filename)
+    /**
+     * @param array{output:string,isPdf:bool,fallback:bool} $result hasil DompdfRenderer
+     */
+    private function pdfResponse(array $result, string $filename)
     {
+        if (! $result['isPdf']) {
+            // Dompdf tidak tersedia di hosting: halaman cetak browser.
+            return $this->response
+                ->setHeader('Content-Type', 'text/html; charset=UTF-8')
+                ->setHeader('Content-Length', (string) strlen($result['output']))
+                ->setHeader('Cache-Control', 'private, no-store')
+                ->setBody($result['output']);
+        }
+
         return $this->response
             ->setHeader('Content-Type', 'application/pdf')
             ->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"')
-            ->setHeader('Content-Length', (string) strlen($bytes))
+            ->setHeader('Content-Length', (string) strlen($result['output']))
             ->setHeader('Cache-Control', 'private, no-store')
-            ->setBody($bytes);
+            ->setBody($result['output']);
     }
 }

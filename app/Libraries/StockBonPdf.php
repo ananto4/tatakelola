@@ -2,9 +2,6 @@
 
 namespace App\Libraries;
 
-use Dompdf\Dompdf;
-use Dompdf\Options;
-
 /**
  * PDF Bon Persediaan — A4, satu dokumen memuat BON PERMINTAAN dan,
  * bila sudah ada pengeluaran, TANDA TERIMA di halaman berikutnya.
@@ -19,34 +16,28 @@ class StockBonPdf
     public const ORIENTATION = 'portrait';
 
     /**
+     * Render bon persediaan: PDF server-side bila Dompdf tersedia,
+     * halaman cetak HTML bila tidak (hosting tanpa vendor dompdf).
+     *
+     * @return array{output:string, isPdf:bool, fallback:bool}
      * @param array<string,mixed> $request stock_requests + location_name
      * @param list<array<string,mixed>> $lines stock_request_lines
      * @param list<array<string,mixed>> $issues stock_issues (terurut tanggal)
      * @param list<array<string,mixed>> $issueLines stock_issue_lines tergabung
      * @param array{name:string,address:string,city:string,logo_path:string} $institution
      */
-    public function render(array $request, array $lines, array $issues, array $issueLines, array $institution): string
+    public function render(array $request, array $lines, array $issues, array $issueLines, array $institution): array
     {
         $html = $this->html($request, $lines, $issues, $issueLines, $institution);
 
-        $options = new Options();
-        $options->set('isHtml5ParserEnabled', true);
-        $options->set('isRemoteEnabled', false);
-
-        $dompdf = new Dompdf($options);
-        $dompdf->addInfo('Title', 'Bon Permintaan Persediaan ' . (string) ($request['number_text'] ?? ''));
-        $dompdf->addInfo('Author', (string) ($institution['name'] ?? ''));
-        $dompdf->addInfo('Subject', 'Bon Permintaan Persediaan');
-        $dompdf->loadHtml($html, 'UTF-8');
-        $dompdf->setPaper(self::PAPER, self::ORIENTATION);
-        $dompdf->render();
-
-        $bytes = $dompdf->output();
-        if ($bytes === false || $bytes === '') {
-            throw new \RuntimeException('Gagal membuat PDF bon persediaan.');
-        }
-
-        return $bytes;
+        return DompdfRenderer::render(
+            $html,
+            'Bon Permintaan Persediaan ' . (string) ($request['number_text'] ?? ''),
+            (string) ($institution['name'] ?? ''),
+            'Bon Permintaan Persediaan',
+            self::PAPER,
+            self::ORIENTATION
+        );
     }
 
     private function html(array $request, array $lines, array $issues, array $issueLines, array $institution): string

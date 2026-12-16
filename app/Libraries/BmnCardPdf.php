@@ -4,8 +4,6 @@ namespace App\Libraries;
 
 use App\Models\BmnAssetModel;
 use App\Models\BmnMaintenanceModel;
-use Dompdf\Dompdf;
-use Dompdf\Options;
 use Throwable;
 
 /**
@@ -24,33 +22,27 @@ class BmnCardPdf
     private const ORIENTATION = 'landscape';
 
     /**
+     * Render kartu BMN: PDF server-side bila Dompdf tersedia,
+     * halaman cetak HTML bila tidak (hosting tanpa vendor dompdf).
+     *
+     * @return array{output:string, isPdf:bool, fallback:bool}
      * @param array<string,mixed> $asset baris bmn_assets bergabung (room/pic bila ada)
      * @param array<int,array<string,mixed>> $maintenances (sudah terurut terbaru dulu)
      * @param array{name:string,address:string,city:string,logo_path:string} $institution
      */
-    public function render(array $asset, array $maintenances, array $institution, string $verifyUrl): string
+    public function render(array $asset, array $maintenances, array $institution, string $verifyUrl): array
     {
         $qrDataUri = $this->qrDataUri($verifyUrl);
         $html = $this->html($asset, $maintenances, $institution, $qrDataUri, $verifyUrl);
 
-        $options = new Options();
-        $options->set('isHtml5ParserEnabled', true);
-        $options->set('isRemoteEnabled', false);
-
-        $dompdf = new Dompdf($options);
-        $dompdf->addInfo('Title', 'Kartu Perawatan BMN ' . (string) ($asset['asset_code'] ?? ''));
-        $dompdf->addInfo('Author', (string) ($institution['name'] ?? ''));
-        $dompdf->addInfo('Subject', 'Kartu Perawatan BMN ' . (string) ($asset['name'] ?? ''));
-        $dompdf->loadHtml($html, 'UTF-8');
-        $dompdf->setPaper(self::PAPER, self::ORIENTATION);
-        $dompdf->render();
-
-        $bytes = $dompdf->output();
-        if ($bytes === false || $bytes === '') {
-            throw new \RuntimeException('Gagal membuat PDF kartu perawatan BMN.');
-        }
-
-        return $bytes;
+        return DompdfRenderer::render(
+            $html,
+            'Kartu Perawatan BMN ' . (string) ($asset['asset_code'] ?? ''),
+            (string) ($institution['name'] ?? ''),
+            'Kartu Perawatan BMN ' . (string) ($asset['name'] ?? ''),
+            self::PAPER,
+            self::ORIENTATION
+        );
     }
 
     public function qrDataUri(string $url): string

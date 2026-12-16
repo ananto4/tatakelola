@@ -686,7 +686,7 @@ class AttendanceAdminController extends Controller
         }
 
         $pdf = new \App\Libraries\AttendanceReportPdf();
-        $bytes = $pdf->render($rows, [
+        $result = $pdf->render($rows, [
             'from' => $from,
             'to' => $to,
             'kindLabel' => $kindLabel,
@@ -702,10 +702,18 @@ class AttendanceAdminController extends Controller
 
         $filename = 'laporan-absensi-' . $from . '-sd-' . $to . ($schId > 0 ? '-jadwal-' . $schId : '') . '.pdf';
 
+        if (! $result['isPdf']) {
+            // Dompdf tidak tersedia di hosting: halaman cetak browser.
+            return $this->response
+                ->setHeader('Content-Type', 'text/html; charset=UTF-8')
+                ->setHeader('Cache-Control', 'private, no-store')
+                ->setBody($result['output']);
+        }
+
         return $this->response
             ->setHeader('Content-Type', 'application/pdf')
             ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
-            ->setBody($bytes);
+            ->setBody($result['output']);
     }
 
     /* ------------------------------------------------------------------

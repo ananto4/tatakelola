@@ -1,7 +1,28 @@
 {
-    "build": 87,
-    "name": "1.0.86",
+    "build": 88,
+    "name": "1.0.87",
     "releases": [
+        {
+            "build": 88,
+            "name": "1.0.87",
+            "version": "2026-12-16",
+            "notes": "Perbaiki Error Class Dompdf Options not found pada tombol PDF Surat Izin Keluar: semua PDF server (Surat Izin Keluar, Laporan Absensi, Bon Persediaan, Kartu BMN, Rapat undangan/notulen/daftar hadir, Surat Izin Cuti) kini lewat DompdfRenderer terpusat — bila vendor dompdf tidak utuh di hosting, dokumen ditampilkan sebagai halaman cetak browser (banner + tombol Cetak/Simpan PDF + auto-print) alih-alih Error; Surat Izin Cuti yang menyimpan PDF+SHA tetap menolak dengan petunjuk unggah ulang vendor/dompdf (tidak menimpa hash). Tanpa migrasi baru",
+            "files": [
+                "app/Controllers/AttendanceAdminController.php",
+                "app/Controllers/BmnController.php",
+                "app/Controllers/ExitPermitController.php",
+                "app/Controllers/LeavePermitController.php",
+                "app/Controllers/MeetingController.php",
+                "app/Controllers/StockController.php",
+                "app/Libraries/AttendanceReportPdf.php",
+                "app/Libraries/BmnCardPdf.php",
+                "app/Libraries/DompdfRenderer.php",
+                "app/Libraries/ExitPermitPdf.php",
+                "app/Libraries/LeavePermitPdf.php",
+                "app/Libraries/MeetingDocumentPdf.php",
+                "app/Libraries/StockBonPdf.php"
+            ]
+        },
         {
             "build": 87,
             "name": "1.0.86",

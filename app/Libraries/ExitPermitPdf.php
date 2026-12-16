@@ -3,8 +3,6 @@
 namespace App\Libraries;
 
 use App\Models\OfficeExitPermitModel;
-use Dompdf\Dompdf;
-use Dompdf\Options;
 use Throwable;
 
 /**
@@ -27,31 +25,25 @@ class ExitPermitPdf
     public const ORIENTATION  = 'portrait';
 
     /**
+     * Render surat izin keluar: PDF server-side bila Dompdf tersedia,
+     * halaman cetak HTML bila tidak (hosting tanpa vendor dompdf).
+     *
+     * @return array{output:string, isPdf:bool, fallback:bool}
      * @param array<string,mixed> $permit baris office_exit_permits (+ employee fields bila ada)
      * @param array{name:string,address:string,city:string,logo_path:string} $institution
      */
-    public function render(array $permit, array $institution): string
+    public function render(array $permit, array $institution): array
     {
         $html = $this->html($permit, $institution);
 
-        $options = new Options();
-        $options->set('isHtml5ParserEnabled', true);
-        $options->set('isRemoteEnabled', false);
-
-        $dompdf = new Dompdf($options);
-        $dompdf->addInfo('Title', 'Surat Izin Keluar Kantor — ' . trim((string) ($permit['snapshot_employee_name'] ?? '')));
-        $dompdf->addInfo('Author', (string) ($institution['name'] ?? ''));
-        $dompdf->addInfo('Subject', 'Surat Izin Keluar Kantor');
-        $dompdf->loadHtml($html, 'UTF-8');
-        $dompdf->setPaper(self::PAPER, self::ORIENTATION);
-        $dompdf->render();
-
-        $bytes = $dompdf->output();
-        if ($bytes === false || $bytes === '') {
-            throw new \RuntimeException('Gagal membuat PDF surat izin keluar.');
-        }
-
-        return $bytes;
+        return DompdfRenderer::render(
+            $html,
+            'Surat Izin Keluar Kantor — ' . trim((string) ($permit['snapshot_employee_name'] ?? '')),
+            (string) ($institution['name'] ?? ''),
+            'Surat Izin Keluar Kantor',
+            self::PAPER,
+            self::ORIENTATION
+        );
     }
 
     /** @param array{name:string,address:string,city:string,logo_path:string} $institution */

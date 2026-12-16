@@ -347,9 +347,18 @@ class BmnController extends Controller
 
         $verifyUrl = site_url('verify-bmn/' . (string) $asset['verify_token']);
         $pdf = new BmnCardPdf();
-        $bytes = $pdf->render($asset, $maintenances, $this->institutionData(), $verifyUrl);
+        $result = $pdf->render($asset, $maintenances, $this->institutionData(), $verifyUrl);
+
+        if (! $result['isPdf']) {
+            // Dompdf tidak tersedia di hosting: halaman cetak browser.
+            return $this->response
+                ->setHeader('Content-Type', 'text/html; charset=UTF-8')
+                ->setHeader('Cache-Control', 'private, no-store')
+                ->setBody($result['output']);
+        }
 
         $filename = 'Kartu-Perawatan-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) $asset['asset_code']) . '.pdf';
+        $bytes = $result['output'];
 
         return $this->response
             ->setHeader('Content-Type', 'application/pdf')

@@ -1097,11 +1097,18 @@ class StockController extends Controller
 
         if ($format === 'pdf') {
             $pdf = new StockBonPdf();
-            $bytes = $pdf->render($bundle['request'], $bundle['lines'], $receiptOnly ? $issues : $issues, $issueLines, $institution);
+            $result = $pdf->render($bundle['request'], $bundle['lines'], $receiptOnly ? $issues : $issues, $issueLines, $institution);
+            if (! $result['isPdf']) {
+                // Dompdf tidak tersedia di hosting: halaman cetak browser.
+                return $this->response
+                    ->setHeader('Content-Type', 'text/html; charset=UTF-8')
+                    ->setHeader('Cache-Control', 'private, no-store')
+                    ->setBody($result['output']);
+            }
             return $this->response
                 ->setHeader('Content-Type', 'application/pdf')
                 ->setHeader('Content-Disposition', 'inline; filename="bon-persediaan-' . $safe . '.pdf"')
-                ->setBody($bytes);
+                ->setBody($result['output']);
         }
 
         $docx = (new StockBonDocx())->build($bundle['request'], $bundle['lines'], $issues, $issueLines, $institution);

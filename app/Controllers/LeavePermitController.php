@@ -166,7 +166,7 @@ class LeavePermitController extends Controller
             $path = (new LeavePermitPdf())->storedPath($permit);
             if ($path === null) {
                 return redirect()->to(site_url('panel/cuti/' . $id . '/surat'))
-                    ->with('error', 'Gagal membuat PDF surat izin cuti. Coba lagi beberapa saat.');
+                    ->with('error', 'Gagal membuat PDF surat izin cuti. Bila pembuat PDF server (Dompdf) tidak tersedia di hosting ini, unggah ulang folder vendor/dompdf dari paket aplikasi, lalu coba lagi. PDF yang sudah tersimpan sebelumnya tetap dapat diunduh.');
             }
         }
 

@@ -3,8 +3,6 @@
 namespace App\Libraries;
 
 use App\Models\LeavePermitModel;
-use Dompdf\Dompdf;
-use Dompdf\Options;
 use Throwable;
 
 /**
@@ -30,6 +28,12 @@ class LeavePermitPdf
     /**
      * Generate (atau regenerate) PDF untuk permit yang sudah terbit.
      *
+     * Bila Dompdf tidak tersedia di hosting (vendor tidak utuh), method
+     * melempar RuntimeException dengan petunjuk perbaikan upload vendor
+     * dompdf — PDF tersimpan palsu tidak pernah ditulis, hash SHA-256
+     * tidak pernah ditimpa. Controller memakai storedPath() untuk
+     * mengunduh PDF lama yang sudah ada.
+     *
      * @param array<string,mixed> $permit baris leave_permits
      * @param array<string,mixed> $request baris leave_requests (+ leave_type_name, employee fields)
      * @param array<string,mixed> $signatory ['name' => ?, 'nip' => ?]
@@ -43,22 +47,24 @@ class LeavePermitPdf
         $qrDataUri = $this->qrDataUri($verifyUrl);
         $html = $this->html($permit, $request, $signatory, $institution, $qrDataUri, $verifyUrl, $paper);
 
-        $options = new Options();
-        $options->set('isHtml5ParserEnabled', true);
-        $options->set('isRemoteEnabled', false);
+        $result = DompdfRenderer::render(
+            $html,
+            'Surat Izin Cuti ' . (string) ($permit['permit_number'] ?? ''),
+            (string) ($institution['name'] ?? ''),
+            'Surat Izin Cuti ' . (string) ($request['request_number'] ?? ''),
+            $paper,
+            'portrait'
+        );
 
-        $dompdf = new Dompdf($options);
-        $dompdf->addInfo('Title', 'Surat Izin Cuti ' . (string) ($permit['permit_number'] ?? ''));
-        $dompdf->addInfo('Author', (string) ($institution['name'] ?? ''));
-        $dompdf->addInfo('Subject', 'Surat Izin Cuti ' . (string) ($request['request_number'] ?? ''));
-        $dompdf->loadHtml($html, 'UTF-8');
-        $dompdf->setPaper($paper);
-        $dompdf->render();
-
-        $bytes = $dompdf->output();
-        if ($bytes === false || $bytes === '') {
-            throw new \RuntimeException('Gagal membuat PDF surat izin cuti.');
+        if (! $result['isPdf']) {
+            throw new \RuntimeException(
+                'Pembuat PDF server (Dompdf) tidak tersedia di hosting ini. '
+                . 'Unggah ulang folder vendor/dompdf dari paket aplikasi, lalu coba lagi. '
+                . 'PDF yang sudah tersimpan sebelumnya tetap dapat diunduh.'
+            );
         }
+
+        $bytes = $result['output'];
 
         $dir = WRITEPATH . 'uploads/permits';
         if (! is_dir($dir)) {

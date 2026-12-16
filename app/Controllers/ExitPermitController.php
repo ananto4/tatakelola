@@ -726,12 +726,21 @@ class ExitPermitController extends Controller
             $permit['verify_token'] = $token;
         }
 
-        $bytes = (new ExitPermitPdf())->render($permit, $this->institutionData());
+        $result = (new ExitPermitPdf())->render($permit, $this->institutionData());
+
+        if (! $result['isPdf']) {
+            // Dompdf tidak tersedia di hosting: halaman cetak browser
+            // (tekan Cetak / Simpan PDF di halamannya) menggantikan PDF.
+            return $this->response
+                ->setContentType('text/html; charset=UTF-8')
+                ->setHeader('Cache-Control', 'private, no-store')
+                ->setBody($result['output']);
+        }
 
         return $this->response
             ->setContentType('application/pdf')
             ->setHeader('Content-Disposition', 'inline; filename="izin-keluar-' . $id . '.pdf"')
-            ->setBody($bytes);
+            ->setBody($result['output']);
     }
 
     public function permitWord(int $id)

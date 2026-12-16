@@ -2,16 +2,15 @@
 
 namespace App\Libraries;
 
-use Dompdf\Dompdf;
-use Dompdf\Options;
-
 /**
  * Membangun PDF Laporan/Rekap Absensi dari baris hasil reportRows()
  * (AttendanceAdminController). Stream langsung ke response — tidak
  * disimpan ke disk, karena laporan adalah snapshot periode terpilih.
  *
- * Mengikuti pola LeavePermitPdf: Dompdf 3, isRemoteEnabled=false,
- * metadata via addInfo() sebelum loadHtml().
+ * Mengikuti pola LeavePermitPdf: DompdfRenderer (Dompdf 3,
+ * isRemoteEnabled=false; fallback halaman cetak HTML bila vendor
+ * dompdf tidak tersedia di hosting — lihat DompdfRenderer).
+ * Metadata via addInfo() sebelum loadHtml().
  */
 class AttendanceReportPdf
 {
@@ -19,9 +18,9 @@ class AttendanceReportPdf
      * @param list<array<string,mixed>> $rows baris reportRows()
      * @param array{from:string,to:string,kindLabel:string,employeeLabel:string,scheduleLabel?:string,groupedBySchedule?:bool} $period
      * @param array{institutionName:string,institutionAddress:string,generatedAt:string,paper:string} $meta
-     * @return string bytes PDF
+     * @return array{output:string, isPdf:bool, fallback:bool}
      */
-    public function render(array $rows, array $period, array $meta): string
+    public function render(array $rows, array $period, array $meta): array
     {
         // Dompdf: ukuran & orientasi adalah parameter TERPISAH.
         // 'A4 landscape' sebagai satu string TIDAK dikenal (fallback ke
@@ -32,28 +31,17 @@ class AttendanceReportPdf
         $paperOrient = (isset($parts[1]) && strtolower((string) $parts[1]) === 'landscape') ? 'landscape' : 'portrait';
         $html = $this->html($rows, $period, $meta);
 
-        $options = new Options();
-        $options->set('isHtml5ParserEnabled', true);
-        $options->set('isRemoteEnabled', false);
         // Font bawaan Dompdf (default serif) tidak cocok untuk tabel data;
         // Arial/Helvetica tersedia sebagai sans-serif generik di Dompdf.
-        $options->set('defaultFont', 'sans-serif');
-
-        $dompdf = new Dompdf($options);
-        $title  = 'Laporan Absensi ' . ($period['from'] ?? '') . ' s.d. ' . ($period['to'] ?? '');
-        $dompdf->addInfo('Title', $title);
-        $dompdf->addInfo('Author', (string) ($meta['institutionName'] ?? 'Tata Kelola'));
-        $dompdf->addInfo('Subject', 'Rekap absensi pegawai');
-        $dompdf->loadHtml($html, 'UTF-8');
-        $dompdf->setPaper($paperSize, $paperOrient);
-        $dompdf->render();
-
-        $bytes = $dompdf->output();
-        if ($bytes === false || $bytes === '') {
-            throw new \RuntimeException('Gagal membuat PDF laporan absensi.');
-        }
-
-        return $bytes;
+        return DompdfRenderer::render(
+            $html,
+            'Laporan Absensi ' . ($period['from'] ?? '') . ' s.d. ' . ($period['to'] ?? ''),
+            (string) ($meta['institutionName'] ?? 'Tata Kelola'),
+            'Rekap absensi pegawai',
+            $paperSize,
+            $paperOrient,
+            'sans-serif'
+        );
     }
 
     /**

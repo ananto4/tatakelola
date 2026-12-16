@@ -2,13 +2,11 @@
 
 namespace App\Libraries;
 
-use Dompdf\Dompdf;
-use Dompdf\Options;
-
 /**
  * PDF Rapat: undangan, notulen, dan daftar hadir.
  *
- * Dompdf 3, isRemoteEnabled=false (pola AttendanceReportPdf).
+ * DompdfRenderer (Dompdf server-side; fallback halaman cetak HTML
+ * bila vendor dompdf tidak tersedia di hosting — lihat DompdfRenderer).
  * Kertas A4 portrait — undangan/notulen surat resmi satu arah baca;
  * daftar hadir A4 landscape agar kolom tanda tangan lega.
  * Semua isi dari snapshot meetings/minutes/participants.
@@ -17,12 +15,13 @@ use Dompdf\Options;
 class MeetingDocumentPdf
 {
     /**
+     * @return array{output:string, isPdf:bool, fallback:bool}
      * @param array<string,mixed> $meeting
      * @param list<array<string,mixed>> $participants
      * @param list<array<string,mixed>> $agendas
      * @param array{name:string,address:string,city:string} $institution
      */
-    public function renderInvitation(array $meeting, array $participants, array $agendas, array $institution): string
+    public function renderInvitation(array $meeting, array $participants, array $agendas, array $institution): array
     {
         $html = $this->invitationHtml($meeting, $participants, $agendas, $institution);
         $title = 'Undangan Rapat ' . trim((string) ($meeting['invitation_number_text'] ?? ''));
@@ -30,13 +29,14 @@ class MeetingDocumentPdf
     }
 
     /**
+     * @return array{output:string, isPdf:bool, fallback:bool}
      * @param array<string,mixed> $meeting
      * @param array<string,mixed> $minutes
      * @param list<array<string,mixed>> $items (dengan agenda_title bila ada)
      * @param list<array<string,mixed>> $participants (dengan _attendance_label bila ada)
      * @param array{name:string,address:string,city:string} $institution
      */
-    public function renderMinutes(array $meeting, array $minutes, array $items, array $participants, array $institution): string
+    public function renderMinutes(array $meeting, array $minutes, array $items, array $participants, array $institution): array
     {
         $html = $this->minutesHtml($meeting, $minutes, $items, $participants, $institution);
         $title = 'Notulen Rapat ' . trim((string) ($minutes['number_text'] ?? ''));
@@ -44,38 +44,22 @@ class MeetingDocumentPdf
     }
 
     /**
+     * @return array{output:string, isPdf:bool, fallback:bool}
      * @param array<string,mixed> $meeting
      * @param list<array<string,mixed>> $rows baris daftar hadir (name/role/time/method/status)
      * @param array{name:string,address:string,city:string} $institution
      */
-    public function renderAttendanceList(array $meeting, array $rows, array $institution): string
+    public function renderAttendanceList(array $meeting, array $rows, array $institution): array
     {
         $html = $this->attendanceHtml($meeting, $rows, $institution);
         $title = 'Daftar Hadir Rapat ' . trim((string) ($meeting['title'] ?? ''));
         return $this->pdf($html, $title, (string) ($institution['name'] ?? 'Tata Kelola'), 'Daftar Hadir Rapat', 'landscape');
     }
 
-    private function pdf(string $html, string $title, string $author, string $subject, string $orientation = 'portrait'): string
+    /** @return array{output:string, isPdf:bool, fallback:bool} */
+    private function pdf(string $html, string $title, string $author, string $subject, string $orientation = 'portrait'): array
     {
-        $options = new Options();
-        $options->set('isHtml5ParserEnabled', true);
-        $options->set('isRemoteEnabled', false);
-        $options->set('defaultFont', 'sans-serif');
-
-        $dompdf = new Dompdf($options);
-        $dompdf->addInfo('Title', trim($title) !== '' ? $title : $subject);
-        $dompdf->addInfo('Author', $author !== '' ? $author : 'Tata Kelola');
-        $dompdf->addInfo('Subject', $subject);
-        $dompdf->loadHtml($html, 'UTF-8');
-        $dompdf->setPaper('A4', $orientation);
-        $dompdf->render();
-
-        $bytes = $dompdf->output();
-        if ($bytes === false || $bytes === '') {
-            throw new \RuntimeException('Gagal membuat PDF rapat.');
-        }
-
-        return $bytes;
+        return DompdfRenderer::render($html, $title, $author, $subject, 'A4', $orientation, 'sans-serif');
     }
 
     // ------------------------------------------------------------------ HTML
