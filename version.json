@@ -1,7 +1,16 @@
 {
-    "build": 88,
-    "name": "1.0.87",
+    "build": 89,
+    "name": "1.0.88",
     "releases": [
+        {
+            "build": 89,
+            "name": "1.0.88",
+            "version": "2026-12-16",
+            "notes": "Sembunyikan field Kode Klasifikasi (cadangan), Keterangan Lampiran, Dasar, dan Isi Ringkas Surat pada form Tambah/Edit Surat Keluar: keempatnya kini input hidden (nilai existing form edit tetap terkirim, tidak hilang); field, validasi, dan penyimpanan di controller tidak berubah. Tanpa migrasi baru",
+            "files": [
+                "app/Views/panel/outgoing/form.php"
+            ]
+        },
         {
             "build": 88,
             "name": "1.0.87",

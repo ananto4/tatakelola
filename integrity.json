@@ -1,6 +1,6 @@
 {
-    "build": 88,
-    "name": "1.0.87",
+    "build": 89,
+    "name": "1.0.88",
     "files": {
         ".gitignore": "3daeeca1fcafffb85099ab03b3efc4a1d93e65f87d35568ea4c807610c658f11",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -376,7 +376,7 @@
         "app/Views/panel/organization/tabs.php": "5a040fb7b3a0778f99da158bf6c0ba5816c23c3a2fc4d0e62ada94a89aa46b99",
         "app/Views/panel/organization/unit_form.php": "0d99d54f15d328c97dd3305e300af801ed8879dfe25b2e9bcf1bd886141baafc",
         "app/Views/panel/organization/units_index.php": "b2fd9cfb55e227b24a08dea99c82413032b4f6cc5c5781a79c42db48d160700a",
-        "app/Views/panel/outgoing/form.php": "ce7e61e0a2696771caf6baf12b37aff4862e7586d683a10a4c12e88b3268aae0",
+        "app/Views/panel/outgoing/form.php": "d9173fd9c7637f7611b531bf265ce73b9b93b0e0fef4a57f7f326e257dd3b5c4",
         "app/Views/panel/outgoing/index.php": "7ee9b833017e8297a096b168afaa723c48e37f97eb74b49a25b1c928216edf76",
         "app/Views/panel/outgoing/show.php": "9704fb44e7620616b9b69254f3fb88bd0b21da07146bf4570bd2425d1bb84f59",
         "app/Views/panel/persediaan/disposal_form.php": "3bc65b9837817edc8e1950bf7d29fd40b650af96eef9a1625d3b3ef39ccd62c4",

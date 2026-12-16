@@ -67,14 +67,10 @@ $val = static function (string $field, string $fallback = '') use ($l): string {
                 </select>
                 <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">Dipilih manual per surat. Kosongkan bila belum ditentukan.</div>
             </div>
-            <div>
-                <label class="form-label" for="classification_code">Kode Klasifikasi (cadangan)</label>
-                <input class="form-control" id="classification_code" name="classification_code" type="text" value="<?= $val('classification_code') ?>" maxlength="150" placeholder="Dipakai bila pola tidak memakai {klasifikasi}">
-            </div>
-            <div>
-                <label class="form-label" for="attachment_note">Keterangan Lampiran</label>
-                <input class="form-control" id="attachment_note" name="attachment_note" type="text" value="<?= $val('attachment_note') ?>" maxlength="255" placeholder="Misal: 1 berkas">
-            </div>
+            <?php /* Field disembunyikan (permintaan pengguna): tetap dikirim sebagai
+                   hidden agar nilai existing di form edit tidak hilang. */ ?>
+            <input type="hidden" id="classification_code" name="classification_code" value="<?= $val('classification_code') ?>">
+            <input type="hidden" id="attachment_note" name="attachment_note" value="<?= $val('attachment_note') ?>">
         </div>
 
         <div style="margin-top: 1rem;">
@@ -82,15 +78,10 @@ $val = static function (string $field, string $fallback = '') use ($l): string {
             <input class="form-control" id="subject" name="subject" type="text" value="<?= $val('subject') ?>" required maxlength="255">
         </div>
 
-        <div style="margin-top: 1rem;">
-            <label class="form-label" for="legal_basis">Dasar</label>
-            <textarea class="form-control" id="legal_basis" name="legal_basis" rows="2" maxlength="5000" placeholder="Atas dasar SE / undangan / disposisi pimpinan"><?= esc((string) (old('legal_basis') ?? ($l['legal_basis'] ?? ''))) ?></textarea>
-        </div>
-
-        <div style="margin-top: 1rem;">
-            <label class="form-label" for="summary">Isi Ringkas Surat</label>
-            <textarea class="form-control" id="summary" name="summary" rows="4" maxlength="10000"><?= esc((string) (old('summary') ?? ($l['summary'] ?? ''))) ?></textarea>
-        </div>
+        <?php /* Dasar & Isi Ringkas disembunyikan: tetap dikirim sebagai hidden
+               agar nilai existing di form edit tidak hilang. */ ?>
+        <input type="hidden" id="legal_basis" name="legal_basis" value="<?= esc((string) (old('legal_basis') ?? ($l['legal_basis'] ?? '')), 'attr') ?>">
+        <input type="hidden" id="summary" name="summary" value="<?= esc((string) (old('summary') ?? ($l['summary'] ?? '')), 'attr') ?>">
 
         <div style="margin-top: 1rem;">
             <label class="form-label" for="notes">Catatan Internal</label>
