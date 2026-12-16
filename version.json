@@ -1,7 +1,18 @@
 {
-    "build": 86,
-    "name": "1.0.85",
+    "build": 87,
+    "name": "1.0.86",
     "releases": [
+        {
+            "build": 87,
+            "name": "1.0.86",
+            "version": "2026-12-16",
+            "notes": "Perbaiki Error Class chillerlan\\QRCode\\QROptions not found pada tombol PDF Surat Izin Keluar (dan PDF kartu BMN + Surat Izin Cuti): qrDataUri() di ExitPermitPdf/LeavePermitPdf/BmnCardPdf kini membungkus guard class_exists + pembuatan QROptions di dalam try/catch (pola GuestbookQrHtml v1.0.82) — class_exists ber-autoload sendiri bisa melempar ErrorException bila vendor chillerlan di shared hosting tidak utuh; QR gagal -> tanpa gambar QR (URL verifikasi tetap tercetak), PDF tidak pernah gagal total. Tanpa migrasi baru",
+            "files": [
+                "app/Libraries/BmnCardPdf.php",
+                "app/Libraries/ExitPermitPdf.php",
+                "app/Libraries/LeavePermitPdf.php"
+            ]
+        },
         {
             "build": 86,
             "name": "1.0.85",

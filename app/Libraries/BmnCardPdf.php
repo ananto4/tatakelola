@@ -4,8 +4,6 @@ namespace App\Libraries;
 
 use App\Models\BmnAssetModel;
 use App\Models\BmnMaintenanceModel;
-use chillerlan\QRCode\QRCode;
-use chillerlan\QRCode\QROptions;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Throwable;
@@ -57,15 +55,23 @@ class BmnCardPdf
 
     public function qrDataUri(string $url): string
     {
-        $options = new QROptions([
-            'outputType'  => QRCode::OUTPUT_IMAGE_PNG,
-            'eccLevel'    => QRCode::ECC_M,
-            'imageBase64' => false,
-            'scale'       => 6,
-        ]);
-
         try {
-            $png = (new QRCode($options))->render($url);
+            // Guard vendor chillerlan: class_exists ber-autoload bisa
+            // melempar ErrorException di CI4 bila berkas vendor hilang
+            // di shared hosting — jadi seluruh badan masuk try/catch.
+            // QR kegagalan -> '' (gambar QR absen, URL verifikasi tetap
+            // tercetak di dokumen); PDF tidak pernah gagal karena QR.
+            if (! class_exists(\chillerlan\QRCode\QRCode::class) || ! class_exists(\chillerlan\QRCode\QROptions::class)) {
+                return '';
+            }
+
+            $options = new \chillerlan\QRCode\QROptions([
+                'outputType'  => \chillerlan\QRCode\QRCode::OUTPUT_IMAGE_PNG,
+                'eccLevel'    => \chillerlan\QRCode\QRCode::ECC_M,
+                'imageBase64' => false,
+                'scale'       => 6,
+            ]);
+            $png = (new \chillerlan\QRCode\QRCode($options))->render($url);
         } catch (Throwable $e) {
             log_message('error', 'QR kartu BMN gagal: ' . $e->getMessage());
 
