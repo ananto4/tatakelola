@@ -28,6 +28,38 @@
     </div>
 </section>
 
+<?php if (! empty($canManage)): ?>
+<section class="card" style="margin-bottom: 1.25rem;">
+    <div class="flex-between wrap gap-2">
+        <div>
+            <h3 style="margin: 0 0 0.3rem;">Contoh Data Persediaan</h3>
+            <?php if (! empty($sampleCounts['exists'])): ?>
+                <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
+                    Contoh aktif: Gudang <strong>CONTOH — Gudang Utama</strong> &bull; <?= esc((string) ($sampleCounts['items'] ?? 0)) ?> jenis barang &bull; <?= esc((string) ($sampleCounts['receipts'] ?? 0)) ?> penerimaan &bull; <?= esc((string) ($sampleCounts['batches'] ?? 0)) ?> batch. Semua bertanda <strong>CONTOH</strong>.
+                </p>
+            <?php else: ?>
+                <p style="margin: 0; font-size: 0.88rem; color: var(--text-muted);">
+                    Belum ada contoh. Buat 1 gudang + 20 jenis barang perkantoran (konsep umum) + 2 penerimaan contoh, agar katalog dan kartu stok langsung bisa dicoba. Tanpa bon contoh.
+                </p>
+            <?php endif; ?>
+        </div>
+        <div class="flex gap-1">
+            <?php if (empty($sampleCounts['exists'])): ?>
+                <form method="post" action="<?= site_url('panel/persediaan/contoh/buat') ?>" onsubmit="return confirm('Buat contoh data persediaan (1 gudang, 20 barang, 2 penerimaan)? Semua bertanda CONTOH.');">
+                    <?= csrf_field() ?>
+                    <button class="btn btn-outline btn-sm" type="submit">Buat Contoh Data</button>
+                </form>
+            <?php else: ?>
+                <form method="post" action="<?= site_url('panel/persediaan/contoh/hapus') ?>" onsubmit="return confirm('Hapus SELURUH contoh data persediaan? Data asli tidak tersentuh. Penghapusan ditolak bila contoh sudah dipakai transaksi asli.');">
+                    <?= csrf_field() ?>
+                    <button class="btn btn-sm" type="submit" style="background: var(--danger, #c0392b); color: #fff;">Hapus Contoh Data</button>
+                </form>
+            <?php endif; ?>
+        </div>
+    </div>
+</section>
+<?php endif; ?>
+
 <section class="kpi-grid" aria-label="Ringkasan Persediaan" style="margin-bottom: 1.25rem;">
     <article class="card">
         <div class="stat-label">Nilai Persediaan</div>

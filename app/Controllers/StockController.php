@@ -7,6 +7,7 @@ use App\Libraries\DocumentNumberService;
 use App\Libraries\Notifier;
 use App\Libraries\StockBonDocx;
 use App\Libraries\StockBonPdf;
+use App\Libraries\StockSampleData;
 use App\Libraries\StockService;
 use App\Models\EmployeeModel;
 use CodeIgniter\Controller;
@@ -114,7 +115,58 @@ class StockController extends Controller
             'recentReceipts' => $recentReceipts,
             'recentRequests' => $recentRequests,
             'canManage'      => can('stock.manage'),
+            'sampleCounts'   => StockSampleData::counts(),
         ]);
+    }
+
+    // ------------------------------------------------------------------ contoh data (ringkas)
+
+    /**
+     * Buat contoh persediaan: 1 gudang, 20 barang, 2 penerimaan (semua
+     * bertanda CONTOH). Idempoten — klik berulang tidak membuat duplikat.
+     * Khusus pengelola (stock.manage).
+     */
+    public function createSampleData()
+    {
+        helper(['url', 'form']);
+        $this->requireManage();
+
+        $emp = $this->currentEmployee();
+        $userId = session()->get('user_id') ? (int) session()->get('user_id') : null;
+        $userName = trim((string) (session()->get('user_name') ?? ''));
+
+        try {
+            $r = StockSampleData::create($emp, $userId, $userName !== '' ? $userName : null);
+        } catch (Throwable $e) {
+            log_message('error', 'Stock sample create error: ' . $e->getMessage());
+            return redirect()->to(site_url('panel/persediaan'))->with('error', 'Gagal membuat contoh data persediaan: ' . $e->getMessage());
+        }
+
+        AuditLog::record('stock.sample.create', 'stock_location', $r['location_id'], [
+            'items' => $r['items'], 'receipts' => $r['receipts'], 'batches' => $r['lines'],
+        ]);
+        $msg = $r['created']
+            ? 'Contoh data persediaan dibuat: 1 gudang, ' . $r['items'] . ' jenis barang, ' . $r['receipts'] . ' penerimaan (' . $r['lines'] . ' batch). Semua bertanda CONTOH dan bisa dihapus dari halaman ini.'
+            : 'Contoh data persediaan sudah ada (' . $r['items'] . ' barang, ' . $r['receipts'] . ' penerimaan) — tidak dibuat duplikat.';
+        return redirect()->to(site_url('panel/persediaan'))->with('success', $msg);
+    }
+
+    /** Hapus seluruh contoh persediaan (ditolak bila sudah dipakai transaksi asli). */
+    public function deleteSampleData()
+    {
+        helper(['url', 'form']);
+        $this->requireManage();
+
+        try {
+            $r = StockSampleData::remove();
+        } catch (Throwable $e) {
+            log_message('error', 'Stock sample remove error: ' . $e->getMessage());
+            return redirect()->to(site_url('panel/persediaan'))->with('error', $e->getMessage());
+        }
+
+        AuditLog::record('stock.sample.delete', 'stock_item', null, $r);
+        return redirect()->to(site_url('panel/persediaan'))
+            ->with('success', 'Contoh data persediaan dihapus: ' . $r['items'] . ' barang, ' . $r['receipts'] . ' penerimaan, ' . $r['batches'] . ' batch, ' . $r['movements'] . ' kartu stok, ' . $r['locations'] . ' gudang. Data asli tidak tersentuh.');
     }
 
     // ------------------------------------------------------------------ gudang

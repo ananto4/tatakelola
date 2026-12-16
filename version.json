@@ -1,7 +1,20 @@
 {
-    "build": 90,
-    "name": "1.0.89",
+    "build": 91,
+    "name": "1.0.90",
     "releases": [
+        {
+            "build": 91,
+            "name": "1.0.90",
+            "version": "2026-12-16",
+            "notes": "Contoh data Persediaan ringkas: tombol Buat/Hapus Contoh Data khusus stock.manage di dashboard Persediaan (1 gudang GUD-CONTOH, 20 jenis barang perkantoran bertanda CONTOH-, 2 penerimaan contoh diposting lewat StockService; kondisi beragam tersedia/menipis/habis/kedaluwarsa <=30 hari; tanpa bon contoh; pembuatan idempoten, penghapusan ditolak bila contoh sudah dipakai transaksi asli). Tanpa migrasi baru.",
+            "files": [
+                "README.md",
+                "app/Config/Routes.php",
+                "app/Controllers/StockController.php",
+                "app/Libraries/StockSampleData.php",
+                "app/Views/panel/persediaan/index.php"
+            ]
+        },
         {
             "build": 90,
             "name": "1.0.89",

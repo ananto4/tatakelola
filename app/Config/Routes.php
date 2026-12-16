@@ -246,6 +246,9 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('penghapusan/tambah', 'StockController::createDisposal');
         $routes->post('penghapusan/simpan', 'StockController::storeDisposal');
         $routes->get('persediaan.csv', 'StockController::inventoryCsv');
+        // Contoh data ringkas (1 gudang, 20 barang, 2 penerimaan) — khusus stock.manage, dicek ulang di controller.
+        $routes->post('contoh/buat', 'StockController::createSampleData');
+        $routes->post('contoh/hapus', 'StockController::deleteSampleData');
     });
     // Izin Keluar Kantor — versi rencana (tanpa actual keluar/kembali).
     // Filter permission:exitpermit.request,exitpermit.approve,exitpermit.report (OR);
