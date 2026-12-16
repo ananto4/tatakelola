@@ -42,6 +42,8 @@ class InstitutionController extends Controller
         if ($isNew) {
             $setting = [
                 'institution_name' => '',
+                'parent_unit_n1_name' => '',
+                'parent_unit_n2_name' => '',
                 'app_name'         => 'Tata Kelola',
                 'app_short_name'   => 'TK',
                 'app_tagline'      => 'Sistem Manajemen Kepegawaian',
@@ -85,6 +87,8 @@ class InstitutionController extends Controller
 
         $rules = [
             'institution_name' => 'required|min_length[3]|max_length[255]',
+            'parent_unit_n1_name' => 'permit_empty|max_length[255]',
+            'parent_unit_n2_name' => 'permit_empty|max_length[255]',
             'app_name'         => 'required|min_length[2]|max_length[150]',
             'app_short_name'   => 'permit_empty|max_length[10]',
             'app_tagline'      => 'permit_empty|max_length[200]',
@@ -113,6 +117,8 @@ class InstitutionController extends Controller
 
         $data = [
             'institution_name' => trim((string) $r->getPost('institution_name')),
+            'parent_unit_n1_name' => trim((string) $r->getPost('parent_unit_n1_name')) ?: null,
+            'parent_unit_n2_name' => trim((string) $r->getPost('parent_unit_n2_name')) ?: null,
             'app_name'         => trim((string) $r->getPost('app_name')),
             'app_short_name'   => trim((string) $r->getPost('app_short_name')) ?: 'TK',
             'app_tagline'      => trim((string) $r->getPost('app_tagline')),
@@ -269,6 +275,8 @@ class InstitutionController extends Controller
 
         AuditLog::record($action, 'institution_setting', $targetId, [
             'institution_name' => $data['institution_name'],
+            'parent_unit_n1_name' => $data['parent_unit_n1_name'],
+            'parent_unit_n2_name' => $data['parent_unit_n2_name'],
             'app_name'         => $data['app_name'],
             'city'             => $data['city'],
             'logo'             => $data['logo_path'] !== null,

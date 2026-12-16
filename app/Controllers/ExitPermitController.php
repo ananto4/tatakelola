@@ -1044,16 +1044,18 @@ class ExitPermitController extends Controller
         return (new EmployeeModel())->formatDisplayName($supervisorRow);
     }
 
-    /** @return array{name:string,address:string,city:string,logo_path:string} */
+    /** @return array{name:string,parent_n1:string,parent_n2:string,address:string,city:string,logo_path:string} */
     private function institutionData(): array
     {
         $row = Database::connect()->table('institution_settings')
             ->where('is_active', 1)->orderBy('id', 'DESC')->limit(1)->get()->getRowArray();
         if (! $row) {
-            return ['name' => (string) (function_exists('app_name') ? (app_name() ?? '') : ''), 'address' => '', 'city' => '', 'logo_path' => '', 'letterhead_mode' => 'text', 'letterhead_path' => ''];
+            return ['name' => (string) (function_exists('app_name') ? (app_name() ?? '') : ''), 'parent_n1' => '', 'parent_n2' => '', 'address' => '', 'city' => '', 'logo_path' => '', 'letterhead_mode' => 'text', 'letterhead_path' => ''];
         }
         return [
             'name'              => trim((string) ($row['institution_name'] ?? ($row['app_name'] ?? ''))),
+            'parent_n1'         => trim((string) ($row['parent_unit_n1_name'] ?? '')),
+            'parent_n2'         => trim((string) ($row['parent_unit_n2_name'] ?? '')),
             'address'           => trim((string) ($row['address'] ?? '')),
             'city'              => trim((string) ($row['city'] ?? '')),
             'logo_path'         => trim((string) ($row['logo_path'] ?? '')),

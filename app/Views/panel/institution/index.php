@@ -47,6 +47,16 @@ $selPpk = (string) (old('ppk_employee_id') ?? ($sch['ppk_employee_id'] ?? ''));
                 <input class="form-control" id="institution_name" name="institution_name" type="text" value="<?= $val('institution_name') ?>" placeholder="Contoh: Pengadilan Agama Sengkang" required>
             </div>
             <div class="form-group">
+                <label class="form-label" for="parent_unit_n2_name">Unit Induk Eselon n+2 (dua tingkat di atas satker)</label>
+                <input class="form-control" id="parent_unit_n2_name" name="parent_unit_n2_name" type="text" maxlength="255" value="<?= $val('parent_unit_n2_name') ?>" placeholder="Contoh: Mahkamah Agung Republik Indonesia">
+                <small style="color: var(--text-muted);">Opsional. Teks bebas untuk kop dokumen — bukan relasi unit internal.</small>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="parent_unit_n1_name">Unit Induk Eselon n+1 (satu tingkat di atas satker)</label>
+                <input class="form-control" id="parent_unit_n1_name" name="parent_unit_n1_name" type="text" maxlength="255" value="<?= $val('parent_unit_n1_name') ?>" placeholder="Contoh: Pengadilan Tinggi Agama Makassar">
+                <small style="color: var(--text-muted);">Opsional. Tampilkan pada kop dokumen di atas nama satker bila diisi.</small>
+            </div>
+            <div class="form-group">
                 <label class="form-label" for="app_name">Nama Aplikasi *</label>
                 <input class="form-control" id="app_name" name="app_name" type="text" value="<?= $val('app_name', 'Tata Kelola') ?>" required>
             </div>
@@ -62,14 +72,9 @@ $selPpk = (string) (old('ppk_employee_id') ?? ($sch['ppk_employee_id'] ?? ''));
                 <label class="form-label" for="city">Kota (kop Formulir Cuti)</label>
                 <input class="form-control" id="city" name="city" type="text" value="<?= $val('city') ?>" placeholder="Contoh: Sengkang">
             </div>
-            <div class="form-group">
-                <label class="form-label" for="phone">Telepon Satker</label>
-                <input class="form-control" id="phone" name="phone" type="text" value="<?= $val('phone') ?>">
-            </div>
-            <div class="form-group">
-                <label class="form-label" for="email">Email Satker</label>
-                <input class="form-control" id="email" name="email" type="email" value="<?= $val('email') ?>">
-            </div>
+            <?php // Telepon & email satker tidak dipakai dokumen/logika mana pun — disembunyikan (hidden), nilai lama tetap terkirim agar tidak hilang. ?>
+            <input type="hidden" id="phone" name="phone" value="<?= $val('phone') ?>">
+            <input type="hidden" id="email" name="email" value="<?= $val('email') ?>">
         </div>
 
         <div class="form-group">

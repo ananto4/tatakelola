@@ -14,6 +14,9 @@ class InstitutionSettingModel extends Model
 
     protected $allowedFields = [
         'institution_name',
+        // Unit induk di atas satker (teks bebas opsional): n+1 = satu tingkat di atas, n+2 = dua tingkat di atas.
+        'parent_unit_n1_name',
+        'parent_unit_n2_name',
         'app_name',
         'app_short_name',
         'app_tagline',

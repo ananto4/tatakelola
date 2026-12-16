@@ -1819,6 +1819,8 @@ class MeetingController extends Controller
     {
         return [
             'name'            => institution('institution_name', app_name()),
+            'parent_n1'       => institution('parent_unit_n1_name'),
+            'parent_n2'       => institution('parent_unit_n2_name'),
             'address'         => institution('address'),
             'city'            => institution('city'),
             'logo_path'       => institution('logo_path'),

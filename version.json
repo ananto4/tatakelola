@@ -1,7 +1,38 @@
 {
-    "build": 91,
-    "name": "1.0.90",
+    "build": 92,
+    "name": "1.0.91",
     "releases": [
+        {
+            "build": 92,
+            "name": "1.0.91",
+            "version": "2026-12-16",
+            "notes": "Pengaturan Satker: tambah Unit Induk Eselon n+1/n+2 (teks bebas opsional, migrasi 000052) yang tampil di kop teks PDF dan Word di atas nama satker (urutan n+2 -> n+1 -> satker) bila terisi, plus placeholder template DOCX {unit_n1_satker}/{unit_n2_satker}; sembunyikan Telepon Satker dan Email Satker dari form (input hidden, nilai lama tetap tersimpan karena tidak dipakai dokumen/logika mana pun).",
+            "files": [
+                "README.md",
+                "app/Controllers/BmnController.php",
+                "app/Controllers/ExitPermitController.php",
+                "app/Controllers/GenericDocumentController.php",
+                "app/Controllers/InstitutionController.php",
+                "app/Controllers/LeavePermitController.php",
+                "app/Controllers/MeetingController.php",
+                "app/Controllers/OutgoingLetterController.php",
+                "app/Controllers/StockController.php",
+                "app/Controllers/TravelController.php",
+                "app/Database/Migrations/2026-12-16-000052_AddParentUnitsToInstitutionSettings.php",
+                "app/Helpers/institution_helper.php",
+                "app/Libraries/BmnDocumentDocx.php",
+                "app/Libraries/DocumentTemplateDocxRenderer.php",
+                "app/Libraries/ExitPermitDocx.php",
+                "app/Libraries/GenericDocumentDocx.php",
+                "app/Libraries/InstitutionLetterhead.php",
+                "app/Libraries/MeetingDocumentDocx.php",
+                "app/Libraries/OutgoingLetterDocx.php",
+                "app/Libraries/StockBonDocx.php",
+                "app/Libraries/TravelDocumentDocx.php",
+                "app/Models/InstitutionSettingModel.php",
+                "app/Views/panel/institution/index.php"
+            ]
+        },
         {
             "build": 91,
             "name": "1.0.90",

@@ -175,6 +175,23 @@ if (! function_exists('active_year_stale')) {
     }
 }
 
+if (! function_exists('institution_parents')) {
+    /**
+     * Nama unit induk di atas satker (teks bebas dari Pengaturan Satker).
+     * n1 = satu tingkat di atas satker, n2 = dua tingkat di atas satker.
+     * Aman sebelum migrasi 000052 jalan (kunci tidak ada → string kosong).
+     *
+     * @return array{n1:string,n2:string}
+     */
+    function institution_parents(): array
+    {
+        return [
+            'n1' => institution('parent_unit_n1_name'),
+            'n2' => institution('parent_unit_n2_name'),
+        ];
+    }
+}
+
 if (! function_exists('institution_city')) {
     /**
      * Kota untuk kop dokumen. Prioritas: setting admin, lalu .env lama.

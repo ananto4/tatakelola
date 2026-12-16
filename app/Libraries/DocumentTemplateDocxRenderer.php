@@ -261,6 +261,8 @@ class DocumentTemplateDocxRenderer
             'nip_penandatangan'    => $f('signature_nip'),
             'jabatan_penandatangan' => $f('signature_position'),
             'nama_satker'          => trim((string) ($institution['name'] ?? '')),
+            'unit_n1_satker'       => trim((string) ($institution['parent_n1'] ?? '')),
+            'unit_n2_satker'       => trim((string) ($institution['parent_n2'] ?? '')),
             'alamat_satker'        => trim((string) ($institution['address'] ?? '')),
             'kota_satker'          => trim((string) ($institution['city'] ?? '')),
             'berlaku_dari'         => $date($f('valid_from')),

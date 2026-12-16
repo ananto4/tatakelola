@@ -7,8 +7,8 @@ use Throwable;
 /**
  * Kop dokumen PDF — model HYBRID (v1.0.64).
  *
- * Default: teks terstruktur dari Pengaturan Satker (nama resmi + alamat
- * + logo opsional). Satker yang sudah punya kop grafis resmi dapat
+ * Default: teks terstruktur dari Pengaturan Satker (unit induk n+2/n+1
+ * bila terisi + nama resmi + alamat + logo opsional). Satker yang sudah punya kop grafis resmi dapat
  * mengunggah gambar kop penuh; bila `letterhead_mode=image` dan berkas
  * kop ada, semua generator PDF memakai gambar tsb (lebar penuh konten,
  * tinggi dibatasi) dan mengabaikan kop teks.
@@ -22,7 +22,9 @@ class InstitutionLetterhead
 {
     /**
      * @param array<string,mixed> $institution kunci: letterhead_mode, letterhead_path,
-     *                                        name, address, logo_path (semua opsional)
+     *                                        name, address, logo_path, parent_n1, parent_n2
+     *                                        (semua opsional; parent_n1/n2 = nama unit induk
+     *                                        eselon n+1/n+2 dari Pengaturan Satker)
      * @param string $nameFallback nama teratas bila mode teks dan name kosong
      * @return array{mode:string, html:string, image:bool}
      */
@@ -44,12 +46,21 @@ class InstitutionLetterhead
         if ($name === '') {
             $name = trim($nameFallback);
         }
+        // Unit induk di atas satker (urutan kop resmi: n+2, lalu n+1).
+        $parentN2 = trim((string) ($institution['parent_n2'] ?? ''));
+        $parentN1 = trim((string) ($institution['parent_n1'] ?? ''));
         $addr  = trim((string) ($institution['address'] ?? ''));
         $logo  = self::fileDataUri(trim((string) ($institution['logo_path'] ?? '')), null);
 
         $esc = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 
         $text = '';
+        if ($parentN2 !== '') {
+            $text .= '<div class="parent-unit">' . $esc(mb_strtoupper($parentN2)) . '</div>';
+        }
+        if ($parentN1 !== '') {
+            $text .= '<div class="parent-unit">' . $esc(mb_strtoupper($parentN1)) . '</div>';
+        }
         if ($name !== '') {
             $text .= '<div class="inst">' . $esc(mb_strtoupper($name)) . '</div>';
         }
@@ -149,6 +160,7 @@ class InstitutionLetterhead
             . '.kop-logo { max-height: 52px; max-width: 72px; object-fit: contain; }'
             . '.kop-text { text-align: center; }'
             . '.kop-text .inst { font-size: 15pt; font-weight: bold; text-transform: uppercase; line-height: 1.25; }'
+            . '.kop-text .parent-unit { font-size: 12pt; font-weight: bold; text-transform: uppercase; line-height: 1.3; }'
             . '.kop-text .addr { font-size: 9.5pt; color: #444; margin-top: 2px; line-height: 1.35; }';
     }
 }

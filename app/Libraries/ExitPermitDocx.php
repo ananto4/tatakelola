@@ -78,8 +78,16 @@ class ExitPermitDocx
     private function kopBlock(array $institution): string
     {
         $name = trim((string) ($institution['name'] ?? ''));
+        $parentN2 = trim((string) ($institution['parent_n2'] ?? ''));
+        $parentN1 = trim((string) ($institution['parent_n1'] ?? ''));
         $addr = trim((string) ($institution['address'] ?? ''));
         $o = '';
+        if ($parentN2 !== '') {
+            $o .= $this->p([$this->r(mb_strtoupper($parentN2), ['b' => true, 'sz' => 28])], ['jc' => 'center', 'after' => 40]);
+        }
+        if ($parentN1 !== '') {
+            $o .= $this->p([$this->r(mb_strtoupper($parentN1), ['b' => true, 'sz' => 28])], ['jc' => 'center', 'after' => 40]);
+        }
         if ($name !== '') {
             $o .= $this->p([$this->r(mb_strtoupper($name), ['b' => true, 'sz' => 28])], ['jc' => 'center', 'after' => 40]);
         }
