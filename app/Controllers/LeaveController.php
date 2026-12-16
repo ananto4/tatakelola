@@ -14,6 +14,7 @@ use App\Models\LeaveTypeModel;
 use CodeIgniter\Controller;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use Config\Database;
+use DateTimeImmutable;
 use Throwable;
 
 class LeaveController extends Controller
@@ -85,9 +86,24 @@ class LeaveController extends Controller
                 ->with('error', 'Akun Anda belum terhubung ke data pegawai (employees).');
         }
 
+        $calc           = new LeaveCalculator();
+        $year           = (int) date('Y');
         $leaveTypes     = (new LeaveTypeModel())->where('is_active', 1)->orderBy('id', 'ASC')->findAll();
-        $balanceSummary = (new LeaveCalculator())->getAvailableAnnualBalance($employeeId, (int) date('Y'));
+        $balanceSummary = $calc->getAvailableAnnualBalance($employeeId, $year);
         $pejabatList    = $this->getActiveEmployees($employeeId);
+        $startMinDate   = $this->nextWorkingDayFromToday();
+
+        // Libur nasional (key = Y-m-d). Sabtu/Minggu dihitung di JavaScript.
+        $holidayDates = array_keys($calc->getHolidayDates($year, $year + 1));
+
+        // Metadata jenis cuti untuk logika sisi klien
+        $leaveTypeMeta = [];
+        foreach ($leaveTypes as $lt) {
+            $leaveTypeMeta[(int) $lt['id']] = [
+                'annual'   => ($lt['code'] ?? '') === 'CT' || (bool) ($lt['deducts_annual_quota'] ?? false),
+                'workdays' => (bool) ($lt['counts_working_days'] ?? true),
+            ];
+        }
 
         return view('panel/leaves/form', [
             'title'          => 'Ajukan Cuti — Tata Kelola',
@@ -96,6 +112,9 @@ class LeaveController extends Controller
             'leaveTypes'     => $leaveTypes,
             'balanceSummary' => $balanceSummary,
             'pejabatList'    => $pejabatList,
+            'startMinDate'   => $startMinDate,
+            'holidayDates'   => $holidayDates,
+            'leaveTypeMeta'  => $leaveTypeMeta,
         ]);
     }
 
@@ -111,15 +130,15 @@ class LeaveController extends Controller
         }
 
         $rules = [
-            'leave_type_id'        => 'required|is_natural_no_zero',
-            'start_date'           => 'required|valid_date[Y-m-d]',
-            'end_date'             => 'required|valid_date[Y-m-d]',
-            'reason'               => 'required|min_length[5]|max_length[1000]',
-            'leave_address'        => 'required|min_length[3]|max_length[500]',
-            'phone_number'         => 'permit_empty|max_length[30]',
-            'supervisor_emp_id'    => 'permit_empty|is_natural_no_zero',
-            'approver_emp_id'      => 'permit_empty|is_natural_no_zero',
-            'submit_action'        => 'required|in_list[draft,submit]',
+            'leave_type_id'     => 'required|is_natural_no_zero',
+            'start_date'        => 'required|valid_date[Y-m-d]',
+            'end_date'          => 'required|valid_date[Y-m-d]',
+            'reason'            => 'required|min_length[5]|max_length[1000]',
+            'leave_address'     => 'required|min_length[3]|max_length[500]',
+            'phone_number'      => 'permit_empty|max_length[30]',
+            'supervisor_emp_id' => 'permit_empty|is_natural_no_zero',
+            'approver_emp_id'   => 'permit_empty|is_natural_no_zero',
+            'submit_action'     => 'required|in_list[draft,submit]',
         ];
 
         if (! $this->validate($rules)) {
@@ -162,6 +181,27 @@ class LeaveController extends Controller
         $year         = (int) substr($startDate, 0, 4);
         $isAnnual     = ($leaveType['code'] ?? '') === 'CT' || (bool) ($leaveType['deducts_annual_quota'] ?? false);
 
+        // Cuti tahunan: tanggal mulai & selesai tidak boleh Sabtu/Minggu/libur nasional
+        if ($isAnnual) {
+            $holidays = $calc->getHolidayDates((int) substr($startDate, 0, 4), (int) substr($endDate, 0, 4));
+            foreach (['mulai' => $startDate, 'selesai' => $endDate] as $label => $d) {
+                if ((int) date('N', strtotime($d)) >= 6 || isset($holidays[$d])) {
+                    return redirect()->back()->withInput()
+                        ->with('error', "Tanggal {$label} cuti tahunan tidak boleh jatuh pada Sabtu, Minggu, atau hari libur nasional.");
+                }
+            }
+        }
+
+        // Cuti tahunan: jumlah hari tidak boleh melebihi sisa kuota
+        if ($isAnnual) {
+            $avail = $calc->getAvailableAnnualBalance($employeeId, $year);
+            $sisa  = (int) ($avail['total_rem'] ?? 0);
+            if ($workingDays > $sisa) {
+                return redirect()->back()->withInput()
+                    ->with('error', "Jumlah cuti ({$workingDays} hari) melebihi sisa kuota cuti tahunan Anda ({$sisa} hari).");
+            }
+        }
+
         if ($submitAction === 'submit' && (bool) ($leaveType['requires_attachment'] ?? false) && ! $this->hasValidAttachment()) {
             return redirect()->back()->withInput()
                 ->with('error', "Jenis cuti {$leaveType['name']} mewajibkan lampiran dokumen pendukung (maks 5 MB per berkas).");
@@ -194,23 +234,23 @@ class LeaveController extends Controller
 
             $reqModel = new LeaveRequestModel();
             $reqId    = $reqModel->insert([
-                'request_number'                => $reqNumber,
-                'employee_id'                   => $employeeId,
-                'leave_type_id'                 => (int) $leaveType['id'],
-                'leave_year'                    => $year,
-                'deducted_two_years_ago'        => $deductions['n2'],
-                'deducted_previous_year'        => $deductions['n1'],
-                'deducted_current_year'         => $deductions['n'],
-                'start_date'                    => $startDate,
-                'end_date'                      => $endDate,
-                'working_days_count'            => $workingDays,
-                'reason'                        => trim((string) $this->request->getPost('reason')),
-                'leave_address'                 => trim((string) $this->request->getPost('leave_address')),
-                'phone_number'                  => $this->nullIfEmpty($this->request->getPost('phone_number')),
-                'status'                        => $status,
-                'snapshot_position_name'        => $snapshots['position_name'],
-                'snapshot_work_unit_name'     => $snapshots['work_unit_name'],
-                'snapshot_rank_grade'           => $snapshots['rank_grade'],
+                'request_number'                  => $reqNumber,
+                'employee_id'                     => $employeeId,
+                'leave_type_id'                   => (int) $leaveType['id'],
+                'leave_year'                      => $year,
+                'deducted_two_years_ago'          => $deductions['n2'],
+                'deducted_previous_year'          => $deductions['n1'],
+                'deducted_current_year'           => $deductions['n'],
+                'start_date'                      => $startDate,
+                'end_date'                        => $endDate,
+                'working_days_count'              => $workingDays,
+                'reason'                          => trim((string) $this->request->getPost('reason')),
+                'leave_address'                   => trim((string) $this->request->getPost('leave_address')),
+                'phone_number'                    => $this->nullIfEmpty($this->request->getPost('phone_number')),
+                'status'                          => $status,
+                'snapshot_position_name'          => $snapshots['position_name'],
+                'snapshot_work_unit_name'         => $snapshots['work_unit_name'],
+                'snapshot_rank_grade'             => $snapshots['rank_grade'],
                 'snapshot_supervisor_employee_id' => $snapshots['supervisor_employee_id'],
                 'snapshot_supervisor_name'        => $snapshots['supervisor_name'],
                 'snapshot_supervisor_nip'         => $snapshots['supervisor_nip'],
@@ -218,7 +258,7 @@ class LeaveController extends Controller
                 'snapshot_approver_name'          => $snapshots['approver_name'],
                 'snapshot_approver_nip'           => $snapshots['approver_nip'],
                 'snapshot_approver_role_label'    => $snapshots['approver_role_label'],
-                'submitted_at'                  => $submitAction === 'submit' ? date('Y-m-d H:i:s') : null,
+                'submitted_at'                    => $submitAction === 'submit' ? date('Y-m-d H:i:s') : null,
             ], true);
 
             if ($reqId) {
@@ -241,9 +281,9 @@ class LeaveController extends Controller
         // (bukan draft). Kegagalan notifikasi tidak menggagalkan pengajuan.
         if ($submitAction === 'submit' && isset($reqId) && $reqId) {
             try {
-                $nama      = trim((string) (session()->get('user_name') ?? 'Pegawai'));
-                $actorId   = session()->get('user_id') ? (int) session()->get('user_id') : null;
-                $url       = Notifier::relativePath(site_url('panel/persetujuan/' . (int) $reqId));
+                $nama    = trim((string) (session()->get('user_name') ?? 'Pegawai'));
+                $actorId = session()->get('user_id') ? (int) session()->get('user_id') : null;
+                $url     = Notifier::relativePath(site_url('panel/persetujuan/' . (int) $reqId));
 
                 if (! empty($snapshots['supervisor_employee_id'])) {
                     Notifier::notifyEmployees(
@@ -415,7 +455,7 @@ class LeaveController extends Controller
             ['N-1', $leaveYear - 1, 'rem_n1', 'deducted_previous_year'],
             ['N',   $leaveYear,     'rem_n',  'deducted_current_year'],
         ] as [$lbl, $yr, $remKey, $dedKey]) {
-            $taken = (int) ($request[$dedKey] ?? 0);
+            $taken      = (int) ($request[$dedKey] ?? 0);
             $balances[] = [
                 'label' => $lbl . ' (' . $yr . ')',
                 'sisa'  => $avail['found'] ? (string) ((int) $avail[$remKey] + $taken) : '',
@@ -487,7 +527,7 @@ class LeaveController extends Controller
     {
         helper(['url', 'form']);
 
-        $back    = redirect()->to(site_url('panel/cuti/' . $id));
+        $back     = redirect()->to(site_url('panel/cuti/' . $id));
         $reqModel = new LeaveRequestModel();
         $request  = $reqModel->find($id);
 
@@ -668,7 +708,7 @@ class LeaveController extends Controller
 
         return [
             'position_name'          => $empRow['position_name'] ?? 'Pegawai',
-            'work_unit_name'       => $empRow['work_unit_name'] ?? 'Unit Kerja',
+            'work_unit_name'         => $empRow['work_unit_name'] ?? 'Unit Kerja',
             'rank_grade'             => $empRow['rank_grade'] ?? null,
             'supervisor_employee_id' => $supervisorRow ? (int) $supervisorRow['id'] : null,
             'supervisor_name'        => $supervisorRow ? $empModel->formatDisplayName($supervisorRow) : null,
@@ -682,8 +722,8 @@ class LeaveController extends Controller
 
     private function getActiveEmployees(int $excludeId): array
     {
-        $db       = Database::connect();
-        $rows     = $db->table('employees e')
+        $db   = Database::connect();
+        $rows = $db->table('employees e')
             ->select('e.id, e.nip, e.full_name, e.front_title, e.back_title, p.name AS position_name')
             ->join('positions p', 'p.id = e.position_id', 'left')
             ->where('e.is_active', 1)
@@ -778,5 +818,24 @@ class LeaveController extends Controller
         $trimmed = trim((string) ($value ?? ''));
 
         return $trimmed === '' ? null : $trimmed;
+    }
+
+    /**
+     * Hari pertama >= hari ini yang bukan Sabtu, Minggu, maupun hari libur.
+     */
+    private function nextWorkingDayFromToday(): string
+    {
+        $calc     = new LeaveCalculator();
+        $year     = (int) date('Y');
+        $holidays = $calc->getHolidayDates($year, $year + 1);
+
+        $cursor = date('Y-m-d');
+        while (true) {
+            $dow = (int) date('N', strtotime($cursor));
+            if ($dow < 6 && ! isset($holidays[$cursor])) {
+                return $cursor;
+            }
+            $cursor = date('Y-m-d', strtotime($cursor . ' +1 day'));
+        }
     }
 }

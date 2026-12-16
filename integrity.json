@@ -1,6 +1,6 @@
 {
-    "build": 92,
-    "name": "1.0.91",
+    "build": 94,
+    "name": "1.0.93",
     "files": {
         ".gitignore": "3daeeca1fcafffb85099ab03b3efc4a1d93e65f87d35568ea4c807610c658f11",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -84,7 +84,7 @@
         "app/Controllers/Home.php": "0e01c4ad98c834a6366b283a92c559873eb5fbce6c5cf902412eb5d8e54c92a9",
         "app/Controllers/InstallController.php": "15318f042249daf374010a61bd70a0144b54d908b3334995fe2765833e947967",
         "app/Controllers/InstitutionController.php": "dc40289ed014f367666cf18e6bf66dfecff0c01abecce2fe5c2e48440312e80c",
-        "app/Controllers/LeaveController.php": "5cb20db76429e2d4d68f3395ac76d7246eb34f7162fde9e7adccbdda9725ffee",
+        "app/Controllers/LeaveController.php": "0160d8688238410f05dd25688990f8b92a82cb227e2bbe300d6ea15d330b7a2c",
         "app/Controllers/LeavePermitController.php": "3fe39f46cb0905adfda099dd0b0e7901a841a0fd2ba7c00618e0a61af2fd83ba",
         "app/Controllers/LeaveTypeController.php": "5b3c2e2a4f7c005c142e7a481efab050c4768edee2747bae9a84b459ce43c9a5",
         "app/Controllers/LeaveVerifyController.php": "f24b8f18914de79a486e89d4826ec1a53879c255c6ed3640cd6c80e359215e2b",
@@ -361,7 +361,7 @@
         "app/Views/panel/leave_types/form.php": "c7018d7837b3432511c67b86a9b16e9ffb86394e655592b1d868c31dfbbf75f5",
         "app/Views/panel/leave_types/index.php": "a148a8fc00b287ce494e1623592c096d4b235b728282b9f5a7ce9911340a7aad",
         "app/Views/panel/leaves/detail.php": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        "app/Views/panel/leaves/form.php": "fa68d06b141e032507985c055153d26aa97267699bd3b74785c7759cf02756a7",
+        "app/Views/panel/leaves/form.php": "5db0e6b5cb715d6fb4b76844ad54c7f7730dfdf3986096b18676b7e0fe862a24",
         "app/Views/panel/leaves/index.php": "5672e4dcc53eebde320ff19cf2a595fa7ff9f0ce312122ebee3c7887fd8ffd3b",
         "app/Views/panel/leaves/permit.php": "d573c77e1a2c2381831144c6f5035dbcb39ac78477e230fae132ee998a3d9efc",
         "app/Views/panel/leaves/permit_issue.php": "f43f30c2199c030c8c8a8e3849f4e400f240d24139084524ea087ad83a5334a4",

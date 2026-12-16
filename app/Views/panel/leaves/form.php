@@ -49,14 +49,16 @@
 
             <div class="form-group">
                 <label class="form-label" for="start_date">Tanggal Mulai *</label>
-                <input class="form-control" id="start_date" name="start_date" type="date" value="<?= esc((string) old('start_date', date('Y-m-d')), 'attr') ?>" required>
+                <input class="form-control" id="start_date" name="start_date" type="text" autocomplete="off" placeholder="YYYY-MM-DD" value="<?= esc((string) old('start_date', $startMinDate), 'attr') ?>" required>
             </div>
 
             <div class="form-group">
                 <label class="form-label" for="end_date">Tanggal Selesai *</label>
-                <input class="form-control" id="end_date" name="end_date" type="date" value="<?= esc((string) old('end_date', date('Y-m-d')), 'attr') ?>" required>
+                <input class="form-control" id="end_date" name="end_date" type="text" autocomplete="off" placeholder="YYYY-MM-DD" value="<?= esc((string) old('end_date', $startMinDate), 'attr') ?>" required>
             </div>
         </div>
+
+        <div id="duration-info" class="form-group" style="font-size: .9rem; margin-top: -.25rem;"></div>
 
         <div class="form-group">
             <label class="form-label" for="reason">Alasan Cuti *</label>
@@ -113,5 +115,106 @@
         <a class="btn btn-outline" href="<?= site_url('panel/cuti') ?>">Batal</a>
     </div>
 </form>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+<script>
+(function () {
+    var types    = <?= json_encode($leaveTypeMeta ?? [], JSON_FORCE_OBJECT) ?>;
+    var holidays = new Set(<?= json_encode(array_values($holidayDates ?? [])) ?>);
+    var minDate  = <?= json_encode((string) ($startMinDate ?: date('Y-m-d'))) ?>;
+    var balance  = <?= (int) ($balanceSummary['total_rem'] ?? 0) ?>;
+
+    var typeEl  = document.getElementById('leave_type_id');
+    var startEl = document.getElementById('start_date');
+    var endEl   = document.getElementById('end_date');
+    var info    = document.getElementById('duration-info');
+    var fpStart, fpEnd;
+
+    function pad(n) { return n < 10 ? '0' + n : '' + n; }
+    function fmt(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    function parse(s) { return new Date(s + 'T00:00:00'); }
+    function isOff(d) { var w = d.getDay(); return w === 0 || w === 6 || holidays.has(fmt(d)); }
+    function meta() { return types[typeEl.value] || { annual: false, workdays: true }; }
+    function noQuota() { return meta().annual && balance <= 0; }
+    // Cuti tahunan: Sabtu/Minggu/libur nasional ditutup; jika kuota habis semua tanggal ditutup
+    function disableFn(d) { return meta().annual && (balance <= 0 || isOff(d)); }
+
+    function nextWorking(str) {
+        var d = parse(str);
+        while (isOff(d)) { d.setDate(d.getDate() + 1); }
+        return fmt(d);
+    }
+
+    // Tanggal selesai paling akhir yang masih muat dalam sisa kuota (hanya cuti tahunan)
+    function maxEnd(startStr) {
+        if (!meta().annual || balance <= 0 || !startStr) { return null; }
+        var d = parse(startStr), cnt = 0, last = null;
+        while (cnt < balance) {
+            if (!isOff(d)) { cnt++; last = fmt(d); }
+            d.setDate(d.getDate() + 1);
+        }
+        return last;
+    }
+
+    function applyLimits() {
+        var max = maxEnd(startEl.value);
+        fpEnd.set('maxDate', max);
+        if (max && endEl.value > max) { fpEnd.setDate(max, true); }
+    }
+
+    function update() {
+        if (noQuota()) {
+            info.innerHTML = '<span style="color:#b91c1c;">Sisa kuota cuti tahunan Anda 0 hari, sehingga cuti tahunan tidak dapat diajukan.</span>';
+            return;
+        }
+        if (!startEl.value || !endEl.value || endEl.value < startEl.value) { info.innerHTML = ''; return; }
+        var m = meta(), count = 0, cur = parse(startEl.value), end = parse(endEl.value);
+        while (cur <= end) {
+            if (!m.workdays || !isOff(cur)) { count++; }
+            cur.setDate(cur.getDate() + 1);
+        }
+        var label = m.workdays ? 'hari kerja' : 'hari kalender';
+        var html = 'Jumlah cuti dipilih: <strong>' + count + ' ' + label + '</strong>';
+        if (m.annual) {
+            html += ' <span style="color:var(--text-muted);">(sisa kuota ' + balance + ' hari)</span>';
+        }
+        info.innerHTML = html;
+    }
+
+    fpEnd = flatpickr(endEl, {
+        dateFormat: 'Y-m-d',
+        minDate: startEl.value || minDate,
+        disable: [disableFn],
+        onChange: update
+    });
+
+    fpStart = flatpickr(startEl, {
+        dateFormat: 'Y-m-d',
+        minDate: minDate,
+        disable: [disableFn],
+        onChange: function (sel, str) {
+            fpEnd.set('minDate', str);                 // selesai tidak boleh < mulai
+            if (!endEl.value || endEl.value < str) { fpEnd.setDate(str, true); }
+            applyLimits();                             // selesai tidak boleh melewati sisa kuota
+            update();
+        }
+    });
+
+    typeEl.addEventListener('change', function () {
+        if (meta().annual && balance > 0) {            // geser tanggal yang kena weekend/libur
+            if (startEl.value && isOff(parse(startEl.value))) { fpStart.setDate(nextWorking(startEl.value), true); }
+            if (endEl.value && isOff(parse(endEl.value)))     { fpEnd.setDate(nextWorking(endEl.value), true); }
+        }
+        fpStart.redraw();
+        fpEnd.redraw();
+        applyLimits();
+        update();
+    });
+
+    applyLimits();
+    update();
+})();
+</script>
 
 <?= $this->endSection() ?>

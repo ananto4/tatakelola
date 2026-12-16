@@ -1,7 +1,27 @@
 {
-    "build": 92,
-    "name": "1.0.91",
+    "build": 94,
+    "name": "1.0.93",
     "releases": [
+        {
+            "build": 94,
+            "name": "1.0.93",
+            "version": "2026-12-16",
+            "notes": "Update layout dan tampilan",
+            "files": [
+                "app/Controllers/LeaveController.php",
+                "app/Views/panel/leaves/form.php"
+            ]
+        },
+        {
+            "build": 93,
+            "name": "1.0.92",
+            "version": "2026-12-17",
+            "notes": "Update form cuti",
+            "files": [
+                "app/Controllers/LeaveController.php",
+                "app/Views/panel/leaves/form.php"
+            ]
+        },
         {
             "build": 92,
             "name": "1.0.91",
