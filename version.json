@@ -1,7 +1,16 @@
 {
-    "build": 98,
-    "name": "1.0.97",
+    "build": 99,
+    "name": "1.0.98",
     "releases": [
+        {
+            "build": 99,
+            "name": "1.0.98",
+            "version": "2026-12-18",
+            "notes": "Update variabel custom {{anggota.tugas}} dokumen dan sk",
+            "files": [
+                "app/Libraries/DocumentTemplateDocxRenderer.php"
+            ]
+        },
         {
             "build": 98,
             "name": "1.0.97",

@@ -62,6 +62,7 @@ class DocumentTemplateDocxRenderer
     public const MEMBER_VARIABLES = [
         'anggota.no', 'anggota.nama', 'anggota.nip',
         'anggota.jabatan', 'anggota.pangkat', 'anggota.unit', 'anggota.peran',
+        'anggota.tugas',
     ];
 
     /** Apakah ekstensi zip tersedia (upload custom wajib ZipArchive). */
@@ -288,7 +289,8 @@ class DocumentTemplateDocxRenderer
             'anggota.pangkat' => trim((string) ($m['member_rank_grade'] ?? '')),
             'anggota.unit'    => $unit,
             'anggota.peran'   => trim((string) ($m['role_text'] ?? '')),
-        ];
+            'anggota.tugas'   => trim((string) ($m['tugas'] ?? '')),
+            ];
     }
 
     // ------------------------------------------------------------------ parsing

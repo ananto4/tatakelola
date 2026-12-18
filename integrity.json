@@ -1,6 +1,6 @@
 {
-    "build": 98,
-    "name": "1.0.97",
+    "build": 99,
+    "name": "1.0.98",
     "files": {
         ".gitignore": "3daeeca1fcafffb85099ab03b3efc4a1d93e65f87d35568ea4c807610c658f11",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -181,7 +181,7 @@
         "app/Libraries/DatabaseBackup.php": "e9c423f58020e6c58c3e5727500c07b752b96bbe1d7557b9493d9ec7b7c5298d",
         "app/Libraries/Delegations.php": "246270c8fa94e5ef8f9bc84d77a47ada8f52411accaab349b4cd1f753551bed8",
         "app/Libraries/DocumentNumberService.php": "473f61b19b0168f0051d8366100bb1c8fa6b0521b0bfcfb3a2ebc6e2e3ddea74",
-        "app/Libraries/DocumentTemplateDocxRenderer.php": "e9d16ca3e96838edae074c2f2a95f0e8d6b247c7ac57a88702aed56816575ca9",
+        "app/Libraries/DocumentTemplateDocxRenderer.php": "cf8765314829d387ca38bf98d1b0fe8792155fef46e523daa8eeee02496d6133",
         "app/Libraries/DompdfRenderer.php": "d90f967221bb68d7fad5879454c3f386cbf0c14ff39bf6b1f5aa94e11a8607b0",
         "app/Libraries/EmployeeApiImportService.php": "238746a9dd8e486701fdfd94a9b561de89d899e5ed768875e4d801d7a1d72d60",
         "app/Libraries/ExitPermitDocx.php": "923a844b9f14e639fe42b75adf2e95464bf4ac8049ad80de65cb12a4f032853b",
