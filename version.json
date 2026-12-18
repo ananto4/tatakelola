@@ -1,7 +1,16 @@
 {
-    "build": 97,
-    "name": "1.0.96",
+    "build": 98,
+    "name": "1.0.97",
     "releases": [
+        {
+            "build": 98,
+            "name": "1.0.97",
+            "version": "2026-12-18",
+            "notes": "Update bug sppd Model Sppd",
+            "files": [
+                "app/Models/SppdModel.php"
+            ]
+        },
         {
             "build": 97,
             "name": "1.0.96",

@@ -17,8 +17,8 @@ class SppdModel extends Model
         'departure_date', 'return_date', 'transport_text', 'purpose',
         'allowance_level', 'companion_text',
         'cost_daily', 'cost_lodging', 'cost_transport', 'cost_other', 'cost_notes',
-        'sppd_signatory_employee_id', 'sppd_signatory_name',
-        'sppd_signatory_nip', 'sppd_signatory_position', 'notes',
+        'sppd_signature_employee_id', 'sppd_signature_name',
+        'sppd_signature_nip', 'sppd_signature_position', 'notes',
     ];
 
     /** @param array<string,mixed> $row */
