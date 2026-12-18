@@ -381,6 +381,7 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('jabatan/(:num)/edit', 'PositionController::edit/$1');
         $routes->post('jabatan/(:num)/update', 'PositionController::update/$1');
         $routes->post('jabatan/(:num)/hapus', 'PositionController::delete/$1');
+        $routes->get('struktur', 'StrukturController::index');
     });
 
     // Plt / Plh & delegasi wewenang

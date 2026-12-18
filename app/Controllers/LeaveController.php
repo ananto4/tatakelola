@@ -91,6 +91,38 @@ class LeaveController extends Controller
         $leaveTypes     = (new LeaveTypeModel())->where('is_active', 1)->orderBy('id', 'ASC')->findAll();
         $balanceSummary = $calc->getAvailableAnnualBalance($employeeId, $year);
         $pejabatList    = $this->getActiveEmployees($employeeId);
+
+        // Determine the current user's direct supervisor from position hierarchy
+        $selectedSupervisorId = null;
+        if ($employeeId) {
+            $db = Database::connect();
+            $empMode = new EmployeeModel();
+            $userEmp = $empMode->find($employeeId);
+            if ($userEmp && isset($userEmp['position_id']) && $userEmp['position_id'] > 0) {
+                // Find the position's parent (supervisor position)
+                $supPosition = $db->table('positions')
+                    ->where('id', $userEmp['position_id'])
+                    ->where('parent_position_id >', 0)
+                    ->orderBy('parent_position_id', 'DESC')
+                    ->limit(1)
+                    ->get()
+                    ->getRowArray();
+                if ($supPosition && isset($supPosition['parent_position_id'])) {
+                    // Find employee(s) with that supervisor position
+                    $supEmp = $db->table('employees')
+                        ->where('position_id', $supPosition['parent_position_id'])
+                        ->where('is_active', 1)
+                        ->orderBy('full_name', 'ASC')
+                        ->limit(1)
+                        ->get()
+                        ->getRowArray();
+                    if ($supEmp) {
+                        $selectedSupervisorId = (int) $supEmp['id'];
+                    }
+                }
+            }
+        }
+
         $startMinDate   = $this->nextWorkingDayFromToday();
 
         // Libur nasional (key = Y-m-d). Sabtu/Minggu dihitung di JavaScript.

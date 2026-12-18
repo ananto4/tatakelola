@@ -192,6 +192,10 @@ $avatarText = mb_strtoupper(mb_substr(trim((string) ($displayName ?? 'P')) ?: 'P
                         <td><?= esc(strtoupper(trim((string) ($employee['employment_type'] ?? '')) ?: '-')) ?></td>
                     </tr>
                     <tr>
+                        <td>Atasan Langsung</td>
+                        <td><?= esc((string) ($supervisor_name ?? '-')) ?></td>
+                    </tr>
+                    <tr>
                         <td>TMT CPNS / PPPK</td>
                         <td><?= esc($fmtDate($employee['appointment_date'] ?? null)) ?></td>
                     </tr>
@@ -201,7 +205,7 @@ $avatarText = mb_strtoupper(mb_substr(trim((string) ($displayName ?? 'P')) ?: 'P
                     </tr>
                     <tr>
                         <td>Peran Sistem Pegawai</td>
-                        <td><?= esc($roleLabel((string) ($employee['system_role'] ?? ''))) ?></td>
+                        <td><?= esc(trim((string) ($employee['system_role'] ?? '')) !== '' ? $roleLabel((string) $employee['system_role']) : '-') ?></td>
                     </tr>
                     <tr>
                         <td>Status Pegawai</td>
@@ -239,7 +243,7 @@ $avatarText = mb_strtoupper(mb_substr(trim((string) ($displayName ?? 'P')) ?: 'P
                     <td><code>fcm_token</code> (ter-sensor)</td>
                     <td>
                         <?php if (($fcmTokenMask ?? '') !== ''): ?>
-                            <code style="overflow-wrap:anywhere;"><?= esc((string) $fcmTokenMask) ?></code>
+                            <code><?= esc((string) $fcmTokenMask) ?></code>
                         <?php else: ?>
                             - <small style="color:var(--text-muted);">(belum ada perangkat yang opt-in FCM)</small>
                         <?php endif; ?>

@@ -3,6 +3,8 @@
 namespace App\Controllers;
 
 use App\Libraries\AuditLog;
+use App\Libraries\FcmClient;
+use App\Libraries\Notifier;
 use App\Models\EmployeeModel;
 use App\Models\NotificationModel;
 use App\Models\UserModel;
@@ -16,7 +18,7 @@ use Throwable;
  *  - Identitas akun: username, email, NIP, nama, peran, status aktif,
  *    login terakhir (waktu + IP), wajib ganti sandi.
  *  - Identitas pegawai (bila terhubung): jabatan, unit kerja, pangkat/
- *    golongan, status kepegawaian, TMT, akhir kontrak (PPPK).
+ *    golongan, status kepegawaian, atasan langsung, TMT, akhir kontrak (PPPK).
  *  - Perangkat push: fcm_token tersimpan + status opt-in FCM
  *    (baca; pendaftaran/penghapusan tetap lewat halaman Notifikasi).
  *  - Ganti kata sandi sendiri (wajib sandi lama; min 8 karakter).
@@ -34,6 +36,9 @@ class ProfileController extends Controller
         'employee'    => 'Pegawai',
     ];
 
+    /** Jeda minimal (detik) antar uji FCM per sesi. */
+    private const FCM_TEST_COOLDOWN = 30;
+
     public function index()
     {
         helper(['url', 'form']);
@@ -43,8 +48,9 @@ class ProfileController extends Controller
             return redirect()->to(site_url('login'));
         }
 
-        $db       = Database::connect();
+        $db        = Database::connect();
         $userModel = new UserModel();
+        $empModel  = new EmployeeModel();
 
         $user = $db->table('users u')
             ->select('u.id, u.employee_id, u.username, u.email, u.role, u.is_active,
@@ -59,10 +65,13 @@ class ProfileController extends Controller
                 ->with('error', 'Sesi tidak valid. Silakan masuk kembali.');
         }
 
-        $employee = null;
+        // Diinisialisasi di luar blok agar selalu terdefinisi.
+        $employee       = null;
+        $supervisorName = '-';
+
         if (! empty($user['employee_id'])) {
             $employee = $db->table('employees e')
-                ->select('e.id, e.nip, e.full_name, e.front_title, e.back_title,
+                ->select('e.id, e.position_id, e.nip, e.full_name, e.front_title, e.back_title,
                           e.employment_type, e.rank_grade, e.appointment_date,
                           e.contract_end_date, e.photo_path, e.system_role, e.is_active AS emp_is_active,
                           p.name AS position_name, wu.name AS work_unit_name')
@@ -71,6 +80,14 @@ class ProfileController extends Controller
                 ->where('e.id', (int) $user['employee_id'])
                 ->get()
                 ->getRowArray();
+
+            if ($employee && ! empty($employee['position_id'])) {
+                $supervisorName = $this->resolveSupervisorName(
+                    $db,
+                    $empModel,
+                    (int) $employee['position_id']
+                );
+            }
         }
 
         $roles = $userModel->getRoles($userId);
@@ -78,7 +95,6 @@ class ProfileController extends Controller
             $roles = [strtolower((string) $user['role'])];
         }
 
-        $empModel = new EmployeeModel();
         $displayName = $employee
             ? $empModel->formatDisplayName($employee)
             : (string) ($user['username'] ?? 'Pengguna');
@@ -90,12 +106,12 @@ class ProfileController extends Controller
             log_message('error', 'Hitung notifikasi profil gagal: ' . $e->getMessage());
         }
 
-        $fcmToken    = trim((string) ($user['fcm_token'] ?? ''));
+        $fcmToken = trim((string) ($user['fcm_token'] ?? ''));
         // Token FCM adalah kredensial perangkat — tampilkan ter-sensor
         // (12 karakter awal + …) agar tidak mudah disalahgunakan bila
         // screenshot profil tersebar; nilai penuh tetap di DB.
         $fcmTokenMask = $fcmToken !== ''
-            ? mb_substr($fcmToken, 0, 12) . '… (' . strlen($fcmToken) . ' karakter)'
+            ? mb_substr($fcmToken, 0, 12) . '… (' . mb_strlen($fcmToken) . ' karakter)'
             : '';
 
         return view('panel/profile/index', [
@@ -109,11 +125,12 @@ class ProfileController extends Controller
             'roleLabels'      => self::ROLE_LABELS,
             'primaryRole'     => UserModel::primaryRole($roles),
             'fcmTokenMask'    => $fcmTokenMask,
-            'fcmReady'        => \App\Libraries\FcmClient::configured(),
+            'fcmReady'        => FcmClient::configured(),
             'unreadCount'     => $unread,
             'mustChangePw'    => (bool) ($user['must_change_password'] ?? false),
             'isActive'        => (bool) ($user['is_active'] ?? false),
             'photoUrl'        => $this->employeePhotoUrl($employee),
+            'supervisor_name' => $supervisorName,
         ]);
     }
 
@@ -146,7 +163,7 @@ class ProfileController extends Controller
         $new     = (string) $this->request->getPost('new_password');
 
         $userModel = new UserModel();
-        $row = $userModel->find($userId);
+        $row       = $userModel->find($userId);
         if (! $row) {
             return redirect()->to(site_url('login'));
         }
@@ -181,6 +198,7 @@ class ProfileController extends Controller
      * Kirim push uji FCM ke perangkat sendiri (hanya bila sudah opt-in).
      * Siapa pun yang login boleh menguji perangkatnya sendiri; target
      * selalu dari sesi — tidak ada parameter ID di URL (anti-IDOR).
+     * Dibatasi jeda FCM_TEST_COOLDOWN detik per sesi.
      */
     public function testFcm()
     {
@@ -191,8 +209,16 @@ class ProfileController extends Controller
             return redirect()->to(site_url('login'));
         }
 
-        $back   = redirect()->to(site_url('panel/profil'));
-        $status = \App\Libraries\Notifier::sendFcmTest($userId);
+        $back = redirect()->to(site_url('panel/profil'));
+
+        $last = (int) (session()->get('fcm_test_last') ?? 0);
+        $wait = self::FCM_TEST_COOLDOWN - (time() - $last);
+        if ($wait > 0) {
+            return $back->with('error', "Uji notifikasi baru saja dikirim. Coba lagi dalam {$wait} detik.");
+        }
+        session()->set('fcm_test_last', time());
+
+        $status = Notifier::sendFcmTest($userId);
 
         try {
             AuditLog::record('profile.fcm_test', 'user', $userId, ['hasil' => $status]);
@@ -201,12 +227,51 @@ class ProfileController extends Controller
         }
 
         return match ($status) {
-            'sent'          => $back->with('success', 'Uji notifikasi FCM terkirim ke perangkat ini. Bila tidak muncul, pastikan panel/browser tidak memblokir notifikasi lalu coba lagi.'),
-            'invalid_token' => $back->with('error', 'Token FCM perangkat ini sudah tidak valid dan telah dihapus dari akun. Aktifkan ulang push FCM dari halaman Notifikasi.'),
-            'no_token'      => $back->with('error', 'Perangkat ini belum terdaftar untuk push FCM. Aktifkan dulu dari halaman Notifikasi.'),
+            'sent'           => $back->with('success', 'Uji notifikasi FCM terkirim ke perangkat ini. Bila tidak muncul, pastikan panel/browser tidak memblokir notifikasi lalu coba lagi.'),
+            'invalid_token'  => $back->with('error', 'Token FCM perangkat ini sudah tidak valid dan telah dihapus dari akun. Aktifkan ulang push FCM dari halaman Notifikasi.'),
+            'no_token'       => $back->with('error', 'Perangkat ini belum terdaftar untuk push FCM. Aktifkan dulu dari halaman Notifikasi.'),
             'not_configured' => $back->with('error', 'Pengiriman FCM dari server belum dikonfigurasi administrator.'),
-            default         => $back->with('error', 'Uji notifikasi FCM gagal dikirim. Coba lagi beberapa saat atau hubungi administrator.'),
+            default          => $back->with('error', 'Uji notifikasi FCM gagal dikirim. Coba lagi beberapa saat atau hubungi administrator.'),
         };
+    }
+
+    /**
+     * Cari nama atasan langsung: pegawai aktif pada jabatan induk
+     * (positions.parent_position_id) dari jabatan pegawai ini.
+     */
+    private function resolveSupervisorName($db, EmployeeModel $empModel, int $positionId): string
+    {
+        if ($positionId <= 0) {
+            return '-';
+        }
+
+        try {
+            $pos = $db->table('positions')
+                ->select('parent_position_id')
+                ->where('id', $positionId)
+                ->get()
+                ->getRowArray();
+
+            $parentId = (int) ($pos['parent_position_id'] ?? 0);
+            if ($parentId <= 0) {
+                return '-';
+            }
+
+            $supEmp = $db->table('employees')
+                ->select('full_name, front_title, back_title')
+                ->where('position_id', $parentId)
+                ->where('is_active', 1)
+                ->orderBy('full_name', 'ASC')
+                ->limit(1)
+                ->get()
+                ->getRowArray();
+
+            return $supEmp ? $empModel->formatDisplayName($supEmp) : '-';
+        } catch (Throwable $e) {
+            log_message('error', 'Cari atasan langsung gagal: ' . $e->getMessage());
+
+            return '-';
+        }
     }
 
     private function employeePhotoUrl(?array $employee): string

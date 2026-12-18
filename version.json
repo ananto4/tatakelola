@@ -1,7 +1,23 @@
 {
-    "build": 94,
-    "name": "1.0.93",
+    "build": 95,
+    "name": "1.0.94",
     "releases": [
+        {
+            "build": 95,
+            "name": "1.0.94",
+            "version": "2026-12-18",
+            "notes": "Update penambahan data atasan langsung di profil, update form cuti, Penambahan Modul Struktur Organisasi",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/LeaveController.php",
+                "app/Controllers/ProfileController.php",
+                "app/Controllers/StrukturController.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/leaves/form.php",
+                "app/Views/panel/organization/struktur.php",
+                "app/Views/panel/profile/index.php"
+            ]
+        },
         {
             "build": 94,
             "name": "1.0.93",
@@ -2179,5 +2195,5 @@
             ]
         }
     ],
-    "version": "2026-12-16"
+    "version": "2026-12-18"
 }

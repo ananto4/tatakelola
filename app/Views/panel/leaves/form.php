@@ -79,16 +79,18 @@
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
             <div class="form-group">
-                <label class="form-label" for="supervisor_emp_id">Atasan Langsung / Penilai (Opsional — otomatis dari struktur jika kosong)</label>
-                <select class="form-control" id="supervisor_emp_id" name="supervisor_emp_id">
-                    <option value="">-- Otomatis Sesuai Jabatan Atasan --</option>
-                    <?php foreach ($pejabatList as $pj): ?>
-                        <option value="<?= (int) $pj['id'] ?>" <?= (string) old('supervisor_emp_id') === (string) $pj['id'] ? 'selected' : '' ?>>
-                            <?= esc((string) $pj['display_name']) ?> — <?= esc((string) ($pj['position_name'] ?? '-')) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
+                            <label class="form-label" for="supervisor_emp_id">Atasan Langsung / Penilai (Opsional — otomatis dari struktur jika kosong)</label>
+                            <select class="form-control" id="supervisor_emp_id" name="supervisor_emp_id">
+                                <option value="">-- Otomatis Sesuai Jabatan Atasan --</option>
+                                <?php foreach ($pejabatList as $pj): ?>
+                                    <option value="<?= (int) $pj['id'] ?>" 
+                                        <?= (string) old('supervisor_emp_id') === (string) $pj['id'] || ((string) old('supervisor_emp_id') === '' && (int) $pj['id'] === (int) ($selectedSupervisorId ?? 0)) ? 'selected' : '' ?>
+                                    >
+                                        <?= esc((string) $pj['display_name']) ?> — <?= esc((string) ($pj['position_name'] ?? '-')) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
 
             <div class="form-group">
                 <label class="form-label" for="approver_emp_id">Pejabat Berwenang / PyB (Opsional)</label>
