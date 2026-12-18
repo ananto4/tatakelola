@@ -27,6 +27,12 @@ class TravelDocumentDocx
     /** Font kop surat. Ganti bila instansi memakai font lain (mis. 'Times New Roman'). */
     private const KOP_FONT = 'Bookman Old Style';
 
+    /** Lebar kolom logo (twip). Kolom kanan dibuat sama agar teks kop tetap di tengah halaman. */
+    private const KOP_LOGO_COL_TWIPS = 1400;
+
+    /** Lebar area tulis: A4 11906 - margin kiri/kanan 1134 x 2 = 9638 (sama dengan table()). */
+    private const KOP_TOTAL_TWIPS = 9638;
+
     /** Logo yang dipakai dokumen ini: path => data gambar & relasi. */
     private array $images = [];
 
@@ -49,7 +55,7 @@ class TravelDocumentDocx
     /**
      * @param array<string,mixed> $order travel_orders
      * @param array<int,array<string,mixed>> $participants travel_participants urut sequence_no
-     * @param array{name:string,address:string,city:string} $institution
+     * @param array<string,mixed> $institution name, parent_n2, parent_n1, address, city, logo_path (path absolut)
      */
     public function buildTravelOrder(array $order, array $participants, array $institution): string
     {
@@ -175,7 +181,7 @@ class TravelDocumentDocx
     /**
      * @param array<string,mixed> $sppd baris sppds bergabung
      * @param array<string,mixed> $order travel_orders (untuk nomor ST)
-     * @param array{name:string,address:string,city:string} $institution
+     * @param array<string,mixed> $institution
      */
     public function buildSppd(array $sppd, array $order, array $institution): string
     {
@@ -187,7 +193,7 @@ class TravelDocumentDocx
      *
      * @param array<int,array<string,mixed>> $sppdList
      * @param array<string,mixed> $order
-     * @param array{name:string,address:string,city:string} $institution
+     * @param array<string,mixed> $institution
      */
     public function buildSppdCombined(array $sppdList, array $order, array $institution): string
     {
@@ -279,7 +285,7 @@ class TravelDocumentDocx
     /**
      * @param array<string,mixed> $sppd
      * @param array<string,mixed> $order
-     * @param array{name:string,address:string,city:string} $institution
+     * @param array<string,mixed> $institution
      */
     private function sppdBody(array $sppd, array $order, array $institution): string
     {
@@ -361,7 +367,7 @@ class TravelDocumentDocx
             $xml .= '<w:' . $side . ' w:val="single" w:sz="4" w:space="0" w:color="000000"/>';
         }
         $xml .= '</w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr>';
-        $xml .= '<w:tblGrid><w:gridCol w:w="4513"/><w:gridCol w:w="4513"/></w:tblGrid>';
+        $xml .= '<w:tblGrid><w:gridCol w:w="4819"/><w:gridCol w:w="4819"/></w:tblGrid>';
 
         // I. Berangkat dari tempat kedudukan
         $xml .= $this->sheetRow(
@@ -404,6 +410,9 @@ class TravelDocumentDocx
         );
 
         $xml .= '</w:tbl>';
+
+        // Paragraf penutup agar bagian dokumen tidak berakhir tepat pada tabel.
+        $xml .= $this->p([], ['after' => 0]);
 
         return $xml;
     }
@@ -533,13 +542,14 @@ class TravelDocumentDocx
             $grid .= '<w:gridCol w:w="' . $w . '"/>';
         }
 
+        // Border hitam (sebelumnya hijau 548235 warisan dokumen BMN).
         $tbl = '<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/>'
-            . '<w:tblBorders><w:top w:val="single" w:sz="6" w:space="0" w:color="548235"/>'
-            . '<w:left w:val="single" w:sz="6" w:space="0" w:color="548235"/>'
-            . '<w:bottom w:val="single" w:sz="6" w:space="0" w:color="548235"/>'
-            . '<w:right w:val="single" w:sz="6" w:space="0" w:color="548235"/>'
-            . '<w:insideH w:val="single" w:sz="6" w:space="0" w:color="548235"/>'
-            . '<w:insideV w:val="single" w:sz="6" w:space="0" w:color="548235"/></w:tblBorders></w:tblPr>'
+            . '<w:tblBorders><w:top w:val="single" w:sz="6" w:space="0" w:color="000000"/>'
+            . '<w:left w:val="single" w:sz="6" w:space="0" w:color="000000"/>'
+            . '<w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/>'
+            . '<w:right w:val="single" w:sz="6" w:space="0" w:color="000000"/>'
+            . '<w:insideH w:val="single" w:sz="6" w:space="0" w:color="000000"/>'
+            . '<w:insideV w:val="single" w:sz="6" w:space="0" w:color="000000"/></w:tblBorders></w:tblPr>'
             . '<w:tblGrid>' . $grid . '</w:tblGrid>';
 
         $headRow = '<w:tr>';
@@ -565,49 +575,91 @@ class TravelDocumentDocx
 
     /**
      * Kop surat: logo di kiri, nama instansi bertingkat (tebal, tengah),
-     * alamat (kecil), lalu garis pemisah. Tanpa logo, teks tampil penuh di tengah.
+     * alamat (kecil), lalu pemisah. Tanpa logo, teks tampil penuh di tengah.
      *
-     * $institution: parent_n3, parent_n2, parent_n1, name, address (boleh banyak baris),
-     * logo_path (path file PNG/JPEG; bila kosong dicoba FCPATH . 'assets/img/logo.png').
+     * $institution: parent_n2, parent_n1, name, address (boleh banyak baris),
+     * logo_path (path ABSOLUT PNG/JPEG; kosong => FCPATH . 'assets/img/logo.png').
      *
      * @param array<string,mixed> $institution
      */
     private function kopBlock(array $institution): string
     {
-        $font = self::KOP_FONT;
+        $logoRun = $this->logoDrawing($institution);   // '' bila tidak ada/tidak valid
+        $hasLogo = $logoRun !== '';
 
+        $parentN2 = trim((string) ($institution['parent_n2'] ?? ''));
+        $parentN1 = trim((string) ($institution['parent_n1'] ?? ''));
+        $name     = trim((string) ($institution['name'] ?? ''));
+        $addr     = trim((string) ($institution['address'] ?? ''));
+
+        // --- Teks kop ---
         $text = '';
-        foreach (['parent_n3', 'parent_n2', 'parent_n1', 'name'] as $key) {
-            $v = trim((string) ($institution[$key] ?? ''));
-            if ($v !== '') {
-                $text .= $this->p([$this->r(mb_strtoupper($v), ['b' => true, 'sz' => 28, 'font' => $font])], ['jc' => 'center', 'after' => 0]);
-            }
-        }
-        foreach (preg_split('/\R/u', trim((string) ($institution['address'] ?? ''))) ?: [] as $line) {
-            $line = trim($line);
+        foreach ([$parentN2, $parentN1, $name] as $line) {
             if ($line !== '') {
-                $text .= $this->p([$this->r($line, ['sz' => 20, 'font' => $font])], ['jc' => 'center', 'after' => 0]);
+                $text .= $this->p(
+                    [$this->r(mb_strtoupper($line), ['b' => true, 'sz' => 28, 'font' => self::KOP_FONT])],
+                    ['jc' => 'center', 'after' => 40]
+                );
             }
         }
 
-        $logo = $this->logoDrawing($institution);
-        if ($logo === '') {
-            $o = $text;
-        } else {
-            $o = '<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblLayout w:type="fixed"/>'
-                . '<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr>'
-                . '<w:tblGrid><w:gridCol w:w="1500"/><w:gridCol w:w="8138"/></w:tblGrid><w:tr>'
-                . '<w:tc><w:tcPr><w:tcW w:w="1500" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
-                . '<w:p><w:pPr><w:jc w:val="left"/></w:pPr>' . $logo . '</w:p></w:tc>'
-                . '<w:tc><w:tcPr><w:tcW w:w="8138" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>' . $text . '</w:tc>'
-                . '</w:tr></w:tbl>';
+        if ($addr !== '') {
+            $addrLines = array_values(array_filter(
+                array_map('trim', preg_split('/\R/u', $addr) ?: []),
+                static fn ($l) => $l !== ''
+            ));
+            $lastIdx = count($addrLines) - 1;
+            foreach ($addrLines as $i => $line) {
+                // Jarak bawah hanya di baris terakhir; dalam tabel tidak perlu (pemisah ada di bawah tabel).
+                $after = $i === $lastIdx ? ($hasLogo ? 0 : 200) : 0;
+                $text .= $this->p(
+                    [$this->r($line, ['sz' => 20, 'font' => self::KOP_FONT])],
+                    ['jc' => 'center', 'after' => $after]
+                );
+            }
         }
 
-        // Garis pemisah kop (border bawah paragraf kosong)
-        $o .= '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="18" w:space="1" w:color="000000"/></w:pBdr>'
-            . '<w:spacing w:before="0" w:after="300"/></w:pPr></w:p>';
+        $separator = $this->p([$this->r('— — —', ['sz' => 20])], ['jc' => 'center', 'after' => 300]);
 
-        return $o;
+        // Tanpa logo: teks penuh di tengah.
+        if (! $hasLogo) {
+            return $text . $separator;
+        }
+
+        if ($text === '') {
+            $text = $this->p([], ['after' => 0]);   // sel tabel wajib berisi paragraf
+        }
+
+        // --- Tabel 3 kolom tanpa border: [logo] [teks kop] [spacer selebar logo] ---
+        $logoW = self::KOP_LOGO_COL_TWIPS;
+        $textW = self::KOP_TOTAL_TWIPS - (2 * $logoW);
+
+        $noBorders = '<w:tblBorders>'
+            . '<w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/>'
+            . '<w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/>'
+            . '</w:tblBorders>';
+
+        $cellMar = '<w:tblCellMar>'
+            . '<w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/>'
+            . '<w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/>'
+            . '</w:tblCellMar>';
+
+        $cell = static fn (int $w, string $inner): string =>
+            '<w:tc><w:tcPr><w:tcW w:w="' . $w . '" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
+            . $inner . '</w:tc>';
+
+        $tbl = '<w:tbl>'
+            . '<w:tblPr><w:tblW w:w="' . self::KOP_TOTAL_TWIPS . '" w:type="dxa"/>'
+            . '<w:tblLayout w:type="fixed"/>' . $noBorders . $cellMar . '</w:tblPr>'
+            . '<w:tblGrid><w:gridCol w:w="' . $logoW . '"/><w:gridCol w:w="' . $textW . '"/><w:gridCol w:w="' . $logoW . '"/></w:tblGrid>'
+            . '<w:tr>'
+            . $cell($logoW, $this->p([$logoRun], ['jc' => 'left', 'after' => 0]))
+            . $cell($textW, $text)
+            . $cell($logoW, $this->p([], ['after' => 0]))
+            . '</w:tr></w:tbl>';
+
+        // Paragraf kecil sesudah tabel (wajib di Word) + pemisah.
+        return $tbl . $this->p([], ['after' => 120]) . $separator;
     }
 
     /**
@@ -615,28 +667,36 @@ class TravelDocumentDocx
      *
      * @param array<string,mixed> $institution
      */
+          /**
+     * Run <w:drawing> berisi logo (inline). String kosong bila logo tidak ada/tidak valid.
+     *
+     * @param array<string,mixed> $institution
+     */
     private function logoDrawing(array $institution): string
     {
-        $path = trim((string) ($institution['logo_path'] ?? ''));
-        if ($path === '' && defined('FCPATH')) {
-            $path = FCPATH . 'assets/img/logo.png';
-        }
-        if ($path === '' || ! is_file($path) || ! is_readable($path)) {
+        $path = $this->resolveLogoPath((string) ($institution['logo_path'] ?? ''));
+
+        if ($path === '') {
+            log_message('warning', 'TravelDocumentDocx: logo tidak ditemukan untuk logo_path="'
+                . ($institution['logo_path'] ?? '') . '"');
+
             return '';
         }
 
         if (! isset($this->images[$path])) {
             $data = file_get_contents($path);
             $info = $data !== false ? @getimagesizefromstring($data) : false;
-            if (! $info || ! in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG], true) || $info[1] < 1) {
+            if (! $info || ! in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG], true) || $info[0] < 1 || $info[1] < 1) {
+                log_message('warning', 'TravelDocumentDocx: logo bukan PNG/JPEG valid: ' . $path);
+
                 return '';
             }
 
             $ext = $info[2] === IMAGETYPE_PNG ? 'png' : 'jpeg';
             $n   = count($this->images) + 1;
             $cy  = 900000;                                   // tinggi 2,5 cm (EMU)
-            $cx  = (int) round($cy * $info[0] / $info[1]);
-            $max = 857250;                                   // lebar maks. kolom logo (1350 twip)
+            $cx  = (int) round($cy * $info[0] / $info[1]);   // lebar mengikuti rasio aspek
+            $max = 857250;                                   // lebar maks. kolom logo
             if ($cx > $max) {
                 $cy = (int) round($cy * $max / $cx);
                 $cx = $max;
@@ -666,6 +726,47 @@ class TravelDocumentDocx
             . '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
     }
 
+    /**
+     * Mengubah logo_path (absolut/relatif) menjadi path file yang ada dan terbaca.
+     * Path relatif dicari di writable/, lalu public/. Kosong bila tidak ketemu.
+     */
+    private function resolveLogoPath(string $raw): string
+    {
+        $raw = trim($raw);
+        $candidates = [];
+
+        if ($raw === '') {
+            if (defined('FCPATH')) {
+                $candidates[] = FCPATH . 'assets/img/logo.png';
+            }
+        } elseif ($this->isAbsolutePath($raw)) {
+            $candidates[] = $raw;
+        } else {
+            $rel = ltrim(str_replace('\\', '/', $raw), '/');
+            if (defined('WRITEPATH')) {
+                $candidates[] = WRITEPATH . $rel;        // writable/uploads/branding/...
+            }
+            if (defined('FCPATH')) {
+                $candidates[] = FCPATH . $rel;           // public/uploads/branding/...
+            }
+            $candidates[] = '/var/www/html/writable/' . $rel;
+        }
+
+        foreach ($candidates as $c) {
+            if (is_file($c) && is_readable($c)) {
+                return $c;
+            }
+        }
+
+        return '';
+    }
+
+    private function isAbsolutePath(string $p): bool
+    {
+        return $p !== '' && ($p[0] === '/' || $p[0] === '\\' || (bool) preg_match('/^[A-Za-z]:[\\\\\/]/', $p));
+    }
+
+
     /** Relasi gambar untuk word/_rels/document.xml.rels. */
     private function imageRels(): string
     {
@@ -682,14 +783,25 @@ class TravelDocumentDocx
         return $this->p([$this->r($text, ['b' => true, 'sz' => 22])], ['before' => 260, 'after' => 120]);
     }
 
+    /**
+     * Baris "Label : isi" dengan titik dua sejajar memakai tab stop
+     * (sebelumnya str_pad, yang tidak lurus di font proporsional).
+     */
     private function kv(string $label, string $value): string
     {
         $value = trim($value);
 
-        return $this->p([
-            $this->r(str_pad($label, 30) . ': ', ['b' => true]),
-            $this->r($value !== '' ? $value : '—'),
-        ], ['after' => 60, 'ind' => 360]);
+        $pPr = '<w:pPr>'
+             . '<w:tabs><w:tab w:val="left" w:pos="4000"/></w:tabs>'
+             . '<w:spacing w:before="0" w:after="60" w:line="240" w:lineRule="auto"/>'
+             . '<w:ind w:left="4000" w:hanging="3640"/>'
+             . '</w:pPr>';
+
+        return '<w:p>' . $pPr
+            . $this->r($label, ['b' => true])
+            . '<w:r><w:tab/></w:r>'
+            . $this->r(': ' . ($value !== '' ? $value : '—'))
+            . '</w:p>';
     }
 
     private function multiline(string $text): string
@@ -856,7 +968,7 @@ class TravelDocumentDocx
     }
 
     /**
-     * @param array{b?:bool,i?:bool,sz?:int} $o sz dalam setengah poin (20 = 10pt)
+     * @param array{b?:bool,i?:bool,sz?:int,font?:string} $o sz dalam setengah poin (20 = 10pt)
      */
     private function r(string $text, array $o = []): string
     {

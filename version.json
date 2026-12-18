@@ -1,7 +1,16 @@
 {
-    "build": 96,
-    "name": "1.0.95",
+    "build": 97,
+    "name": "1.0.96",
     "releases": [
+        {
+            "build": 97,
+            "name": "1.0.96",
+            "version": "2026-12-18",
+            "notes": "Update template surat tugas",
+            "files": [
+                "app/Libraries/TravelDocumentDocx.php"
+            ]
+        },
         {
             "build": 96,
             "name": "1.0.95",
