@@ -1,7 +1,17 @@
 {
-    "build": 95,
-    "name": "1.0.94",
+    "build": 96,
+    "name": "1.0.95",
     "releases": [
+        {
+            "build": 96,
+            "name": "1.0.95",
+            "version": "2026-12-18",
+            "notes": "Update bug upload logo satker, update merapihkan printout surat tugas",
+            "files": [
+                "app/Controllers/InstitutionController.php",
+                "app/Libraries/TravelDocumentDocx.php"
+            ]
+        },
         {
             "build": 95,
             "name": "1.0.94",

@@ -7,7 +7,9 @@ use App\Models\EmployeeModel;
 use App\Models\InstitutionSettingModel;
 use CodeIgniter\Controller;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use CodeIgniter\HTTP\Files\UploadedFile;
 use Config\Database;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -21,15 +23,39 @@ use Throwable;
  * Kop dokumen hybrid (v1.0.64): letterhead_mode 'text' (default) memakai
  * teks+logo; 'image' memakai gambar kop penuh dari
  * writable/uploads/letterheads/ (disajikan lewat letterhead()).
+ *
+ * Perbaikan:
+ *  - Semua validasi (termasuk berkas) dilakukan SEBELUM operasi file.
+ *  - Berkas baru dipindah dulu, DB disimpan, BARU berkas lama dihapus.
+ *    Bila DB gagal, berkas baru dibersihkan (tidak ada file yatim / gambar rusak).
+ *  - Penyajian gambar memakai nosniff + CSP sandbox (SVG tidak bisa menjalankan script).
+ *  - Ekstensi berkas ditentukan dari MIME tervalidasi, bukan tebakan framework.
+ *  - ppk_employee_id dicek harus pegawai aktif.
  */
 class InstitutionController extends Controller
 {
     private const LOGO_DIR = 'uploads/branding';
     private const LOGO_MAX_KB = 2048;
-    private const LOGO_MIMES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
 
     private const LETTERHEAD_DIR = 'uploads/letterheads';
     private const LETTERHEAD_MAX_KB = 5120;
+
+    /** MIME gambar yang diizinkan => ekstensi tersimpan. */
+    private const IMAGE_MIMES = [
+        'image/png'     => 'png',
+        'image/jpeg'    => 'jpg',
+        'image/webp'    => 'webp',
+        'image/svg+xml' => 'svg',
+    ];
+
+    /** Ekstensi tersimpan => Content-Type saat disajikan. */
+    private const EXT_MIMES = [
+        'png'  => 'image/png',
+        'jpg'  => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'webp' => 'image/webp',
+        'svg'  => 'image/svg+xml',
+    ];
 
     public function index()
     {
@@ -133,6 +159,20 @@ class InstitutionController extends Controller
             'is_active'        => 1,
         ];
 
+        // --- PPK: harus pegawai aktif (kecuali tidak berubah dari nilai tersimpan) ---
+        if ($data['ppk_employee_id'] !== null
+            && $data['ppk_employee_id'] !== (int) ($existing['ppk_employee_id'] ?? 0)
+        ) {
+            $ppkOk = Database::connect()->table('employees')
+                ->where('id', $data['ppk_employee_id'])
+                ->where('is_active', 1)
+                ->countAllResults() > 0;
+            if (! $ppkOk) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'Pegawai PPK yang dipilih tidak ditemukan atau tidak aktif.');
+            }
+        }
+
         // Koordinat kantor: keduanya terisi atau keduanya kosong,
         // dalam rentang geografis sah.
         $latRaw = trim((string) $r->getPost('latitude'));
@@ -155,9 +195,6 @@ class InstitutionController extends Controller
             return redirect()->back()->withInput()
                 ->with('error', 'Tanggal berlaku akhir tidak boleh lebih awal dari tanggal mulai.');
         }
-
-        // --- Logo lama dipertahankan bila tidak ada upload/hapus baru.
-        $data['logo_path'] = $existing['logo_path'] ?? null;
 
         // --- URL API data pegawai (SIMTEPA): kosong = tombol import nonaktif.
         // Skema hanya http/https; valid_url sudah menyaring bentuk umum.
@@ -182,76 +219,84 @@ class InstitutionController extends Controller
             $data['active_year'] = $activeYear;
         }
 
-        // --- Kop dokumen (hybrid): mode + berkas dipertahankan kecuali diubah ---
+        // =====================================================================
+        // TAHAP 1 — Validasi berkas (BELUM menyentuh disk).
+        // =====================================================================
+        $logoFile = $r->getFile('logo');
+        $logoExt  = null;
+        $hasNewLogo = $logoFile && $logoFile->getError() !== UPLOAD_ERR_NO_FILE;
+        if ($hasNewLogo) {
+            $err = $this->checkImageUpload($logoFile, self::LOGO_MAX_KB, 'logo', $logoExt);
+            if ($err !== null) {
+                return redirect()->back()->withInput()->with('error', $err);
+            }
+        }
+
+        $lhFile = $r->getFile('letterhead');
+        $lhExt  = null;
+        $hasNewLetterhead = $lhFile && $lhFile->getError() !== UPLOAD_ERR_NO_FILE;
+        if ($hasNewLetterhead) {
+            $err = $this->checkImageUpload($lhFile, self::LETTERHEAD_MAX_KB, 'kop', $lhExt);
+            if ($err !== null) {
+                return redirect()->back()->withInput()->with('error', $err);
+            }
+        }
+
+        // =====================================================================
+        // TAHAP 2 — Tentukan keadaan akhir (path, mode) + daftar yang dihapus
+        // SETELAH DB sukses. Berkas lama dipertahankan bila tidak ada perubahan.
+        // =====================================================================
+        $oldLogo       = $existing['logo_path'] ?? null;
+        $oldLetterhead = $existing['letterhead_path'] ?? null;
+
+        $data['logo_path']       = $oldLogo;
+        $data['letterhead_path'] = $oldLetterhead;
+
         $letterheadMode = trim((string) ($r->getPost('letterhead_mode') ?? ''));
         $data['letterhead_mode'] = in_array($letterheadMode, ['text', 'image'], true)
             ? $letterheadMode
             : ((string) ($existing['letterhead_mode'] ?? 'text') ?: 'text');
-        $data['letterhead_path'] = $existing['letterhead_path'] ?? null;
+
+        $deleteAfterSave = []; // [['logo'|'letterhead', path], ...]
 
         if ($r->getPost('letterhead_remove')) {
-            $this->deleteLetterheadFile($data['letterhead_path'] ?? null);
+            $deleteAfterSave[] = ['letterhead', $oldLetterhead];
             $data['letterhead_path'] = null;
             $data['letterhead_mode'] = 'text';
         }
-
-        // --- Logo: hapus ---
         if ($r->getPost('logo_remove')) {
-            $this->deleteLogoFile($data['logo_path'] ?? null);
+            $deleteAfterSave[] = ['logo', $oldLogo];
             $data['logo_path'] = null;
         }
 
-        // --- Logo: upload baru (PNG/JPG/WebP/SVG, maks 2 MB, nama acak) ---
-        $file = $r->getFile('logo');
-        if ($file && $file->getError() !== UPLOAD_ERR_NO_FILE) {
-            if (! $file->isValid() || $file->hasMoved()) {
-                return redirect()->back()->withInput()->with('error', 'Berkas logo tidak valid.');
-            }
-            if ($file->getSizeByUnit('kb') > self::LOGO_MAX_KB) {
-                return redirect()->back()->withInput()->with('error', 'Ukuran logo melebihi 2 MB.');
-            }
-            $mime = (string) $file->getMimeType();
-            if (! in_array($mime, self::LOGO_MIMES, true)) {
-                return redirect()->back()->withInput()->with('error', 'Format logo harus PNG, JPG, WebP, atau SVG.');
+        // =====================================================================
+        // TAHAP 3 — Pindahkan berkas baru ke disk (dilacak untuk rollback).
+        // =====================================================================
+        $newFiles = []; // path absolut berkas baru, untuk dibersihkan bila gagal
+
+        try {
+            if ($hasNewLogo) {
+                $rel = $this->storeUpload($logoFile, self::LOGO_DIR, (string) $logoExt);
+                $newFiles[] = WRITEPATH . $rel;
+                if ($oldLogo && ! $r->getPost('logo_remove')) {
+                    $deleteAfterSave[] = ['logo', $oldLogo];
+                }
+                $data['logo_path'] = $rel;
             }
 
-            $dir = WRITEPATH . self::LOGO_DIR;
-            if (! is_dir($dir)) {
-                @mkdir($dir, 0755, true);
+            if ($hasNewLetterhead) {
+                $rel = $this->storeUpload($lhFile, self::LETTERHEAD_DIR, (string) $lhExt);
+                $newFiles[] = WRITEPATH . $rel;
+                if ($oldLetterhead && ! $r->getPost('letterhead_remove')) {
+                    $deleteAfterSave[] = ['letterhead', $oldLetterhead];
+                }
+                $data['letterhead_path'] = $rel;
+                $data['letterhead_mode'] = 'image';
             }
-
-            $newName = $file->getRandomName();
-            $file->move($dir, $newName);
-
-            $this->deleteLogoFile($data['logo_path'] ?? null);
-            $data['logo_path'] = self::LOGO_DIR . '/' . $newName;
-        }
-
-        // --- Kop image: upload baru (PNG/JPG/WebP/SVG, maks 5 MB, nama acak) ---
-        $lhFile = $r->getFile('letterhead');
-        if ($lhFile && $lhFile->getError() !== UPLOAD_ERR_NO_FILE) {
-            if (! $lhFile->isValid() || $lhFile->hasMoved()) {
-                return redirect()->back()->withInput()->with('error', 'Berkas kop tidak valid.');
-            }
-            if ($lhFile->getSizeByUnit('kb') > self::LETTERHEAD_MAX_KB) {
-                return redirect()->back()->withInput()->with('error', 'Ukuran kop melebihi 5 MB.');
-            }
-            $lhMime = (string) $lhFile->getMimeType();
-            if (! in_array($lhMime, self::LOGO_MIMES, true)) {
-                return redirect()->back()->withInput()->with('error', 'Format kop harus PNG, JPG, WebP, atau SVG.');
-            }
-
-            $lhDir = WRITEPATH . self::LETTERHEAD_DIR;
-            if (! is_dir($lhDir)) {
-                @mkdir($lhDir, 0755, true);
-            }
-
-            $lhName = $lhFile->getRandomName();
-            $lhFile->move($lhDir, $lhName);
-
-            $this->deleteLetterheadFile($data['letterhead_path'] ?? null);
-            $data['letterhead_path'] = self::LETTERHEAD_DIR . '/' . $lhName;
-            $data['letterhead_mode'] = 'image';
+        } catch (Throwable $e) {
+            $this->cleanupFiles($newFiles);
+            log_message('error', 'Institution upload gagal: ' . $e->getMessage());
+            return redirect()->back()->withInput()->with('error', 'Gagal menyimpan berkas unggahan.');
         }
 
         // Mode image wajib berkas; tanpa berkas paksa kembali ke teks agar tidak kosong.
@@ -259,6 +304,9 @@ class InstitutionController extends Controller
             $data['letterhead_mode'] = 'text';
         }
 
+        // =====================================================================
+        // TAHAP 4 — Simpan ke DB. Gagal => buang berkas baru, berkas lama utuh.
+        // =====================================================================
         try {
             if ($existing) {
                 $model->update((int) $existing['id'], $data);
@@ -269,8 +317,20 @@ class InstitutionController extends Controller
                 $action   = 'institution.create';
             }
         } catch (Throwable $e) {
+            $this->cleanupFiles($newFiles);
             log_message('error', 'Institution update gagal: ' . $e->getMessage());
             return redirect()->back()->withInput()->with('error', 'Gagal menyimpan pengaturan satker.');
+        }
+
+        // =====================================================================
+        // TAHAP 5 — DB sukses: sekarang aman menghapus berkas lama.
+        // =====================================================================
+        foreach ($deleteAfterSave as [$type, $p]) {
+            if ($type === 'logo') {
+                $this->deleteLogoFile($p);
+            } else {
+                $this->deleteLetterheadFile($p);
+            }
         }
 
         AuditLog::record($action, 'institution_setting', $targetId, [
@@ -296,77 +356,156 @@ class InstitutionController extends Controller
     /**
      * Sajikan logo satker dari writable/ (publik baca, tidak dieksekusi PHP).
      * Didaftarkan tanpa login agar bisa tampil di halaman login.
+     *
+     * Catatan: pastikan institution_logo_url() menambahkan versi, mis.
+     * ?v=<filemtime>, agar cache 1 hari tidak menampilkan logo lama.
      */
     public function logo()
     {
         helper(['url']);
 
-        $row  = institution_setting();
-        $path = $row['logo_path'] ?? null;
+        $row = institution_setting();
 
-        if (! $path) {
-            throw PageNotFoundException::forPageNotFound('Logo belum diatur.');
-        }
-
-        // Hanya basename di folder branding yang diizinkan (anti traversal).
-        $file = WRITEPATH . self::LOGO_DIR . '/' . basename((string) $path);
-
-        if (! is_file($file)) {
-            throw PageNotFoundException::forPageNotFound('Berkas logo tidak ditemukan.');
-        }
-
-        $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-        $mimes = [
-            'png'  => 'image/png',
-            'jpg'  => 'image/jpeg',
-            'jpeg' => 'image/jpeg',
-            'webp' => 'image/webp',
-            'svg'  => 'image/svg+xml',
-        ];
-
-        $mime = $mimes[$ext] ?? 'application/octet-stream';
-
-        return $this->response
-            ->setHeader('Content-Type', $mime)
-            ->setHeader('Cache-Control', 'public, max-age=86400')
-            ->setBody((string) file_get_contents($file));
+        return $this->serveImage(
+            self::LOGO_DIR,
+            $row['logo_path'] ?? null,
+            'Logo belum diatur.',
+            'Berkas logo tidak ditemukan.',
+            'public, max-age=86400'
+        );
     }
 
     /**
      * Sajikan pratinjau kop image dari writable/uploads/letterheads/.
      * Hanya untuk pratinjau Pengaturan (route publik agar <img> bisa
-     * memuatnya tanpa sesi tambahan; berkas kop bukan rahasia).
+     * memuatnya tanpa sesi tambahan; berkas kop bukan rahasia —
+     * jangan taruh tanda tangan/stempel asli di gambar kop).
      */
     public function letterhead()
     {
         helper(['url']);
 
-        $row  = institution_setting();
-        $path = $row['letterhead_path'] ?? null;
+        $row = institution_setting();
 
-        if (! $path) {
-            throw PageNotFoundException::forPageNotFound('Kop image belum diatur.');
+        return $this->serveImage(
+            self::LETTERHEAD_DIR,
+            $row['letterhead_path'] ?? null,
+            'Kop image belum diatur.',
+            'Berkas kop tidak ditemukan.',
+            'private, max-age=3600'
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Helper berkas
+    // -------------------------------------------------------------------------
+
+    /**
+     * Validasi unggahan gambar tanpa memindahkannya.
+     * Mengembalikan pesan error, atau null bila sah (ekstensi aman lewat $ext).
+     */
+    private function checkImageUpload(UploadedFile $file, int $maxKb, string $label, ?string &$ext): ?string
+    {
+        $ext = null;
+
+        if (! $file->isValid() || $file->hasMoved()) {
+            return 'Berkas ' . $label . ' tidak valid.';
+        }
+        if ($file->getSizeByUnit('kb') > $maxKb) {
+            return 'Ukuran ' . $label . ' melebihi ' . ($maxKb / 1024) . ' MB.';
         }
 
-        $file = WRITEPATH . self::LETTERHEAD_DIR . '/' . basename((string) $path);
+        $ext = $this->detectImageExt($file);
+        if ($ext === null) {
+            return 'Format ' . $label . ' harus PNG, JPG, WebP, atau SVG.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Tentukan ekstensi aman dari MIME hasil finfo. Untuk SVG, finfo kadang
+     * mengembalikan text/plain atau text/xml, jadi dicek juga ekstensi klien
+     * dan keberadaan tag <svg>.
+     */
+    private function detectImageExt(UploadedFile $file): ?string
+    {
+        $mime = strtolower((string) $file->getMimeType());
+
+        if (isset(self::IMAGE_MIMES[$mime])) {
+            return self::IMAGE_MIMES[$mime];
+        }
+
+        if (in_array($mime, ['text/plain', 'text/xml', 'application/xml'], true)
+            && strtolower((string) $file->getClientExtension()) === 'svg'
+        ) {
+            $head = (string) @file_get_contents($file->getTempName(), false, null, 0, 65536);
+            if (stripos($head, '<svg') !== false) {
+                return 'svg';
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Pindahkan unggahan ke writable/<relDir>/ dengan nama acak + ekstensi
+     * tervalidasi. Mengembalikan path relatif terhadap WRITEPATH.
+     *
+     * @throws RuntimeException
+     */
+    private function storeUpload(UploadedFile $file, string $relDir, string $ext): string
+    {
+        $dir = WRITEPATH . $relDir;
+
+        if (! is_dir($dir) && ! @mkdir($dir, 0755, true) && ! is_dir($dir)) {
+            throw new RuntimeException('Folder tujuan tidak dapat dibuat: ' . $relDir);
+        }
+        if (! is_writable($dir)) {
+            throw new RuntimeException('Folder tujuan tidak dapat ditulis: ' . $relDir);
+        }
+
+        $name = bin2hex(random_bytes(16)) . '.' . $ext;
+        $file->move($dir, $name);
+
+        return $relDir . '/' . $name;
+    }
+
+    /** @param list<string> $absolutePaths */
+    private function cleanupFiles(array $absolutePaths): void
+    {
+        foreach ($absolutePaths as $p) {
+            if (is_file($p)) {
+                @unlink($p);
+            }
+        }
+    }
+
+    /**
+     * Sajikan gambar dari writable/ dengan header pengaman.
+     * - Hanya basename di folder yang ditentukan (anti traversal).
+     * - nosniff + CSP sandbox: SVG yang dibuka langsung tidak bisa menjalankan script.
+     */
+    private function serveImage(string $relDir, ?string $path, string $msgNotSet, string $msgMissing, string $cacheControl)
+    {
+        if (! $path) {
+            throw PageNotFoundException::forPageNotFound($msgNotSet);
+        }
+
+        $file = WRITEPATH . $relDir . '/' . basename($path);
 
         if (! is_file($file)) {
-            throw PageNotFoundException::forPageNotFound('Berkas kop tidak ditemukan.');
+            throw PageNotFoundException::forPageNotFound($msgMissing);
         }
 
-        $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-        $mimes = [
-            'png'  => 'image/png',
-            'jpg'  => 'image/jpeg',
-            'jpeg' => 'image/jpeg',
-            'webp' => 'image/webp',
-            'svg'  => 'image/svg+xml',
-        ];
-        $mime = $mimes[$ext] ?? 'application/octet-stream';
+        $ext  = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+        $mime = self::EXT_MIMES[$ext] ?? 'application/octet-stream';
 
         return $this->response
             ->setHeader('Content-Type', $mime)
-            ->setHeader('Cache-Control', 'private, max-age=3600')
+            ->setHeader('X-Content-Type-Options', 'nosniff')
+            ->setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox")
+            ->setHeader('Cache-Control', $cacheControl)
             ->setBody((string) file_get_contents($file));
     }
 

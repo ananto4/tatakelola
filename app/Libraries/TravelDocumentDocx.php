@@ -2,7 +2,6 @@
 
 namespace App\Libraries;
 
-
 /**
  * Dokumen Word (.docx): Surat Tugas dan SPPD.
  *
@@ -20,6 +19,19 @@ namespace App\Libraries;
  */
 class TravelDocumentDocx
 {
+    /** Teks bawaan Mengingat (satu butir per baris). Sesuaikan dengan dasar hukum instansi Anda. */
+    private const DEFAULT_REMEMBERING = "Undang-Undang Nomor 20 Tahun 2023 tentang Aparatur Sipil Negara;\n"
+        . "Peraturan perundang-undangan yang mengatur perjalanan dinas dalam negeri bagi pejabat negara, pegawai negeri, dan pegawai tidak tetap;\n"
+        . "Daftar Isian Pelaksanaan Anggaran (DIPA) yang berlaku pada tahun anggaran berjalan;";
+
+    /** Font kop surat. Ganti bila instansi memakai font lain (mis. 'Times New Roman'). */
+    private const KOP_FONT = 'Bookman Old Style';
+
+    /** Logo yang dipakai dokumen ini: path => data gambar & relasi. */
+    private array $images = [];
+
+    private int $drawingId = 0;
+
     public static function formatDate(?string $ymd): string
     {
         return LeaveFormDocx::formatDate($ymd);
@@ -46,6 +58,23 @@ class TravelDocumentDocx
         // Judul & nomor (tanggal dipindah ke blok tanda tangan: "Dikeluarkan di / Pada tanggal")
         $body .= $this->p([$this->r('SURAT TUGAS', ['b' => true, 'sz' => 26])], ['jc' => 'center', 'after' => 60]);
         $body .= $this->p([$this->r('Nomor: ' . $this->dash((string) ($order['st_number'] ?? '')))], ['jc' => 'center', 'after' => 300]);
+
+        // Menimbang & Mengingat: pakai isi field bila ada, selain itu teks bawaan
+        $considering = trim((string) ($order['st_considering'] ?? ''));
+        if ($considering === '') {
+            $purposeText = trim((string) ($order['purpose'] ?? ''));
+            $considering = $purposeText !== ''
+                ? 'bahwa untuk ' . lcfirst($purposeText) . ', perlu menugaskan pegawai yang namanya tercantum dalam surat tugas ini;'
+                : 'bahwa dalam rangka kelancaran pelaksanaan tugas dan fungsi, perlu menugaskan pegawai yang namanya tercantum dalam surat tugas ini;';
+        }
+
+        $remembering = trim((string) ($order['st_remembering'] ?? ''));
+        if ($remembering === '') {
+            $remembering = self::DEFAULT_REMEMBERING;
+        }
+
+        $body .= $this->clauseBlock('Menimbang', $considering, 'alpha');
+        $body .= $this->clauseBlock('Mengingat', $remembering, 'number');
 
         // Kalimat pembuka: jabatan penandatangan, fallback "Ketua {instansi}" / "Pimpinan"
         $instName = trim((string) ($institution['name'] ?? ''));
@@ -77,10 +106,10 @@ class TravelDocumentDocx
         if ($eventPlace === '') {
             $eventPlace = trim((string) ($order['destination_text'] ?? ''));
         }
-        $body .= $this->kv('Hari/Tanggal', trim($this->dayName($eventDateRaw) . ', ' . self::formatDate($eventDateRaw), ', '));
-        $body .= $this->kv('Waktu', (string) ($order['event_time'] ?? ''));
-        $body .= $this->kv('Tempat', $eventPlace);
-        $body .= $this->kv('Acara', (string) ($order['event_name'] ?? ''));
+        $body .= $this->labelLine('Hari/Tanggal', trim($this->dayName($eventDateRaw) . ', ' . self::formatDate($eventDateRaw), ', '));
+        $body .= $this->labelLine('Waktu', (string) ($order['event_time'] ?? ''));
+        $body .= $this->labelLine('Tempat', $eventPlace);
+        $body .= $this->labelLine('Acara', (string) ($order['event_name'] ?? ''));
 
         // Lama perjalanan (terbilang)
         $depRaw = (string) ($order['departure_date'] ?? '');
@@ -142,6 +171,7 @@ class TravelDocumentDocx
 
         return $this->buildDoc($this->kopBlock($institution) . $body);
     }
+
     /**
      * @param array<string,mixed> $sppd baris sppds bergabung
      * @param array<string,mixed> $order travel_orders (untuk nomor ST)
@@ -172,6 +202,81 @@ class TravelDocumentDocx
     // ------------------------------------------------------------------ blok
 
     /**
+     * Blok "Menimbang"/"Mengingat": label, titik dua, lalu butir berhuruf/bernomor
+     * dengan hanging indent. $raw dipisah per baris.
+     */
+    private function clauseBlock(string $label, string $raw, string $style = 'number'): string
+    {
+        $lines = [];
+        foreach (preg_split('/\R/', trim($raw)) as $line) {
+            $line = trim($line);
+            if ($line !== '') {
+                $lines[] = $line;
+            }
+        }
+        if (! $lines) {
+            return '';
+        }
+
+        $tab  = '<w:r><w:tab/></w:r>';
+        $out  = '';
+        $last = count($lines) - 1;
+
+        foreach ($lines as $i => $line) {
+            $marker = $style === 'alpha' ? chr(97 + $i) . '.' : ($i + 1) . '.';
+            $after  = $i === $last ? 200 : 60;
+
+            $pPr = '<w:pPr>'
+                 . '<w:tabs>'
+                 . '<w:tab w:val="left" w:pos="1700"/>'
+                 . '<w:tab w:val="left" w:pos="1950"/>'
+                 . '<w:tab w:val="left" w:pos="2400"/>'
+                 . '</w:tabs>'
+                 . '<w:spacing w:before="0" w:after="' . $after . '"/>'
+                 . '<w:ind w:left="2400" w:hanging="2400"/>'
+                 . '<w:jc w:val="both"/>'
+                 . '</w:pPr>';
+
+            if ($i === 0) {
+                // Menimbang <tab> : <tab> a. <tab> isi
+                $runs = $this->r($label) . $tab . $this->r(':') . $tab
+                      . $this->r($marker) . $tab . $this->r($line);
+            } else {
+                // <tab><tab> b. <tab> isi
+                $runs = $tab . $tab . $this->r($marker) . $tab . $this->r($line);
+            }
+
+            $out .= '<w:p>' . $pPr . $runs . '</w:p>';
+        }
+
+        return $out;
+    }
+
+    /**
+     * Baris "Label : isi" dengan titik dua sejajar (kolom sama dengan clauseBlock).
+     * Teks panjang yang membungkus tetap rata di kolom isi (hanging indent).
+     */
+    private function labelLine(string $label, string $value, bool $last = false): string
+    {
+        $value = trim($value);
+        $tab   = '<w:r><w:tab/></w:r>';
+
+        $pPr = '<w:pPr>'
+             . '<w:tabs>'
+             . '<w:tab w:val="left" w:pos="1700"/>'
+             . '<w:tab w:val="left" w:pos="2400"/>'
+             . '</w:tabs>'
+             . '<w:spacing w:before="0" w:after="' . ($last ? 200 : 60) . '"/>'
+             . '<w:ind w:left="2400" w:hanging="2400"/>'
+             . '</w:pPr>';
+
+        return '<w:p>' . $pPr
+            . $this->r($label) . $tab . $this->r(':') . $tab
+            . $this->r($value !== '' ? $value : '—')
+            . '</w:p>';
+    }
+
+    /**
      * @param array<string,mixed> $sppd
      * @param array<string,mixed> $order
      * @param array{name:string,address:string,city:string} $institution
@@ -182,7 +287,7 @@ class TravelDocumentDocx
         $body .= $this->p([$this->r('SURAT PERINTAH PERJALANAN DINAS', ['b' => true, 'sz' => 26])], ['jc' => 'center', 'after' => 60]);
         $body .= $this->p([$this->r('(SPPD)', ['b' => true, 'sz' => 22])], ['jc' => 'center', 'after' => 200]);
         $body .= $this->p([$this->r('Nomor: ' . $this->dash((string) ($sppd['sppd_number'] ?? '')))], ['jc' => 'center', 'after' => 200]);
-        $body .= $this->p([$this->r('Surat Tugas terkait: ' . $this->dash(trim((string) ($order['st_number'] ?? '') . ' tanggal ' . self::formatDate((string) ($order['st_date'] ?? '')))) )], ['jc' => 'center', 'after' => 300]);
+        $body .= $this->p([$this->r('Surat Tugas terkait: ' . $this->dash(trim((string) ($order['st_number'] ?? '') . ' tanggal ' . self::formatDate((string) ($order['st_date'] ?? '')))))], ['jc' => 'center', 'after' => 300]);
 
         $body .= $this->h('I. Pejabat yang Berwenang Memberi Perintah');
         $body .= $this->kv('Nama', (string) ($sppd['sppd_signature_name'] ?? ''));
@@ -237,16 +342,16 @@ class TravelDocumentDocx
      */
     private function sppdSecondSheet(array $sppd): string
     {
-        $origin = (string) ($sppd['origin_text'] ?? '');
+        $origin      = (string) ($sppd['origin_text'] ?? '');
         $destination = (string) ($sppd['destination_text'] ?? '');
-        $departure = self::formatDate((string) ($sppd['departure_date'] ?? ''));
-        $return = self::formatDate((string) ($sppd['return_date'] ?? ''));
+        $departure   = self::formatDate((string) ($sppd['departure_date'] ?? ''));
+        $return      = self::formatDate((string) ($sppd['return_date'] ?? ''));
 
         $position = (string) ($sppd['sppd_signature_position'] ?? '');
-        $name = (string) ($sppd['sppd_signature_name'] ?? '');
-        $nip = (string) ($sppd['sppd_signature_nip'] ?? '');
-        $officer = $this->sheetSignature($position, $name, $nip);
-        $blank = $this->sheetSignature('Kepala', '', '');
+        $name     = (string) ($sppd['sppd_signature_name'] ?? '');
+        $nip      = (string) ($sppd['sppd_signature_nip'] ?? '');
+        $officer  = $this->sheetSignature($position, $name, $nip);
+        $blank    = $this->sheetSignature('Kepala', '', '');
 
         $xml = $this->p([$this->r('Lembar II', ['sz' => 18])], ['jc' => 'right', 'after' => 0]);
         $xml .= $this->p([$this->r('SPPD Nomor: ' . $this->dash((string) ($sppd['sppd_number'] ?? '')), ['sz' => 18])], ['jc' => 'right', 'after' => 80]);
@@ -337,9 +442,9 @@ class TravelDocumentDocx
     /** Blok tanda tangan di dalam sel. Nama/NIP kosong menjadi titik-titik. */
     private function sheetSignature(string $position, string $name, string $nip): string
     {
-        $style = ['sz' => 18];
+        $style  = ['sz' => 18];
         $center = ['jc' => 'center', 'after' => 0];
-        $name = trim($name) !== '' ? $name : '..........................................';
+        $name   = trim($name) !== '' ? $name : '..........................................';
 
         $xml = $this->p([$this->r($position, $style)], $center);
         $xml .= str_repeat($this->p([$this->r('', $style)], $center), 3);
@@ -382,11 +487,11 @@ class TravelDocumentDocx
      */
     private function costSection(array $sppd): string
     {
-        $daily    = $sppd['cost_daily'] ?? null;
-        $lodging  = $sppd['cost_lodging'] ?? null;
-        $trans    = $sppd['cost_transport'] ?? null;
-        $other    = $sppd['cost_other'] ?? null;
-        $any      = (float) ($daily ?? 0) > 0 || (float) ($lodging ?? 0) > 0 || (float) ($trans ?? 0) > 0 || (float) ($other ?? 0) > 0;
+        $daily   = $sppd['cost_daily'] ?? null;
+        $lodging = $sppd['cost_lodging'] ?? null;
+        $trans   = $sppd['cost_transport'] ?? null;
+        $other   = $sppd['cost_other'] ?? null;
+        $any     = (float) ($daily ?? 0) > 0 || (float) ($lodging ?? 0) > 0 || (float) ($trans ?? 0) > 0 || (float) ($other ?? 0) > 0;
 
         if (! $any) {
             return '';
@@ -459,31 +564,117 @@ class TravelDocumentDocx
     }
 
     /**
-     * @param array{name:string,address:string,city:string} $institution
+     * Kop surat: logo di kiri, nama instansi bertingkat (tebal, tengah),
+     * alamat (kecil), lalu garis pemisah. Tanpa logo, teks tampil penuh di tengah.
+     *
+     * $institution: parent_n3, parent_n2, parent_n1, name, address (boleh banyak baris),
+     * logo_path (path file PNG/JPEG; bila kosong dicoba FCPATH . 'assets/img/logo.png').
+     *
+     * @param array<string,mixed> $institution
      */
     private function kopBlock(array $institution): string
     {
-        $name = trim((string) ($institution['name'] ?? ''));
-        $parentN2 = trim((string) ($institution['parent_n2'] ?? ''));
-        $parentN1 = trim((string) ($institution['parent_n1'] ?? ''));
-        $addr = trim((string) ($institution['address'] ?? ''));
+        $font = self::KOP_FONT;
 
-        $o = '';
-        if ($parentN2 !== '') {
-            $o .= $this->p([$this->r(mb_strtoupper($parentN2), ['b' => true, 'sz' => 28])], ['jc' => 'center', 'after' => 40]);
+        $text = '';
+        foreach (['parent_n3', 'parent_n2', 'parent_n1', 'name'] as $key) {
+            $v = trim((string) ($institution[$key] ?? ''));
+            if ($v !== '') {
+                $text .= $this->p([$this->r(mb_strtoupper($v), ['b' => true, 'sz' => 28, 'font' => $font])], ['jc' => 'center', 'after' => 0]);
+            }
         }
-        if ($parentN1 !== '') {
-            $o .= $this->p([$this->r(mb_strtoupper($parentN1), ['b' => true, 'sz' => 28])], ['jc' => 'center', 'after' => 40]);
+        foreach (preg_split('/\R/u', trim((string) ($institution['address'] ?? ''))) ?: [] as $line) {
+            $line = trim($line);
+            if ($line !== '') {
+                $text .= $this->p([$this->r($line, ['sz' => 20, 'font' => $font])], ['jc' => 'center', 'after' => 0]);
+            }
         }
-        if ($name !== '') {
-            $o .= $this->p([$this->r(mb_strtoupper($name), ['b' => true, 'sz' => 28])], ['jc' => 'center', 'after' => 40]);
+
+        $logo = $this->logoDrawing($institution);
+        if ($logo === '') {
+            $o = $text;
+        } else {
+            $o = '<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblLayout w:type="fixed"/>'
+                . '<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr>'
+                . '<w:tblGrid><w:gridCol w:w="1500"/><w:gridCol w:w="8138"/></w:tblGrid><w:tr>'
+                . '<w:tc><w:tcPr><w:tcW w:w="1500" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'
+                . '<w:p><w:pPr><w:jc w:val="left"/></w:pPr>' . $logo . '</w:p></w:tc>'
+                . '<w:tc><w:tcPr><w:tcW w:w="8138" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>' . $text . '</w:tc>'
+                . '</w:tr></w:tbl>';
         }
-        if ($addr !== '') {
-            $o .= $this->p([$this->r($addr, ['sz' => 20])], ['jc' => 'center', 'after' => 200]);
-        }
-        $o .= $this->p([$this->r('— — —', ['sz' => 20])], ['jc' => 'center', 'after' => 300]);
+
+        // Garis pemisah kop (border bawah paragraf kosong)
+        $o .= '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="18" w:space="1" w:color="000000"/></w:pBdr>'
+            . '<w:spacing w:before="0" w:after="300"/></w:pPr></w:p>';
 
         return $o;
+    }
+
+    /**
+     * Run <w:drawing> berisi logo (inline). String kosong bila logo tidak ada/tidak valid.
+     *
+     * @param array<string,mixed> $institution
+     */
+    private function logoDrawing(array $institution): string
+    {
+        $path = trim((string) ($institution['logo_path'] ?? ''));
+        if ($path === '' && defined('FCPATH')) {
+            $path = FCPATH . 'assets/img/logo.png';
+        }
+        if ($path === '' || ! is_file($path) || ! is_readable($path)) {
+            return '';
+        }
+
+        if (! isset($this->images[$path])) {
+            $data = file_get_contents($path);
+            $info = $data !== false ? @getimagesizefromstring($data) : false;
+            if (! $info || ! in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG], true) || $info[1] < 1) {
+                return '';
+            }
+
+            $ext = $info[2] === IMAGETYPE_PNG ? 'png' : 'jpeg';
+            $n   = count($this->images) + 1;
+            $cy  = 900000;                                   // tinggi 2,5 cm (EMU)
+            $cx  = (int) round($cy * $info[0] / $info[1]);
+            $max = 857250;                                   // lebar maks. kolom logo (1350 twip)
+            if ($cx > $max) {
+                $cy = (int) round($cy * $max / $cx);
+                $cx = $max;
+            }
+
+            $this->images[$path] = [
+                'rid'  => 'rId' . ($n + 1),
+                'file' => 'media/logo' . $n . '.' . $ext,
+                'data' => $data,
+                'cx'   => $cx,
+                'cy'   => $cy,
+            ];
+        }
+
+        $img = $this->images[$path];
+        $id  = ++$this->drawingId;
+        $ext = '<a:ext cx="' . $img['cx'] . '" cy="' . $img['cy'] . '"/>';
+
+        return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+            . '<wp:extent cx="' . $img['cx'] . '" cy="' . $img['cy'] . '"/>'
+            . '<wp:docPr id="' . $id . '" name="Logo ' . $id . '"/>'
+            . '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+            . '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            . '<pic:pic><pic:nvPicPr><pic:cNvPr id="' . $id . '" name="logo"/><pic:cNvPicPr/></pic:nvPicPr>'
+            . '<pic:blipFill><a:blip r:embed="' . $img['rid'] . '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+            . '<pic:spPr><a:xfrm><a:off x="0" y="0"/>' . $ext . '</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+            . '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+    }
+
+    /** Relasi gambar untuk word/_rels/document.xml.rels. */
+    private function imageRels(): string
+    {
+        $x = '';
+        foreach ($this->images as $img) {
+            $x .= '<Relationship Id="' . $img['rid'] . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="' . $img['file'] . '"/>';
+        }
+
+        return $x;
     }
 
     private function h(string $text): string
@@ -498,7 +689,7 @@ class TravelDocumentDocx
         return $this->p([
             $this->r(str_pad($label, 30) . ': ', ['b' => true]),
             $this->r($value !== '' ? $value : '—'),
-        ], ['after' => 60, 'indent' => 360]);
+        ], ['after' => 60, 'ind' => 360]);
     }
 
     private function multiline(string $text): string
@@ -562,6 +753,7 @@ class TravelDocumentDocx
 
         return (string) $n; // di atas 99 hari jarang dipakai
     }
+
     private function durationDays(string $from, string $to): ?int
     {
         $a = strtotime($from);
@@ -590,7 +782,11 @@ class TravelDocumentDocx
             . '<w:pgMar w:top="737" w:right="1134" w:bottom="680" w:left="1134" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>';
 
         $document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+            . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+            . ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+            . ' xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"'
+            . ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+            . ' xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>'
             . $body . $sect . '</w:body></w:document>';
 
         $files = [
@@ -600,17 +796,37 @@ class TravelDocumentDocx
             'word/styles.xml'              => $this->styles(),
             'word/document.xml'            => $document,
         ];
+        foreach ($this->images as $img) {
+            $files['word/' . $img['file']] = $img['data'];
+        }
 
-        return $this->zip($files);
+        $zip = $this->zip($files);
+
+        // Kosongkan agar instance yang dipakai ulang tidak membawa logo dokumen sebelumnya
+        $this->images    = [];
+        $this->drawingId = 0;
+
+        return $zip;
     }
 
     /**
-     * @param array<int,array<string,mixed>> $runs
+     * @param array<int,string> $runs
      * @param array<string,mixed> $opts before/after (twip), ind (left indent twip), jc, tabs
      */
     private function p(array $runs, array $opts = []): string
     {
         $pr = '';
+
+        // Urutan elemen pPr sesuai skema OOXML: tabs, spacing, ind, jc
+        if (isset($opts['tabs']) && is_array($opts['tabs'])) {
+            $tabs = '';
+            foreach ($opts['tabs'] as $tab) {
+                $tabs .= '<w:tab w:val="left" w:pos="' . (int) $tab . '"/>';
+            }
+            if ($tabs !== '') {
+                $pr .= '<w:tabs>' . $tabs . '</w:tabs>';
+            }
+        }
 
         $spacing = '';
         if (isset($opts['before'])) {
@@ -623,22 +839,12 @@ class TravelDocumentDocx
             $pr .= '<w:spacing' . $spacing . ' w:line="240" w:lineRule="auto"/>';
         }
 
-        if (isset($opts['jc'])) {
-            $pr .= '<w:jc w:val="' . htmlspecialchars((string) $opts['jc'], ENT_QUOTES, 'UTF-8') . '"/>';
-        }
-
         if (isset($opts['ind'])) {
             $pr .= '<w:ind w:left="' . (int) $opts['ind'] . '"/>';
         }
 
-        if (isset($opts['tabs']) && is_array($opts['tabs'])) {
-            $tabs = '';
-            foreach ($opts['tabs'] as $tab) {
-                $tabs .= '<w:tab w:val="left" w:pos="' . (int) $tab . '"/>';
-            }
-            if ($tabs !== '') {
-                $pr .= '<w:tabs>' . $tabs . '</w:tabs>';
-            }
+        if (isset($opts['jc'])) {
+            $pr .= '<w:jc w:val="' . htmlspecialchars((string) $opts['jc'], ENT_QUOTES, 'UTF-8') . '"/>';
         }
 
         $inner = '';
@@ -655,6 +861,10 @@ class TravelDocumentDocx
     private function r(string $text, array $o = []): string
     {
         $pr = '';
+        if (! empty($o['font'])) {
+            $f = htmlspecialchars((string) $o['font'], ENT_XML1 | ENT_QUOTES, 'UTF-8');
+            $pr .= '<w:rFonts w:ascii="' . $f . '" w:hAnsi="' . $f . '" w:cs="' . $f . '" w:eastAsia="' . $f . '"/>';
+        }
         if (! empty($o['b'])) {
             $pr .= '<w:b/>';
         }
@@ -687,7 +897,9 @@ class TravelDocumentDocx
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-            . '<Default Extension="xml" ContentType="application/xml"/>' . "\n"
+            . '<Default Extension="xml" ContentType="application/xml"/>'
+            . '<Default Extension="png" ContentType="image/png"/>'
+            . '<Default Extension="jpeg" ContentType="image/jpeg"/>'
             . '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
             . '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
             . '</Types>';
@@ -705,8 +917,8 @@ class TravelDocumentDocx
     {
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+            . $this->imageRels()
             . '</Relationships>';
     }
 

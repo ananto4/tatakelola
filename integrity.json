@@ -1,6 +1,6 @@
 {
-    "build": 95,
-    "name": "1.0.94",
+    "build": 96,
+    "name": "1.0.95",
     "files": {
         ".gitignore": "3daeeca1fcafffb85099ab03b3efc4a1d93e65f87d35568ea4c807610c658f11",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -83,7 +83,7 @@
         "app/Controllers/HolidayController.php": "c6dee17ec7252cf9adcaee9e86f506aafa9b62acd3b75c4a7791047a0334e141",
         "app/Controllers/Home.php": "0e01c4ad98c834a6366b283a92c559873eb5fbce6c5cf902412eb5d8e54c92a9",
         "app/Controllers/InstallController.php": "15318f042249daf374010a61bd70a0144b54d908b3334995fe2765833e947967",
-        "app/Controllers/InstitutionController.php": "dc40289ed014f367666cf18e6bf66dfecff0c01abecce2fe5c2e48440312e80c",
+        "app/Controllers/InstitutionController.php": "c206871c529ef78fd2b88978061b52eab46400dcb1302e003fa18440bfd39e94",
         "app/Controllers/LeaveController.php": "f91eada9fd43feb0d3d32a49afb5cab2fe215d9c20aa2532464d5008b1f0370d",
         "app/Controllers/LeavePermitController.php": "3fe39f46cb0905adfda099dd0b0e7901a841a0fd2ba7c00618e0a61af2fd83ba",
         "app/Controllers/LeaveTypeController.php": "5b3c2e2a4f7c005c142e7a481efab050c4768edee2747bae9a84b459ce43c9a5",
@@ -210,7 +210,7 @@
         "app/Libraries/StockSampleData.php": "7f39de35f375415d486262f3b5c4e95e9c5d4b155f190018661b56a8fce2c708",
         "app/Libraries/StockService.php": "059683a703e3d040c50fbb7cf5d7eed4b1fc353654596717b6fc33049ee06deb",
         "app/Libraries/TanggalMerahClient.php": "88f6329c117e0bec784a858cfaf13ca5dd0b33cfc16133bf005cd32d178118f9",
-        "app/Libraries/TravelDocumentDocx.php": "915cbe120d5936974687ed0f77d91646b19b3b57cef29fbc3665f79e8e5bf6f6",
+        "app/Libraries/TravelDocumentDocx.php": "1ae15966d8f7e8d20bb90dc614b0fc3f522ae118bc7e03f4d105a9bc83ba0e55",
         "app/Libraries/Updater.php": "6faa2de54e0c76ab2b23a816538539a8abf7cb8bbea22153648e7e9e4a5c4718",
         "app/Libraries/VersionCheck.php": "aad0748cda13eca389d262ce82b970ee9d606fa8f450ec4630995c12a96179e2",
         "app/Libraries/VersionCheck.php2": "847cc3ae862b292dd5a12b846804d2bca26fdcdb6ff38cfb26e49c44b67dafb9",
