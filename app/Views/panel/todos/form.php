@@ -55,20 +55,23 @@
         </div>
 
         <div style="margin-bottom: 1.25rem;">
-            <label class="form-label" for="assigned_to_employee_id">Ditugaskan ke</label>
-            <select class="form-control" id="assigned_to_employee_id" name="assigned_to_employee_id" style="max-width: 420px;">
-                <option value="">Saya sendiri (tidak ditugaskan)</option>
+            <label class="form-label" for="assigned_employee_ids">Ditugaskan ke (bisa lebih dari 1 pegawai — tahan Ctrl/Cmd untuk pilih banyak)</label>
+            <select class="form-control" id="assigned_employee_ids" name="assigned_employee_ids[]" multiple size="8" style="max-width: 420px;">
                 <?php
-                $currentAssignee = (int) old('assigned_to_employee_id', $todo['assigned_to_employee_id'] ?? 0);
+                $currentAssignees = old('assigned_employee_ids', $assigneeIds ?? []);
+                if (! is_array($currentAssignees)) {
+                    $currentAssignees = [$currentAssignees];
+                }
+                $currentAssignees = array_map('intval', $currentAssignees);
                 foreach ($employees as $employee):
                 ?>
-                    <option value="<?= (int) $employee['id'] ?>" <?= $currentAssignee === (int) $employee['id'] ? 'selected' : '' ?>>
+                    <option value="<?= (int) $employee['id'] ?>" <?= in_array((int) $employee['id'], $currentAssignees, true) ? 'selected' : '' ?>>
                         <?= esc((string) $employee['full_name']) ?>
                     </option>
                 <?php endforeach; ?>
             </select>
             <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">
-                Tugas yang ditugaskan juga tampil di kalender pegawai yang ditugaskan.
+                Kosong = tugas sendiri. Tugas yang ditugaskan juga tampil di kalender setiap pegawai yang ditugaskan.
             </div>
         </div>
 

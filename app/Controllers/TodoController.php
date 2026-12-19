@@ -33,13 +33,12 @@ class TodoController extends Controller
         $status  = trim((string) ($this->request->getGet('status') ?? ''));
         $priority = trim((string) ($this->request->getGet('priority') ?? ''));
 
-        // Scope personal: tugas sendiri ATAU ditugaskan ke saya.
+        // Scope personal: tugas sendiri ATAU ditugaskan ke saya (bisa banyak).
         $builder = $db->table('todos t')
-            ->select('t.*, e.full_name AS assignee_name')
-            ->join('employees e', 'e.id = t.assigned_to_employee_id', 'left')
+            ->select('t.*')
             ->groupStart()
             ->where('t.created_by', $userId)
-            ->orWhere('t.assigned_to_employee_id', $empId > 0 ? $empId : -1)
+            ->orWhere('EXISTS (SELECT 1 FROM todo_assignees ta WHERE ta.todo_id = t.id AND ta.employee_id = ' . ($empId > 0 ? $empId : -1) . ')')
             ->groupEnd();
 
         if ($q !== '') {
@@ -72,7 +71,7 @@ class TodoController extends Controller
         foreach ($db->table('todos')
             ->groupStart()
             ->where('created_by', $userId)
-            ->orWhere('assigned_to_employee_id', $empId > 0 ? $empId : -1)
+            ->orWhere('EXISTS (SELECT 1 FROM todo_assignees ta WHERE ta.todo_id = todos.id AND ta.employee_id = ' . ($empId > 0 ? $empId : -1) . ')')
             ->groupEnd()
             ->get()->getResultArray() as $row) {
             $counts['all']++;
@@ -86,14 +85,30 @@ class TodoController extends Controller
             }
         }
 
+        // Nama pegawai penugasan per tugas (multi).
+        $assigneeNames = [];
+        if ($todos !== []) {
+            $todoIds = array_map(static fn ($t) => (int) $t['id'], $todos);
+            $assigneeRows = $db->table('todo_assignees ta')
+                ->select('ta.todo_id, e.full_name')
+                ->join('employees e', 'e.id = ta.employee_id', 'inner')
+                ->whereIn('ta.todo_id', $todoIds)
+                ->orderBy('e.full_name', 'ASC')
+                ->get()->getResultArray();
+            foreach ($assigneeRows as $row) {
+                $assigneeNames[(int) $row['todo_id']][] = (string) $row['full_name'];
+            }
+        }
+
         return view('panel/todos/index', [
-            'title'      => 'Daftar Tugas — Tata Kelola',
-            'pageHeading' => 'Daftar Tugas Saya',
-            'activeMenu' => 'todos',
-            'todos'      => $todos,
-            'counts'     => $counts,
-            'employees'  => $this->assignableEmployees(),
-            'filters'    => ['q' => $q, 'status' => $status, 'priority' => $priority],
+            'title'         => 'Daftar Tugas — Tata Kelola',
+            'pageHeading'   => 'Daftar Tugas Saya',
+            'activeMenu'    => 'todos',
+            'todos'         => $todos,
+            'assigneeNames' => $assigneeNames,
+            'counts'        => $counts,
+            'employees'     => $this->assignableEmployees(),
+            'filters'       => ['q' => $q, 'status' => $status, 'priority' => $priority],
         ]);
     }
 
@@ -126,26 +141,32 @@ class TodoController extends Controller
         $user = (int) (session()->get('user_id') ?? 0);
 
         try {
+            $db->transStart();
             $db->table('todos')->insert([
-                'title'                   => $data['title'],
-                'notes'                   => $data['notes'],
-                'due_date'                => $data['due_date'],
-                'due_time'                => $data['due_time'],
-                'priority'                => $data['priority'],
-                'assigned_to_employee_id' => $data['assigned_to_employee_id'],
-                'created_by'              => $user > 0 ? $user : null,
-                'is_done'                 => 0,
-                'created_at'              => $now,
-                'updated_at'              => $now,
+                'title'      => $data['title'],
+                'notes'      => $data['notes'],
+                'due_date'   => $data['due_date'],
+                'due_time'   => $data['due_time'],
+                'priority'   => $data['priority'],
+                'created_by' => $user > 0 ? $user : null,
+                'is_done'    => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
             ]);
             $todoId = (int) $db->insertID();
+            $this->replaceAssignees($todoId, $data['assigned_employee_ids'], $now);
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Transaksi gagal.');
+            }
         } catch (Throwable $e) {
             log_message('error', 'Todo store error: ' . $e->getMessage());
 
             return redirect()->back()->withInput()->with('error', 'Gagal menyimpan tugas.');
         }
 
-        AuditLog::record('todo.create', 'todo', $todoId, ['title' => $data['title']]);
+        AuditLog::record('todo.create', 'todo', $todoId, ['title' => $data['title'], 'assignees' => count($data['assigned_employee_ids'])]);
 
         return redirect()->to(site_url('panel/todos'))
             ->with('success', 'Tugas berhasil dibuat.');
@@ -157,13 +178,20 @@ class TodoController extends Controller
 
         $todo = $this->findOwned($id);
 
+        // Pre-select daftar penugasan saat ini (child table todo_assignees).
+        $assigneeIds = array_map(
+            static fn (array $row): int => (int) $row['employee_id'],
+            Database::connect()->table('todo_assignees')->where('todo_id', $id)->get()->getResultArray()
+        );
+
         return view('panel/todos/form', [
-            'title'      => 'Edit Tugas — Tata Kelola',
+            'title'       => 'Edit Tugas — Tata Kelola',
             'pageHeading' => 'Edit Tugas',
-            'activeMenu' => 'todos',
-            'mode'       => 'edit',
-            'todo'       => $todo,
-            'employees'  => $this->assignableEmployees(),
+            'activeMenu'  => 'todos',
+            'mode'        => 'edit',
+            'todo'        => $todo,
+            'employees'   => $this->assignableEmployees(),
+            'assigneeIds' => $assigneeIds,
         ]);
     }
 
@@ -180,22 +208,28 @@ class TodoController extends Controller
         }
 
         try {
+            Database::connect()->transStart();
             Database::connect()->table('todos')->where('id', $id)->update([
-                'title'                   => $data['title'],
-                'notes'                   => $data['notes'],
-                'due_date'                => $data['due_date'],
-                'due_time'                => $data['due_time'],
-                'priority'                => $data['priority'],
-                'assigned_to_employee_id' => $data['assigned_to_employee_id'],
-                'updated_at'              => date('Y-m-d H:i:s'),
+                'title'      => $data['title'],
+                'notes'      => $data['notes'],
+                'due_date'   => $data['due_date'],
+                'due_time'   => $data['due_time'],
+                'priority'   => $data['priority'],
+                'updated_at' => date('Y-m-d H:i:s'),
             ]);
+            $this->replaceAssignees($id, $data['assigned_employee_ids'], date('Y-m-d H:i:s'));
+            Database::connect()->transComplete();
+
+            if (Database::connect()->transStatus() === false) {
+                throw new \RuntimeException('Transaksi gagal.');
+            }
         } catch (Throwable $e) {
             log_message('error', 'Todo update error: ' . $e->getMessage());
 
             return redirect()->back()->withInput()->with('error', 'Gagal memperbarui tugas.');
         }
 
-        AuditLog::record('todo.update', 'todo', $id, ['title' => $data['title']]);
+        AuditLog::record('todo.update', 'todo', $id, ['title' => $data['title'], 'assignees' => count($data['assigned_employee_ids'])]);
 
         return redirect()->to(site_url('panel/todos'))
             ->with('success', 'Tugas berhasil diperbarui.');
@@ -246,9 +280,18 @@ class TodoController extends Controller
     private function todoInput(): array
     {
         $post     = $this->request;
-        $assigned = trim((string) $post->getPost('assigned_to_employee_id'));
-        $dueDate  = $this->dateOrNull($post->getPost('due_date'));
-        $dueTime  = $this->timeOrNull($post->getPost('due_time'));
+        $assigned = $post->getPost('assigned_employee_ids');
+        $ids      = is_array($assigned) ? $assigned : ($assigned !== null && $assigned !== '' ? [$assigned] : []);
+        $clean    = [];
+        foreach ($ids as $id) {
+            if (is_numeric($id) && (int) $id > 0) {
+                $clean[(int) $id] = true;
+            }
+        }
+        $assignedIds = array_keys($clean);
+
+        $dueDate = $this->dateOrNull($post->getPost('due_date'));
+        $dueTime = $this->timeOrNull($post->getPost('due_time'));
 
         // Tenggat jam hanya bermakna bersama tanggal.
         if ($dueDate === null) {
@@ -261,12 +304,12 @@ class TodoController extends Controller
         }
 
         return [
-            'title'                   => trim((string) $post->getPost('title')),
-            'notes'                   => trim((string) $post->getPost('notes')) !== '' ? trim((string) $post->getPost('notes')) : null,
-            'due_date'                => $dueDate,
-            'due_time'                => $dueTime,
-            'priority'                => $priority,
-            'assigned_to_employee_id' => ctype_digit($assigned) && (int) $assigned > 0 ? (int) $assigned : null,
+            'title'                 => trim((string) $post->getPost('title')),
+            'notes'                 => trim((string) $post->getPost('notes')) !== '' ? trim((string) $post->getPost('notes')) : null,
+            'due_date'              => $dueDate,
+            'due_time'              => $dueTime,
+            'priority'              => $priority,
+            'assigned_employee_ids' => $assignedIds,
         ];
     }
 
@@ -281,17 +324,36 @@ class TodoController extends Controller
         if ($data['notes'] !== null && mb_strlen($data['notes']) > 5000) {
             return 'Catatan tugas maksimal 5000 karakter.';
         }
-        if ($data['assigned_to_employee_id'] !== null) {
-            $exists = Database::connect()->table('employees')
-                ->where('id', $data['assigned_to_employee_id'])
+        if ($data['assigned_employee_ids'] !== []) {
+            $valid = Database::connect()->table('employees')
+                ->whereIn('id', $data['assigned_employee_ids'])
                 ->where('is_active', 1)
                 ->countAllResults();
-            if ($exists === 0) {
-                return 'Pegawai yang ditugaskan tidak valid/tidak aktif.';
+            if ($valid !== count($data['assigned_employee_ids'])) {
+                return 'Semua pegawai yang ditugaskan harus valid dan aktif.';
             }
         }
 
         return null;
+    }
+
+    /**
+     * Ganti daftar penugasan tugas (full-replace, di dalam transaksi pemanggil).
+     *
+     * @param list<int> $employeeIds
+     */
+    private function replaceAssignees(int $todoId, array $employeeIds, string $now): void
+    {
+        $db = Database::connect();
+        $db->table('todo_assignees')->where('todo_id', $todoId)->delete();
+        foreach (array_unique($employeeIds) as $employeeId) {
+            $db->table('todo_assignees')->insert([
+                'todo_id'     => $todoId,
+                'employee_id' => (int) $employeeId,
+                'created_at'  => $now,
+                'updated_at'  => $now,
+            ]);
+        }
     }
 
     // ------------------------------------------------------------- helper
@@ -311,7 +373,10 @@ class TodoController extends Controller
         }
 
         $owner = (int) ($row['created_by'] ?? 0) === $userId;
-        $assignee = $empId > 0 && (int) ($row['assigned_to_employee_id'] ?? 0) === $empId;
+        $assignee = $empId > 0 && Database::connect()->table('todo_assignees')
+            ->where('todo_id', $id)
+            ->where('employee_id', $empId)
+            ->countAllResults() > 0;
         if (! $owner && ! $assignee) {
             throw PageNotFoundException::forPageNotFound('Tugas tidak ditemukan.');
         }

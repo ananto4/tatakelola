@@ -119,11 +119,17 @@
                     <span class="badge <?= $priorityBadge ?>"><?= esc($priorityLabel) ?></span>
                 </td>
                 <td>
-                    <?php if (! empty($todo['assignee_name'])): ?>
-                        <?= esc((string) $todo['assignee_name']) ?>
-                    <?php else: ?>
-                        <span style="color: var(--text-muted);">Saya sendiri</span>
-                    <?php endif; ?>
+                    <?php
+                    $names = $assigneeNames[$id] ?? [];
+                    if ($names !== []) {
+                        echo esc(implode(', ', $names));
+                        if (count($names) > 1) {
+                            echo ' <span class="badge badge-primary" style="margin-left: 0.2rem;">' . count($names) . ' pegawai</span>';
+                        }
+                    } else {
+                        echo '<span style="color: var(--text-muted);">Saya sendiri</span>';
+                    }
+                    ?>
                 </td>
                 <td>
                     <?php if ($isDone): ?>

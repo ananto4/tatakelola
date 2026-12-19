@@ -29,7 +29,7 @@ class TodoModel extends Model
 
     protected $allowedFields = [
         'title', 'notes', 'due_date', 'due_time', 'priority',
-        'assigned_to_employee_id', 'created_by', 'is_done', 'done_at',
+        'created_by', 'is_done', 'done_at',
         'created_at', 'updated_at',
     ];
 

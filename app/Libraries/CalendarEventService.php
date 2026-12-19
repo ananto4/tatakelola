@@ -146,18 +146,29 @@ class CalendarEventService
         }
 
         $builder = Database::connect()->table('todos')
-            ->select('id, title, due_date, due_time, priority, assigned_to_employee_id, created_by')
+            ->select('id, title, due_date, due_time, priority, created_by')
             ->where('is_done', 0)
             ->where('due_date >=', $from)
             ->where('due_date <=', $to)
             ->groupStart()
             ->where('created_by', $userId)
-            ->orWhere('assigned_to_employee_id', $empId > 0 ? $empId : -1)
+            ->orWhere('EXISTS (SELECT 1 FROM todo_assignees ta WHERE ta.todo_id = todos.id AND ta.employee_id = ' . ($empId > 0 ? $empId : -1) . ')')
             ->groupEnd()
             ->orderBy('due_date', 'ASC')
             ->orderBy('due_time', 'ASC');
 
         helper(['url']);
+
+        // Penugasan employee pemanggil per tugas (meta 'assigned').
+        $assignedIds = [];
+        if ($empId > 0) {
+            foreach (Database::connect()->table('todo_assignees')
+                ->select('todo_id')
+                ->where('employee_id', $empId)
+                ->get()->getResultArray() as $row) {
+                $assignedIds[(int) $row['todo_id']] = true;
+            }
+        }
 
         $out = [];
         foreach ($builder->get()->getResultArray() as $row) {
@@ -172,7 +183,7 @@ class CalendarEventService
                 'url'   => site_url('panel/todos'),
                 'meta'  => [
                     'priority' => (string) ($row['priority'] ?? 'medium'),
-                    'assigned' => (int) ($row['assigned_to_employee_id'] ?? 0) > 0,
+                    'assigned' => isset($assignedIds[$id]),
                 ],
             ];
         }
