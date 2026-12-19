@@ -131,7 +131,24 @@
         var el = document.querySelector('input[name="csrf_test_name"]');
         if (t && el) el.value = t;
     }
-    function postFcm(url, token) {
+    // Pemulihan token: server merotasi CSRF tiap POST sukses (Security cookie
+    // + regenerate=true). Bila POST kena 403 karena token DOM usang, ambil
+    // token aktif dari endpoint JSON lalu ulangi POST sekali.
+    var CSRF_TOKEN_URL = '<?= site_url('panel/notifikasi/csrf-token') ?>';
+    function freshCsrfToken() {
+        return fetch(CSRF_TOKEN_URL, {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin'
+        }).then(function (r) { return r.json(); }).then(function (j) {
+            if (j && j.ok && j.token) {
+                var el = document.querySelector('input[name="' + (j.tokenName || 'csrf_test_name') + '"]');
+                if (el) el.value = j.token;
+                return j.token;
+            }
+            return null;
+        }).catch(function () { return null; });
+    }
+    function postFcm(url, token, retried) {
         var c = fcsrf();
         var body = new URLSearchParams();
         if (c.inputName) body.set(c.inputName, c.token);
@@ -141,11 +158,17 @@
             headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
             credentials: 'same-origin',
             body: body.toString()
+        }).then(function (r) {
+            refreshFcmCsrf(r);
+            if (r.status === 403 && !retried) {
+                return freshCsrfToken().then(function () { return postFcm(url, token, true); });
+            }
+            return r;
         });
     }
     function saveFcmToken(token) {
         return postFcm('<?= site_url('panel/notifikasi/fcm-daftar') ?>', token)
-            .then(function (r) { refreshFcmCsrf(r); return r.json(); })
+            .then(function (r) { return r.json(); })
             .then(function (j) {
                 if (j && j.ok) {
                     if (fstatus) fstatus.textContent = 'Perangkat ini sudah terdaftar untuk push FCM.';
@@ -200,7 +223,7 @@
     if (disableBtn) {
         disableBtn.addEventListener('click', function () {
             postFcm('<?= site_url('panel/notifikasi/fcm-hapus') ?>')
-                .then(function (r) { refreshFcmCsrf(r); return r.json(); })
+                .then(function (r) { return r.json(); })
                 .then(function (j) {
                     if (j && j.ok) {
                         setFcmMsg('Token FCM dinonaktifkan di server untuk perangkat ini.', true);

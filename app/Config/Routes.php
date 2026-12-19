@@ -563,6 +563,7 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('baca/(:num)', 'NotificationController::read/$1');
         $routes->get('(:num)/baca', 'NotificationController::read/$1');
         $routes->post('baca-semua', 'NotificationController::readAll');
+        $routes->get('csrf-token', 'NotificationController::csrfToken');
         $routes->post('fcm-daftar', 'NotificationController::registerFcmDevice');
         $routes->post('fcm-hapus', 'NotificationController::unregisterFcmDevice');
     });

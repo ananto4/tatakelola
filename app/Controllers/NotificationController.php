@@ -89,6 +89,29 @@ class NotificationController extends Controller
     }
 
     /**
+     * Token CSRF aktif saat ini untuk pemulihan klien AJAX (JSON).
+     * Dipakai skrip halaman notifikasi bila POST ditolak 403 karena
+     * token di DOM sudah berotasi/kedaluwarsa: ambil token baru di sini,
+     * perbarui input tersembunyi, lalu ulangi POST sekali.
+     */
+    public function csrfToken()
+    {
+        $security = service('security');
+        $hash     = $security->getHash();
+
+        if (! is_string($hash) || $hash === '') {
+            return $this->json(['ok' => false, 'message' => 'Token tidak tersedia.'], 500);
+        }
+
+        return $this->json([
+            'ok'         => true,
+            'tokenName'  => $security->getTokenName(),
+            'headerName' => $security->getHeaderName(),
+            'token'      => $hash,
+        ]);
+    }
+
+    /**
      * Simpan registration token FCM perangkat ini (dari SDK browser).
      * Hanya untuk user yang sedang login. Token adalah kredensial
      * perangkat: tidak pernah di-log atau dikembalikan di respons.

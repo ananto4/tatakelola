@@ -39,6 +39,7 @@ class Filters extends BaseFilters
         'role'          => \App\Filters\RoleFilter::class,
         'permission'    => \App\Filters\PermissionFilter::class,
         'agentauth'     => \App\Filters\AgentAuth::class,
+        'csrfheader'    => \App\Filters\CsrfTokenHeaderFilter::class,
     ];
 
     /**
@@ -86,6 +87,10 @@ class Filters extends BaseFilters
         'after' => [
             // 'honeypot',
             // 'secureheaders',
+            // Pancarkan token CSRF aktif di setiap respons (lihat kelasnya):
+            // strategi cookie + regenerate=true merotasi token tiap POST,
+            // klien AJAX tanpa header ini stuck di token lama → 403.
+            'csrfheader',
         ],
     ];
 
