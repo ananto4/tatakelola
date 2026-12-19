@@ -258,6 +258,97 @@ class Dashboard extends Controller
             $exitToday  = $attSvc->exitStatusToday((int) $employeeId, date('Y-m-d'));
         }
 
+        // Zona "Perlu Tindakan Saya": agregat item yang menunggu aksi user
+        // dari berbagai modul — satu feed terpusat di Dashboard. Setiap
+        // sumber menghormati scope permission yang sudah ada (pendingApprovalCount
+        // di atas, meetingSummary, guestbookSummary) sehingga tidak ada data
+        // lintas-peran yang bocor.
+        $actionItems   = [];
+        $actionSources = [];
+
+        if ($pendingApprovalCount > 0) {
+            $actionSources['approvals'] = [
+                'label' => 'Pengajuan cuti menunggu tindakan Anda',
+                'count' => $pendingApprovalCount,
+                'url'   => site_url('panel/persetujuan'),
+            ];
+        }
+
+        if (can('exitpermit.approve')) {
+            $exitPending = pending_exit_permits_count();
+            if ($exitPending > 0) {
+                $actionSources['exit_approvals'] = [
+                    'label' => 'Izin keluar menunggu keputusan Anda',
+                    'count' => $exitPending,
+                    'url'   => site_url('panel/izin-keluar/persetujuan'),
+                ];
+            }
+        }
+
+        if (! empty($meetingSummary['visible']) && (($meetingSummary['myFollowup'] ?? 0) + ($meetingSummary['overdue'] ?? 0)) > 0) {
+            $actionSources['meetings'] = [
+                'label' => 'Tindak lanjut rapat PIC Anda (' . (int) $meetingSummary['myFollowup'] . ' terbuka'
+                    . ((int) ($meetingSummary['overdue'] ?? 0) > 0 ? ', ' . (int) $meetingSummary['overdue'] . ' lewat tenggat' : '') . ')',
+                'count' => (int) $meetingSummary['myFollowup'],
+                'url'   => site_url('panel/rapat'),
+            ];
+        }
+
+        // Guest: tamu ditugaskan menunggu konfirmasi pegawai yang ditemui.
+        if (! empty($guestbookSummary['pending'])) {
+            $actionSources['guests'] = [
+                'label' => 'Tamu menunggu konfirmasi Anda',
+                'count' => (int) $guestbookSummary['pending'],
+                'url'   => site_url('panel/buku-tamu/kunjungan-saya'),
+            ];
+        }
+
+        // Tugas Saya: belum selesai dengan tenggat <= 7 hari ke depan atau
+        // tanpa tenggat (muncul juga di filter aktif daftar tugas).
+        if (can('todo.manage')) {
+            $soon = date('Y-m-d', strtotime('+7 days'));
+            $todoSoon = (int) $db->table('todos')
+                ->where('created_by', (int) ($session->get('user_id') ?? 0))
+                ->where('is_done', 0)
+                ->groupStart()
+                ->where('due_date <=', $soon)
+                ->orWhere('due_date IS NULL', null, false)
+                ->groupEnd()
+                ->countAllResults();
+            if ($employeeId) {
+                $todoAssigned = (int) $db->table('todos')
+                    ->where('is_done', 0)
+                    ->groupStart()
+                    ->where('due_date <=', $soon)
+                    ->orWhere('due_date IS NULL', null, false)
+                    ->groupEnd()
+                    ->where('EXISTS (SELECT 1 FROM todo_assignees ta WHERE ta.todo_id = todos.id AND ta.employee_id = ' . (int) $employeeId . ')')
+                    ->countAllResults();
+                $todoSoon += $todoAssigned;
+            }
+            if ($todoSoon > 0) {
+                $actionSources['todos'] = [
+                    'label' => 'Tugas saya dekat tenggat / jatuh tempo',
+                    'count' => $todoSoon,
+                    'url'   => site_url('panel/todos'),
+                ];
+            }
+        }
+
+        // Notifikasi belum dibaca milik pengguna ini.
+        $notifUnread = unread_notifications_count();
+        if ($notifUnread > 0) {
+            $actionSources['notifications'] = [
+                'label' => 'Notifikasi belum dibaca',
+                'count' => $notifUnread,
+                'url'   => site_url('panel/notifikasi'),
+            ];
+        }
+
+        foreach ($actionSources as $src) {
+            $actionItems[] = $src;
+        }
+
         return view('panel/dashboard', [
             'title'                => 'Dashboard — Tata Kelola',
             'pageHeading'          => 'Dashboard Tata Kelola',
@@ -274,6 +365,7 @@ class Dashboard extends Controller
             'exitToday'            => $exitToday,
             'meetingSummary'       => $meetingSummary,
             'guestbookSummary'     => $guestbookSummary,
+            'actionItems'          => $actionItems,
             'versionInfo'          => $versionInfo,
             'updateInfo'           => $updateInfo,
             'serverNow'            => date('Y-m-d H:i:s'),

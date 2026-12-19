@@ -1615,3 +1615,102 @@ button:disabled {
         display: none;
     }
 }
+
+/* ===== Dashboard Opsi A: zona, kartu tindakan, kolom ganda ===== */
+.dash-zone-head {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    margin: 1.7rem 0 .85rem;
+    font-size: .78rem;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.dash-zone-head::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+}
+
+.action-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: .5rem;
+}
+
+.action-list a {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    padding: .55rem .75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    color: inherit;
+    transition: border-color var(--transition), background var(--transition);
+}
+
+.action-list a:hover,
+.action-list a:focus-visible {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+}
+
+.action-count {
+    flex-shrink: 0;
+    min-width: 2rem;
+    text-align: center;
+    padding: .15rem .45rem;
+    border-radius: 999px;
+    background: var(--warning-bg);
+    color: var(--warning);
+    font-weight: 800;
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.action-label {
+    flex: 1;
+    font-size: .92rem;
+}
+
+.action-go {
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.dash-two-col {
+    display: grid;
+    gap: 1.25rem;
+    align-items: start;
+}
+
+@media (min-width: 1200px) {
+    .dash-two-col {
+        grid-template-columns: minmax(0, 1.6fr) minmax(330px, 1fr);
+    }
+}
+
+/* Di dalam kolom, panel hari kalender ditumpuk di bawah grid bulan
+   (media query .kal-layout berbasis viewport, tidak cocok untuk kolom). */
+.dash-two-col .kal-layout {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.dash-two-col .kal-day-panel {
+    position: static;
+}
+
+.dash-col-side > * {
+    margin-bottom: 0 !important;
+}
+
+.dash-col-side > * + * {
+    margin-top: 1.25rem;
+}

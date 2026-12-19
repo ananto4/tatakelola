@@ -60,6 +60,8 @@ $updCheckedLabelPos = ! empty($updateInfo['checked_at'])
 </section>
 <?php endif; ?>
 
+<h2 class="dash-zone-head" style="margin-top: 0;">Hari Ini</h2>
+
 <section class="card" style="margin-bottom: 1.25rem; padding: 1rem 1.25rem;" aria-label="Jam Server">
     <div class="flex-between wrap gap-2" style="align-items:center;">
         <div>
@@ -214,6 +216,96 @@ $exitWindow = static function (array $r): string {
     </article>
 </section>
 
+<?php
+// Zona "Perlu Tindakan Saya": item yang menunggu aksi user dari berbagai
+// modul (persetujuan cuti/izin keluar, tindak lanjut PIC, tamu menunggu
+// konfirmasi, tugas dekat tenggat, notifikasi belum dibaca). Scope data
+// tetap per-permission mengikuti sumber masing-masing.
+$allActionItems = $actionItems ?? [];
+?>
+<section class="card" style="margin-bottom: 1.25rem;" aria-label="Perlu Tindakan Saya">
+    <div class="flex-between wrap gap-2" style="align-items:center;">
+        <div>
+            <h2 style="margin: 0; font-size: 1.1rem;">Perlu Tindakan Saya</h2>
+            <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
+                <?php if ($allActionItems === []): ?>
+                    Semua beres &mdash; tidak ada item yang menunggu tindakan Anda.
+                <?php else: ?>
+                    Ringkasan hal yang menunggu aksi Anda dari berbagai modul.
+                <?php endif; ?>
+            </p>
+        </div>
+        <?php if ($allActionItems !== []): ?>
+            <span class="badge badge-warning"><?= count($allActionItems) ?> jenis item</span>
+        <?php endif; ?>
+    </div>
+    <?php if ($allActionItems !== []): ?>
+        <ul class="action-list" style="margin-top: 0.9rem;">
+            <?php foreach ($allActionItems as $item): ?>
+                <li>
+                    <a href="<?= esc((string) ($item['url'] ?? '#'), 'attr') ?>">
+                        <span class="action-count"><?= (int) ($item['count'] ?? 0) ?></span>
+                        <span class="action-label"><?= esc((string) ($item['label'] ?? '')) ?></span>
+                        <span class="action-go" aria-hidden="true">&rarr;</span>
+                    </a>
+                </li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
+</section>
+
+<h2 class="dash-zone-head">Kalender &amp; Agenda</h2>
+
+<div class="dash-two-col">
+    <div class="dash-col-main">
+<section class="card kal-card" style="margin-bottom: 1.25rem;" aria-label="Kalender Kerja"
+         data-events-url="<?= esc(site_url('panel/dashboard/kalender/events'), 'attr') ?>"
+         data-today="<?= esc(date('Y-m-d'), 'attr') ?>">
+    <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
+        <div>
+            <h2 style="margin: 0; font-size: 1.1rem;">Kalender Kerja</h2>
+            <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
+                Hari libur, rapat, dan daftar tugas — klik tanggal untuk melihat detail event-nya.
+            </p>
+        </div>
+        <div class="flex gap-1">
+            <button class="btn btn-outline btn-sm" type="button" id="kal-prev" aria-label="Bulan sebelumnya">&larr;</button>
+            <button class="btn btn-outline btn-sm" type="button" id="kal-today">Bulan Ini</button>
+            <button class="btn btn-outline btn-sm" type="button" id="kal-next" aria-label="Bulan berikutnya">&rarr;</button>
+        </div>
+    </div>
+    <div class="kal-layout">
+        <div>
+            <div class="flex-between wrap gap-2" style="margin-bottom: 0.6rem;">
+                <strong id="kal-month-title" aria-live="polite" style="font-size: 1rem;"></strong>
+                <span class="kal-legend" aria-hidden="true">
+                    <span class="kal-legend-item"><span class="kal-dot kal-dot-holiday"></span>Libur</span>
+                    <span class="kal-legend-item"><span class="kal-dot kal-dot-meeting"></span>Rapat</span>
+                    <span class="kal-legend-item"><span class="kal-dot kal-dot-todo"></span>Tugas</span>
+                </span>
+            </div>
+            <div class="kal-grid" id="kal-grid" role="grid" aria-label="Kalender bulan">
+                <div class="kal-loading" id="kal-loading">Memuat event…</div>
+            </div>
+        </div>
+        <aside class="kal-day-panel" id="kal-day-panel" aria-live="polite">
+            <h3 id="kal-day-title" style="margin: 0 0 0.6rem; font-size: 0.98rem;">Pilih tanggal</h3>
+            <div id="kal-day-events">
+                <p style="margin: 0; font-size: 0.86rem; color: var(--text-muted);">
+                    Klik salah satu tanggal pada kalender untuk melihat hari libur, rapat, dan tugas pada hari itu.
+                </p>
+            </div>
+        </aside>
+    </div>
+    <noscript>
+        <p style="margin: 0.75rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
+            Kalender interaktif membutuhkan JavaScript — daftar rapat mendatang tetap tersedia di ringkasan Rapat.
+        </p>
+    </noscript>
+</section>
+<script src="<?= base_url('assets/js/kalender.js') ?>"></script>
+    </div>
+    <div class="dash-col-side">
 <?php if (! empty($guestbookSummary) && ! empty($guestbookSummary['visible'])): ?>
 <section class="card" style="margin-bottom: 1.25rem;" aria-label="Ringkasan Buku Tamu">
     <div class="flex-between wrap gap-2">
@@ -239,6 +331,7 @@ $exitWindow = static function (array $r): string {
     </div>
 </section>
 <?php endif; ?>
+
 
 <?php if (! empty($meetingSummary) && ! empty($meetingSummary['visible'])): ?>
 <section class="card" style="margin-bottom: 1.25rem;" aria-label="Ringkasan Rapat">
@@ -305,52 +398,6 @@ $exitWindow = static function (array $r): string {
 </section>
 <?php endif; ?>
 
-<section class="card kal-card" style="margin-bottom: 1.25rem;" aria-label="Kalender Kerja"
-         data-events-url="<?= esc(site_url('panel/dashboard/kalender/events'), 'attr') ?>"
-         data-today="<?= esc(date('Y-m-d'), 'attr') ?>">
-    <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
-        <div>
-            <h2 style="margin: 0; font-size: 1.1rem;">Kalender Kerja</h2>
-            <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
-                Hari libur, rapat, dan daftar tugas — klik tanggal untuk melihat detail event-nya.
-            </p>
-        </div>
-        <div class="flex gap-1">
-            <button class="btn btn-outline btn-sm" type="button" id="kal-prev" aria-label="Bulan sebelumnya">&larr;</button>
-            <button class="btn btn-outline btn-sm" type="button" id="kal-today">Bulan Ini</button>
-            <button class="btn btn-outline btn-sm" type="button" id="kal-next" aria-label="Bulan berikutnya">&rarr;</button>
-        </div>
-    </div>
-    <div class="kal-layout">
-        <div>
-            <div class="flex-between wrap gap-2" style="margin-bottom: 0.6rem;">
-                <strong id="kal-month-title" aria-live="polite" style="font-size: 1rem;"></strong>
-                <span class="kal-legend" aria-hidden="true">
-                    <span class="kal-legend-item"><span class="kal-dot kal-dot-holiday"></span>Libur</span>
-                    <span class="kal-legend-item"><span class="kal-dot kal-dot-meeting"></span>Rapat</span>
-                    <span class="kal-legend-item"><span class="kal-dot kal-dot-todo"></span>Tugas</span>
-                </span>
-            </div>
-            <div class="kal-grid" id="kal-grid" role="grid" aria-label="Kalender bulan">
-                <div class="kal-loading" id="kal-loading">Memuat event…</div>
-            </div>
-        </div>
-        <aside class="kal-day-panel" id="kal-day-panel" aria-live="polite">
-            <h3 id="kal-day-title" style="margin: 0 0 0.6rem; font-size: 0.98rem;">Pilih tanggal</h3>
-            <div id="kal-day-events">
-                <p style="margin: 0; font-size: 0.86rem; color: var(--text-muted);">
-                    Klik salah satu tanggal pada kalender untuk melihat hari libur, rapat, dan tugas pada hari itu.
-                </p>
-            </div>
-        </aside>
-    </div>
-    <noscript>
-        <p style="margin: 0.75rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
-            Kalender interaktif membutuhkan JavaScript — daftar rapat mendatang tetap tersedia di ringkasan Rapat.
-        </p>
-    </noscript>
-</section>
-<script src="<?= base_url('assets/js/kalender.js') ?>"></script>
 
 <section class="card" aria-label="Pengajuan Cuti Terbaru">
     <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
@@ -419,6 +466,8 @@ $exitWindow = static function (array $r): string {
         </table>
     </div>
 </section>
+    </div>
+</div>
 <script>
 (function () {
     var el = document.getElementById('clock-now');
@@ -448,4 +497,5 @@ $exitWindow = static function (array $r): string {
 </script>
 
 <?= $this->endSection() ?>
+
 
