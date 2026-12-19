@@ -1,5 +1,7 @@
 <?php helper('form'); ?>
 <?php
+$kalCss = FCPATH . '../public/assets/css/tatakelola.css';
+$kalVer = is_file($kalCss) ? (string) filemtime($kalCss) : (string) time();
 $activeMenu ??= 'dashboard';
 $userName   ??= (string) (session()->get('user_name') ?? 'Pegawai');
 $userRoles  ??= user_roles() ?: ['employee'];
@@ -24,7 +26,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#102b46">
     <title><?= esc($title ?? ('Panel — ' . app_name())) ?></title>
-    <link rel="stylesheet" href="<?= base_url('assets/css/tatakelola.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('assets/css/tatakelola.css') ?>?v=<?= esc($kalVer, 'attr') ?>">
     <style>
         /* Komponen khusus shell panel */
         .panel-sidebar { gap: .35rem; }
