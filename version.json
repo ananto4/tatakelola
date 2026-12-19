@@ -1,7 +1,30 @@
 {
-    "build": 103,
-    "name": "1.0.102",
+    "build": 104,
+    "name": "1.0.103",
     "releases": [
+        {
+            "build": 104,
+            "name": "1.0.103",
+            "version": "2026-12-19",
+            "notes": "Update dashboard",
+            "files": [
+                "README.md",
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/Dashboard.php",
+                "app/Controllers/TodoController.php",
+                "app/Database/Migrations/2026-12-19-000071_CreateTodosTable.php",
+                "app/Database/Migrations/2026-12-19-000072_CreateTodoAssigneesTable.php",
+                "app/Libraries/CalendarEventService.php",
+                "app/Models/TodoModel.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/dashboard.php",
+                "app/Views/panel/todos/form.php",
+                "app/Views/panel/todos/index.php",
+                "public/assets/css/tatakelola.css",
+                "public/assets/js/kalender.js"
+            ]
+        },
         {
             "build": 103,
             "name": "1.0.102",
