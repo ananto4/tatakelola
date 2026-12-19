@@ -1,6 +1,6 @@
 # Tata Kelola
 
-Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & persetujuan cuti, absensi, penerbitan Surat Izin Cuti resmi, serta modul pendukung operasional (BMN, Persediaan, Izin Keluar Kantor, Surat Tugas & SPPD, Penomoran, Surat Keluar, Dokumen & SK, Rapat, dan Pengingat notifikasi terjadwal). Dibangun dengan **CodeIgniter 4** dan **PHP 8.2+**, dirancang ringan dan dapat berjalan di VPS/shared hosting dengan document root di `public/`.
+Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & persetujuan cuti, absensi, penerbitan Surat Izin Cuti resmi, serta modul pendukung operasional (BMN, Persediaan, Izin Keluar Kantor, Surat Tugas & SPPD, Penomoran, Surat Keluar, Dokumen & SK, Rapat, Pengingat notifikasi terjadwal, dan Manajemen SOP). Dibangun dengan **CodeIgniter 4** dan **PHP 8.2+**, dirancang ringan dan dapat berjalan di VPS/shared hosting dengan document root di `public/`.
 
 ## Gambaran Aplikasi
 
@@ -26,6 +26,7 @@ Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & per
 - **Rapat**: pengelolaan rapat tanpa approval (`meeting.manage` untuk pengelola, `meeting.view` untuk peserta) — undangan (nomor manual/otomatis dari pola penomoran), agenda & peserta (snapshot pegawai/pihak luar), jadwal & sesi absensi khusus per rapat (`kind=rapat`, `once`, peserta dari undangan; PJ membuka sesi dari layar Absensi yang ada, kehadiran pegawai dari `attendance_records`, pihak luar dicatat manual PJ), notulen (nomor manual/otomatis independen dari undangan), tindak lanjut dengan PIC dan tenggat, serta lampiran materi privat di `writable/uploads/meetings/{id}/`. Output: undangan & notulen PDF/Word, daftar hadir PDF landscape/Word/CSV, CSV tindak lanjut lintas rapat, dan notifikasi inbox/FCM kepada peserta & PIC. Ringkasan rapat mendatang dan tindak lanjut mendesak tampil di Dashboard.
 - **Notifikasi Inbox & Push (FCM)**: notifikasi internal per pengguna (undangan rapat, notulen, tindak lanjut PIC, capaian SAKIP, dsb.) dengan pelacakan pengiriman push.
 - **Pengingat (Notifikasi Custom Terjadwal)**: pengingat notifikasi terjadwal tanpa approval (`reminder.manage`) — jadwal dengan sasaran (semua pegawai ber-akun aktif / pegawai terpilih), jendela aktif, dan pola pengulangan (sekali jalan, harian, mingguan per hari, bulanan per tanggal, atau tanggal spesifik); beberapa **pesan child** per jadwal dengan jam kirim `HH:MM` sendiri dan target klik (modul panel dari allowlist atau tautan tervalidasi ketat); pengiriman inbox + push FCM ke penerima (pembuat jadwal otomatis dikecualikan), **idempoten per slot** berkat log kirim unik `(jadwal, pesan, slot)` sehingga cron tumpang tindih aman; deteksi cron via **heartbeat** (`command_heartbeats`) dengan widget status di panel. Pengiriman dijalankan cron eksternal `php spark reminder:dispatch --cron` — lihat *Tutorial Penggunaan* bagian *Pengingat*.
+- **Manajemen SOP (Standar Prosedur Operasional)**: dokumen prosedur tanpa approval — pengelola (`sop.manage`) mengelola penuh, pegawai (`sop.view`) melihat SOP terbit + riwayat versi dan mengunduh berkas prosedur. **Nomor milik rantai SOP**: hanya root yang menerbitkan nomor (manual/otomatis dari pola penomoran, **terkunci** setelah terbit), revisi = versi baru yang mewarisi nomor rantai; kategori generik master satker, unit pengampu, maksud/scope, penandatangan manual, lampiran berkas prosedur privat (PDF/Word/Excel/gambar/teks, maks 10 MB), cover **PDF/Word 1 halaman F4/A4** dengan kop, riwayat versi, dan pengarsipan.
 - **Kinerja SAKIP (pengumpulan capaian bulanan)**: Sasaran Strategis → IKU (PIC & verifikator per IKU) → Perjanjian Kinerja tahunan dengan target tahunan + target bulanan opsional; pengelola membuka **periode pengumpulan bulanan**, PIC mengisi realisasi per bulan + bukti privat (`writable/uploads/sakip/`, maks. 10 MB), verifikator per IKU memverifikasi/mengoreksi (pemohon tidak boleh memverifikasi miliknya sendiri). Rekap bulanan/triwulanan/tahunan otomatis mengikuti metode agregasi IKU (`sum`/`average`/`latest`, hanya realisasi terverifikasi) — bahan LKjIP; predikat resmi SAKIP tetap ranah evaluator. Permission `sakip.manage` (pengelola/HR), `sakip.report` (PIC), `sakip.verify` (verifikator per IKU); badge antrean verifikasi di sidebar. Output MVP: ringkasan + rekap CSV.
 - **Pengaturan Satker (admin saja)**: identitas aplikasi/satuan kerja, alamat, kota, PPK, **logo**, **kop dokumen hybrid**, dan **URL API data pegawai SIMTEPA** untuk import pegawai (tombol *Import dari API* di Data Pegawai aktif hanya bila URL terisi; NIP yang sudah ada dilewati/tidak diduplikasi) di menu *Pengaturan Satker* (permission `institution.manage`). Logo disimpan privat di `writable/uploads/branding/`; kop PDF default **Teks+Logo** dari field terstruktur, atau **Gambar Kop Penuh** (PNG/JPG/WebP/SVG maks. 5 MB di `writable/uploads/letterheads/`) bila satker memilihnya — berlaku pada PDF Izin Keluar, Bon Persediaan, Kartu BMN, dan Rapat (Word tetap kop teks).
 - **Delegasi Plt/Plh**: pendelegasian wewenang pejabat berwenang selama berhalangan (menu Kepegawaian, permission `delegation.manage`), dipakai otomatis saat persetujuan dan dashboard.
@@ -42,7 +43,7 @@ app/
   Libraries/                Service: LeaveCalculator, LeavePermitService/Pdf,
                             LeaveFormDocx, AttendanceService, InstallerService, dsb.
   Views/panel/              View panel (extend layouts/panel)
-  Database/Migrations/      Migrasi skema (69 migrasi s.d. modul pengingat)
+  Database/Migrations/      Migrasi skema (70 migrasi s.d. modul SOP)
   Database/Seeds/           Seeder data awal & opsional
   Config/Permissions.php    Katalog RBAC
 public/                     Satu-satunya document root web server
@@ -335,6 +336,21 @@ Pengingat notifikasi terjadwal untuk pengingat rutin (mis. pengisian SAKIP, apel
 
 Permission: `reminder.manage` (hr_verifier). Role `admin` selalu berhak.
 
+### SOP (Standar Prosedur Operasional)
+
+Dokumen prosedur operasional tanpa approval — pengelola (`sop.manage`) mengelola penuh di menu sidebar *SOP* (`panel/sop`); pegawai (`sop.view`) melihat SOP terbit dan mengunduh berkas prosedur. **Nomor milik rantai SOP**: hanya root rantai yang menerbitkan nomor (manual/otomatis dari pola penomoran) lalu **terkunci**; revisi dibuat sebagai versi baru yang **mewarisi nomor rantai** yang sama.
+
+1. **Kategori (master generik)**: kategori proses SOP (mis. Pemerintahan, Pelayanan, Teknis) dikelola pengelola di halaman index — kode unik + nama + aktif/nonaktif. Kategori bukan hardcode; satker mendefinisikan sendiri.
+2. **Buat draft**: judul (≤255), kategori, unit kerja pengampu, maksud/scope (≤5000), tanggal berlaku, **tanggal tinjau ulang**, dan **penandatangan manual** (jabatan/nama/NIP). Draft dapat diedit dan **dihapus** (satu-satunya status yang boleh dihapus).
+3. **Lampiran berkas prosedur**: unggah PDF/Word/Excel/gambar/teks (maks 10 MB) ke `writable/uploads/sops/{id}/` — privat, hanya dapat diakses melalui panel berizin; tersedia pada draft & SOP terbit, dapat dihapus pengelola.
+4. **Terbitkan**: dari draft, terbitkan **nomor rantai** — manual (unik di database, ≤100 karakter) atau otomatis dari **pola penomoran** (segment `{token}` diisi saat terbit; pola dibuat di menu Penomoran). Setelah terbit: status `Terbit`, waktu & penerbit tercatat (`issued_at`), data inti & nomor **terkunci** (edit ditolak); audit `sop.issue`.
+5. **Revisi (versi baru)**: SOP terbit → *Buat Versi Baru* → draft versi+1 (satu draft aktif per rantai); versi terbit lama **tetap berlaku** sampai versi baru diterbitkan, lalu menjadi `Digantikan`. Nomor rantai diwarisi (tidak diterbitkan ulang). Riwayat versi tampil di detail.
+6. **Baca & unduh**: pemegang `sop.view` melihat status `Terbit` + `Digantikan` (`Arsip` tersembunyi; draft/arsip → 404). Setiap SOP terbit/digantikan punya **cover 1 halaman F4/A4** (kertas mengikuti pengaturan `leave.formPaper`, default A4) — **PDF** (Dompdf, fallback halaman cetak) + **Word** (kop teks): kop satker, identitas (nomor rantai, kategori, unit, versi, status, tanggal berlaku/tinjau), maksud/scope, dan blok tanda tangan penandatangan.
+7. **Arsip**: SOP terbit/digantikan dapat **diarsipkan** (sembunyi dari pemegang `sop.view`); pengarsipan satu arah, data tetap utuh di database.
+8. **Tinjau ulang**: tanggal tinjau adalah dasar pengingat tinjau berkala — integrasi otomatis dengan modul **Pengingat** merupakan tahap lanjutan; untuk sekarang buat jadwal pengingat manual bila diperlukan.
+
+Permission: `sop.manage` (hr_verifier), `sop.view` (employee/hr_verifier/approver). Role `admin` selalu berhak.
+
 ### Persediaan (Bon Permintaan & Tanda Terima)
 
 Tanpa approval berjenjang — pengelola (`stock.manage`) mengelola gudang, barang, penerimaan, verifikasi, reservasi, dan pengeluaran; pegawai (`stock.request`) membuat dan mengajukan bon miliknya sendiri.
@@ -401,6 +417,7 @@ Khusus admin (`institution.manage`) di menu *Pengaturan Satker*: nama aplikasi/s
 | Cetak panel terpotong | Pilih ukuran kertas yang sama dengan surat (Folio/F4 atau A4) pada dialog print, skala 100% |
 | Menu tidak muncul untuk akun tertentu | Akun belum memiliki permission/role yang sesuai — periksa katalog `app/Config/Permissions.php` lalu `php spark permissions:sync`, dan pastikan role akun benar |
 | Pengingat tidak terkirim / notifikasi tidak muncul | Cron belum di-set atau belum jalan dengan `--cron` — cek `php spark reminder:status` (heartbeat **STALE** = cron bermasalah); set cron `* * * * * php spark reminder:dispatch --cron`; pastikan jadwal aktif, pesan punya jam kirim `HH:MM` valid, tanggal cocok dengan pola pengulangan, dan ada penerima selain pembuat jadwal (pembuat otomatis dikecualikan) |
+| Pegawai tidak melihat SOP | SOP berstatus **Arsip** tersembunyi dari pemegang `sop.view` (hanya `Terbit`/`Digantikan` yang tampil) — cek status di panel pengelola; nomor SOP terbit terkunci (perubahan lewat *Buat Versi Baru*) |
 
 ## Catatan Keamanan
 

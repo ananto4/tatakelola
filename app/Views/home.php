@@ -7,7 +7,7 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= esc(app_name()) ?> — Sistem Kepegawaian, Absensi, Dokumen &amp; Rapat Satker</title>
-    <meta name="description" content="Platform internal satuan kerja untuk cuti berjenjang, absensi GPS/QR, Surat Tugas &amp; SPPD, BMN, Penomoran, Surat Keluar, Dokumen &amp; SK, Analisis Jabatan &amp; Beban Kerja, Pengingat FCM terjadwal, serta Rapat — dengan verifikasi publik QR dan pembaruan terverifikasi.">
+    <meta name="description" content="Platform internal satuan kerja untuk cuti berjenjang, absensi GPS/QR, Surat Tugas &amp; SPPD, BMN, Penomoran, Surat Keluar, Dokumen &amp; SK, Analisis Jabatan &amp; Beban Kerja, Pengingat FCM terjadwal, Manajemen SOP, serta Rapat — dengan verifikasi publik QR dan pembaruan terverifikasi.">
     <link rel="stylesheet" href="<?= base_url('assets/css/tatakelola.css') ?>">
 </head>
 <body>
@@ -213,6 +213,12 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
                     <div class="feature-icon">19</div>
                     <h3>Pengingat Notifikasi Terjadwal (FCM)</h3>
                     <p>Pengingat custom tanpa approval: jadwal dengan sasaran, jendela aktif, dan pola pengulangan (harian/mingguan/bulanan/tanggal spesifik); pesan child dengan jam kirim HH:MM dan target klik (allowlist modul panel atau tautan tervalidasi). Dikirim cron tiap menit — idempoten per slot dan terdeteksi lewat heartbeat.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">20</div>
+                    <h3>Manajemen SOP</h3>
+                    <p>Standar Prosedur Operasional tanpa approval: nomor rantai terkunci setelah terbit (manual/otomatis dari pola penomoran), revisi sebagai versi baru dengan nomor yang diwarisi, kategori generik, lampiran berkas prosedur privat, dan cover PDF/Word 1 halaman F4/A4. Pegawai melihat SOP terbit via sop.view.</p>
                 </article>
 
                 <article class="card feature-card">
