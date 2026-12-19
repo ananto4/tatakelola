@@ -189,7 +189,7 @@ class ReminderController extends Controller
         $user = (int) (session()->get('user_id') ?? 0);
 
         try {
-            $db->table('reminder_schedules')->update($id, [
+            Database::connect()->table('reminder_schedules')->where('id', $id)->update([
                 'name'           => $data['name'],
                 'audience_type'  => $data['audience_type'],
                 'audience_ids'   => $data['audience_ids'],
@@ -220,7 +220,7 @@ class ReminderController extends Controller
         $schedule = $this->findSchedule($id);
         $active   = empty($schedule['is_active']) ? 1 : 0;
 
-        Database::connect()->table('reminder_schedules')->update($id, [
+        Database::connect()->table('reminder_schedules')->where('id', $id)->update([
             'is_active'  => $active,
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
@@ -236,7 +236,7 @@ class ReminderController extends Controller
         $this->findSchedule($id);
 
         try {
-            Database::connect()->table('reminder_schedules')->delete($id);
+            Database::connect()->table('reminder_schedules')->where('id', $id)->delete();
         } catch (Throwable $e) {
             log_message('error', 'Reminder delete error: ' . $e->getMessage());
 
@@ -322,7 +322,7 @@ class ReminderController extends Controller
             return redirect()->back()->withInput()->with('error', $message);
         }
 
-        Database::connect()->table('reminder_messages')->update($messageId, $input + ['updated_at' => date('Y-m-d H:i:s')]);
+        Database::connect()->table('reminder_messages')->where('id', $messageId)->update($input + ['updated_at' => date('Y-m-d H:i:s')]);
 
         AuditLog::record('reminder.message.update', 'reminder_schedule', $id, ['message_id' => $messageId, 'title' => $input['title']]);
 
@@ -336,7 +336,7 @@ class ReminderController extends Controller
         $existing = $this->findMessage($id, $messageId);
         $active   = empty($existing['is_active']) ? 1 : 0;
 
-        Database::connect()->table('reminder_messages')->update($messageId, [
+        Database::connect()->table('reminder_messages')->where('id', $messageId)->update([
             'is_active'  => $active,
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
@@ -353,7 +353,7 @@ class ReminderController extends Controller
         $this->findMessage($id, $messageId);
 
         try {
-            Database::connect()->table('reminder_messages')->delete($messageId);
+            Database::connect()->table('reminder_messages')->where('id', $messageId)->delete();
         } catch (Throwable $e) {
             log_message('error', 'Reminder message delete error: ' . $e->getMessage());
 

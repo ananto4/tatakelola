@@ -1,4 +1,0 @@
-<?php namespace App\Commands; use CodeIgniter\CLI\BaseCommand; use CodeIgniter\CLI\CLI; use Config\Database; class ReminderCount extends BaseCommand { protected $group='App'; protected $name='reminder:count'; protected $description='count'; public function run(array $params){ $db=Database::connect(); CLI::write('notif='.$db->table('notifications')->where('type','reminder.custom')->countAllResults()); CLI::write('audit='.$db->table('audit_logs')->where('action','reminder.dispatch')->countAllResults());
- CLI::write('emp_role='.json_encode($db->query('SELECT e.system_role,count(*) c FROM employees e GROUP BY e.system_role')->getResultArray()));
- CLI::write('users='.json_encode($db->query('SELECT u.id,e.system_role,u.is_active FROM users u JOIN employees e ON u.employee_id=e.id LIMIT 20')->getResultArray()));
- CLI::write('scheds='.json_encode($db->table('reminder_schedules')->select('id,name,is_active')->get()->getResultArray())); }}
