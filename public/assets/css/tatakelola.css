@@ -1360,3 +1360,258 @@ button:disabled {
         transition-duration: .01ms !important;
     }
 }
+
+/* ==========================================================================
+   KALENDER KERJA (Dashboard) — grid bulan + panel detail hari
+   ========================================================================== */
+.kal-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.kal-legend {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    font-size: .8rem;
+    color: var(--text-muted);
+}
+
+.kal-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+}
+
+.kal-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.kal-dot-holiday { background: var(--danger); }
+.kal-dot-meeting { background: var(--primary); }
+.kal-dot-todo    { background: var(--success); }
+
+.kal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    position: relative;
+    min-height: 120px;
+}
+
+.kal-head {
+    font-size: .74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--text-muted);
+    text-align: center;
+    padding: .3rem 0 .45rem;
+}
+
+.kal-day {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    border-radius: var(--radius-sm);
+    min-height: 86px;
+    padding: .35rem .4rem;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    font-family: inherit;
+    transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+}
+
+.kal-day:hover {
+    border-color: var(--primary);
+    box-shadow: var(--shadow-sm);
+}
+
+.kal-day:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+}
+
+.kal-day-other {
+    background: var(--bg-subtle);
+}
+
+.kal-day-other .kal-daynum {
+    color: var(--text-muted);
+    opacity: .55;
+}
+
+.kal-day-today {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px var(--primary-soft);
+    background: var(--primary-soft);
+}
+
+.kal-day-selected {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px var(--primary), var(--shadow-sm);
+}
+
+.kal-daynum {
+    font-size: .86rem;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    flex-wrap: wrap;
+}
+
+.kal-today-badge {
+    font-size: .62rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--text-inverse);
+    background: var(--primary);
+    border-radius: 999px;
+    padding: .1rem .45rem;
+}
+
+.kal-chips {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.kal-chip {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    font-size: .72rem;
+    line-height: 1.25;
+    border-radius: 999px;
+    padding: .12rem .45rem;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.kal-chip-holiday { background: var(--danger-bg);  color: var(--danger); }
+.kal-chip-meeting { background: var(--primary-soft); color: var(--primary-hover); }
+.kal-chip-todo    { background: var(--success-bg); color: var(--success); }
+
+.kal-chip-time {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+
+.kal-chip-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+.kal-chip-tag {
+    font-size: .62rem;
+    opacity: .8;
+    flex-shrink: 0;
+}
+
+.kal-chip-more {
+    font-size: .7rem;
+    color: var(--text-muted);
+    padding-left: .2rem;
+}
+
+.kal-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, .72);
+    font-size: .88rem;
+    color: var(--text-muted);
+    border-radius: var(--radius-sm);
+    z-index: 2;
+}
+
+.kal-day-panel {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-subtle);
+    padding: .9rem 1rem;
+    position: sticky;
+    top: calc(var(--topbar-height) + .75rem);
+}
+
+.kal-day-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: .6rem;
+}
+
+.kal-day-item {
+    font-size: .88rem;
+    line-height: 1.4;
+    border-left: 3px solid var(--border-strong);
+    padding-left: .6rem;
+}
+
+.kal-day-item a {
+    color: var(--primary);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.kal-day-item a:hover {
+    text-decoration: underline;
+}
+
+.kal-day-meta {
+    font-size: .78rem;
+    color: var(--text-muted);
+    margin-top: .1rem;
+}
+
+@media (max-width: 900px) {
+    .kal-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .kal-day-panel {
+        position: static;
+    }
+
+    .kal-day {
+        min-height: 64px;
+        padding: .3rem;
+    }
+
+    .kal-chip-title,
+    .kal-chip-tag {
+        display: none;
+    }
+
+    .kal-chip {
+        padding: .1rem .3rem;
+    }
+
+    .kal-daynum {
+        font-size: .8rem;
+    }
+
+    .kal-today-badge {
+        display: none;
+    }
+}

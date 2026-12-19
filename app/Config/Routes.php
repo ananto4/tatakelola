@@ -313,6 +313,8 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('(:num)/surat/word', 'ExitPermitController::permitWord/$1');
     });
     $routes->get('/', 'Dashboard::index');
+    // Feed events kalender Dashboard (hari libur + rapat; sumber terbuka).
+    $routes->get('dashboard/kalender/events', 'Dashboard::calendarEvents');
 
     // SAKIP — Pengumpulan Capaian Kinerja Bulanan.
     // Filter permission:sakip.manage,sakip.report,sakip.verify (OR);

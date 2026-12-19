@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\AttendanceService;
+use App\Libraries\CalendarEventService;
 use App\Libraries\VersionCheck;
 use App\Models\AnnualLeaveBalanceModel;
 use CodeIgniter\Controller;
@@ -278,6 +279,42 @@ class Dashboard extends Controller
             'serverNow'            => date('Y-m-d H:i:s'),
             'serverTimezone'       => app_timezone(),
             'serverTimestamp'      => time(),
+        ]);
+    }
+
+    /**
+     * Feed JSON events kalender Dashboard (dipakai assets/js/kalender.js).
+     *
+     * Rentang from/to divalidasi Y-m-d dan dibatasi CalendarEventService::
+     * MAX_RANGE_DAYS (tampilan bulan + selisih hari ≈ 42 sel grid). Scope
+     * event per permission pengguna ditangani CalendarEventService.
+     */
+    public function calendarEvents()
+    {
+        $from = trim((string) ($this->request->getGet('from') ?? ''));
+        $to   = trim((string) ($this->request->getGet('to') ?? ''));
+        $fmt  = '/^\d{4}-\d{2}-\d{2}$/';
+
+        if (preg_match($fmt, $from) !== 1 || preg_match($fmt, $to) !== 1 || $to < $from) {
+            return $this->response
+                ->setStatusCode(422)
+                ->setJSON(['events' => [], 'error' => 'Parameter from/to wajib berformat Y-m-d dan to tidak sebelum from.']);
+        }
+
+        $fromTs = strtotime($from);
+        $toTs   = strtotime($to);
+        $maxTs  = $fromTs + CalendarEventService::MAX_RANGE_DAYS * 86400;
+        if ($toTs > $maxTs) {
+            $to = date('Y-m-d', $maxTs);
+        }
+
+        $events = (new CalendarEventService())->eventsForRange($from, $to);
+
+        return $this->response->setJSON([
+            'events' => $events,
+            'from'   => $from,
+            'to'     => $to,
+            'today'  => date('Y-m-d'),
         ]);
     }
 }

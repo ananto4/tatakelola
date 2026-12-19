@@ -305,6 +305,53 @@ $exitWindow = static function (array $r): string {
 </section>
 <?php endif; ?>
 
+<section class="card kal-card" style="margin-bottom: 1.25rem;" aria-label="Kalender Kerja"
+         data-events-url="<?= esc(site_url('panel/dashboard/kalender/events'), 'attr') ?>"
+         data-today="<?= esc(date('Y-m-d'), 'attr') ?>">
+    <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
+        <div>
+            <h2 style="margin: 0; font-size: 1.1rem;">Kalender Kerja</h2>
+            <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
+                Hari libur, rapat, dan (segera) daftar tugas — klik tanggal untuk melihat detail event-nya.
+            </p>
+        </div>
+        <div class="flex gap-1">
+            <button class="btn btn-outline btn-sm" type="button" id="kal-prev" aria-label="Bulan sebelumnya">&larr;</button>
+            <button class="btn btn-outline btn-sm" type="button" id="kal-today">Bulan Ini</button>
+            <button class="btn btn-outline btn-sm" type="button" id="kal-next" aria-label="Bulan berikutnya">&rarr;</button>
+        </div>
+    </div>
+    <div class="kal-layout">
+        <div>
+            <div class="flex-between wrap gap-2" style="margin-bottom: 0.6rem;">
+                <strong id="kal-month-title" aria-live="polite" style="font-size: 1rem;"></strong>
+                <span class="kal-legend" aria-hidden="true">
+                    <span class="kal-legend-item"><span class="kal-dot kal-dot-holiday"></span>Libur</span>
+                    <span class="kal-legend-item"><span class="kal-dot kal-dot-meeting"></span>Rapat</span>
+                    <span class="kal-legend-item"><span class="kal-dot kal-dot-todo"></span>Tugas (segera)</span>
+                </span>
+            </div>
+            <div class="kal-grid" id="kal-grid" role="grid" aria-label="Kalender bulan">
+                <div class="kal-loading" id="kal-loading">Memuat event…</div>
+            </div>
+        </div>
+        <aside class="kal-day-panel" id="kal-day-panel" aria-live="polite">
+            <h3 id="kal-day-title" style="margin: 0 0 0.6rem; font-size: 0.98rem;">Pilih tanggal</h3>
+            <div id="kal-day-events">
+                <p style="margin: 0; font-size: 0.86rem; color: var(--text-muted);">
+                    Klik salah satu tanggal pada kalender untuk melihat hari libur, rapat, dan tugas pada hari itu.
+                </p>
+            </div>
+        </aside>
+    </div>
+    <noscript>
+        <p style="margin: 0.75rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
+            Kalender interaktif membutuhkan JavaScript — daftar rapat mendatang tetap tersedia di ringkasan Rapat.
+        </p>
+    </noscript>
+</section>
+<script src="<?= base_url('assets/js/kalender.js') ?>"></script>
+
 <section class="card" aria-label="Pengajuan Cuti Terbaru">
     <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
         <div>

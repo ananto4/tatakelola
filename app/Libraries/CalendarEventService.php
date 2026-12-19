@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Libraries;
+
+use Config\Database;
+
+/**
+ * Events kalender Dashboard — agregat lintas sumber (registry terbuka).
+ *
+ * Tiap sumber mengembalikan event ternormalisasi:
+ *   {id, type, title, date, start, end, url, meta}
+ * type: holiday (libur), meeting (rapat), todo (dipesan untuk modul
+ * daftar tugas mendatang — menambah sumber baru = menambah satu provider
+ * tanpa mengubah kalender/endpoint).
+ *
+ * Scope rapat mengikuti Ringkasan Rapat Dashboard: pemegang meeting.manage
+ * melihat semua; meeting.view/attendance.checkin hanya rapat yang
+ * menikuti/dipimpin/dinotulennya; rapat cancelled dikecualikan.
+ * Hari libur terlihat semua pengguna login.
+ */
+class CalendarEventService
+{
+    public const TYPE_HOLIDAY = 'holiday';
+    public const TYPE_MEETING = 'meeting';
+    public const TYPE_TODO    = 'todo';
+
+    /** Batas maksimum rentang tanggal (hari) yang dilayani endpoint. */
+    public const MAX_RANGE_DAYS = 92;
+
+    /**
+     * Events dalam rentang [from, to] inklusif (Y-m-d).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function eventsForRange(string $from, string $to): array
+    {
+        $events   = [];
+        $events   = array_merge($events, $this->holidayEvents($from, $to));
+        $events   = array_merge($events, $this->meetingEvents($from, $to));
+        // Sumber mendatang (contoh): $events = array_merge($events, $this->todoEvents($from, $to));
+
+        usort(
+            $events,
+            static fn (array $a, array $b): int => [(string) $a['date'], (string) ($a['start'] ?? ''), (string) $a['type']]
+                <=> [(string) $b['date'], (string) ($b['start'] ?? ''), (string) $b['type']]
+        );
+
+        return $events;
+    }
+
+    /**
+     * Hari libur (tabel holidays) — semua pengguna login.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function holidayEvents(string $from, string $to): array
+    {
+        $rows = Database::connect()->table('holidays')
+            ->where('holiday_date >=', $from)
+            ->where('holiday_date <=', $to)
+            ->orderBy('holiday_date', 'ASC')
+            ->get()->getResultArray();
+
+        $out = [];
+        foreach ($rows as $row) {
+            $out[] = [
+                'id'    => 'holiday-' . (int) $row['id'],
+                'type'  => self::TYPE_HOLIDAY,
+                'title' => (string) ($row['description'] ?? 'Hari libur'),
+                'date'  => (string) $row['holiday_date'],
+                'start' => null,
+                'end'   => null,
+                'url'   => null,
+                'meta'  => ['joint_leave' => ! empty($row['is_joint_leave'])],
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Rapat (tabel meetings) — scope sesuai permission pemanggil.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function meetingEvents(string $from, string $to): array
+    {
+        $canManage = can('meeting.manage');
+        if (! $canManage && ! can('meeting.view') && ! can('attendance.checkin')) {
+            return [];
+        }
+
+        $builder = Database::connect()->table('meetings')
+            ->select('id, title, meeting_date, start_time, end_time, place_name, status')
+            ->where('status !=', 'cancelled')
+            ->where('meeting_date >=', $from)
+            ->where('meeting_date <=', $to)
+            ->orderBy('meeting_date', 'ASC')
+            ->orderBy('start_time', 'ASC');
+
+        if (! $canManage) {
+            $emp = (int) (session()->get('employee_id') ?? 0);
+            $builder->where(
+                'EXISTS (SELECT 1 FROM meeting_participants p WHERE p.meeting_id = meetings.id AND p.employee_id = ' . $emp . ')'
+                    . ' OR meetings.chair_employee_id = ' . $emp
+                    . ' OR meetings.note_taker_employee_id = ' . $emp
+            );
+        }
+
+        helper(['url']);
+
+        $out = [];
+        foreach ($builder->get()->getResultArray() as $row) {
+            $id = (int) $row['id'];
+            $out[] = [
+                'id'    => 'meeting-' . $id,
+                'type'  => self::TYPE_MEETING,
+                'title' => (string) ($row['title'] ?? 'Rapat'),
+                'date'  => (string) $row['meeting_date'],
+                'start' => trim((string) ($row['start_time'] ?? '')) !== '' ? substr((string) $row['start_time'], 0, 5) : null,
+                'end'   => trim((string) ($row['end_time'] ?? '')) !== '' ? substr((string) $row['end_time'], 0, 5) : null,
+                'url'   => site_url('panel/rapat/' . $id),
+                'meta'  => [
+                    'place' => (string) ($row['place_name'] ?? ''),
+                    'status' => (string) ($row['status'] ?? ''),
+                ],
+            ];
+        }
+
+        return $out;
+    }
+}
