@@ -1,7 +1,23 @@
 {
-    "build": 102,
-    "name": "1.0.101",
+    "build": 103,
+    "name": "1.0.102",
     "releases": [
+        {
+            "build": 103,
+            "name": "1.0.102",
+            "version": "2026-12-19",
+            "notes": "Update Penambahan Kalender Di Dashboard",
+            "files": [
+                "README.md",
+                "app/Config/Routes.php",
+                "app/Controllers/Dashboard.php",
+                "app/Libraries/CalendarEventService.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/dashboard.php",
+                "public/assets/css/tatakelola.css",
+                "public/assets/js/kalender.js"
+            ]
+        },
         {
             "build": 102,
             "name": "1.0.101",
