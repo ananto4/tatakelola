@@ -1,7 +1,20 @@
 {
-    "build": 104,
-    "name": "1.0.103",
+    "build": 105,
+    "name": "1.0.104",
     "releases": [
+        {
+            "build": 105,
+            "name": "1.0.104",
+            "version": "2026-12-19",
+            "notes": "Perbaikan bug csrf token fcm",
+            "files": [
+                "app/Config/Filters.php",
+                "app/Config/Routes.php",
+                "app/Controllers/NotificationController.php",
+                "app/Filters/CsrfTokenHeaderFilter.php",
+                "app/Views/panel/notifications/index.php"
+            ]
+        },
         {
             "build": 104,
             "name": "1.0.103",
