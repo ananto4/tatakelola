@@ -1,7 +1,38 @@
 {
-    "build": 101,
-    "name": "1.0.100",
+    "build": 102,
+    "name": "1.0.101",
     "releases": [
+        {
+            "build": 102,
+            "name": "1.0.101",
+            "version": "2026-12-19",
+            "notes": "Penambahan Modul Manajemen SOP",
+            "files": [
+                "README.md",
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/ReminderController.php",
+                "app/Controllers/SopController.php",
+                "app/Database/Migrations/2026-12-19-000070_CreateSopTables.php",
+                "app/Libraries/SopDocumentDocx.php",
+                "app/Libraries/SopDocumentPdf.php",
+                "app/Models/SopAttachmentModel.php",
+                "app/Models/SopCategoryModel.php",
+                "app/Models/SopModel.php",
+                "app/Views/home.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/sops/form.php",
+                "app/Views/panel/sops/index.php",
+                "app/Views/panel/sops/show.php"
+            ],
+            "removed": [
+                "app/Commands/ReminderCleanup.php",
+                "app/Commands/ReminderCommandDue.php",
+                "app/Commands/ReminderCount.php",
+                "app/Commands/ReminderE2eUser.php",
+                "app/Commands/ReminderProbe.php"
+            ]
+        },
         {
             "build": 101,
             "name": "1.0.100",
