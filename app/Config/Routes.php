@@ -189,6 +189,22 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('(:num)/daftar-hadir/word', 'MeetingController::attendanceWord/$1');
         $routes->get('(:num)/daftar-hadir/csv', 'MeetingController::attendanceCsv/$1');
     });
+    // Pengingat — notifikasi custom terjadwal; satu permission reminder.manage
+    // (tanpa approval). Dispatch dijalankan cron eksternal `php spark reminder:dispatch --cron`.
+    $routes->group('pengingat', ['filter' => 'permission:reminder.manage'], static function ($routes) {
+        $routes->get('/', 'ReminderController::index');
+        $routes->get('tambah', 'ReminderController::create');
+        $routes->post('simpan', 'ReminderController::store');
+        $routes->get('(:num)', 'ReminderController::show/$1');
+        $routes->get('(:num)/edit', 'ReminderController::edit/$1');
+        $routes->post('(:num)/update', 'ReminderController::update/$1');
+        $routes->post('(:num)/toggle', 'ReminderController::toggle/$1');
+        $routes->post('(:num)/hapus', 'ReminderController::delete/$1');
+        $routes->post('(:num)/pesan/simpan', 'ReminderController::storeMessage/$1');
+        $routes->post('(:num)/pesan/(:num)/update', 'ReminderController::updateMessage/$1/$2');
+        $routes->post('(:num)/pesan/(:num)/toggle', 'ReminderController::toggleMessage/$1/$2');
+        $routes->post('(:num)/pesan/(:num)/hapus', 'ReminderController::deleteMessage/$1/$2');
+    });
     // Persediaan — tanpa approval berjenjang; route grup permission:stock.manage,stock.request (OR).
     // Aksi mengelola/penerimaan/reservasi/pengeluaran dicek ulang di controller dengan can('stock.manage').
     $routes->group('persediaan', ['filter' => 'permission:stock.manage,stock.request'], static function ($routes) {

@@ -1,7 +1,38 @@
 {
-    "build": 100,
-    "name": "1.0.99",
+    "build": 101,
+    "name": "1.0.100",
     "releases": [
+        {
+            "build": 101,
+            "name": "1.0.100",
+            "version": "2026-12-19",
+            "notes": "Penambahan Modul Pengingat Terjadwal",
+            "files": [
+                "README.md",
+                "app/Commands/NotificationsRetry.php",
+                "app/Commands/ReminderCleanup.php",
+                "app/Commands/ReminderCommandDue.php",
+                "app/Commands/ReminderCount.php",
+                "app/Commands/ReminderDispatch.php",
+                "app/Commands/ReminderE2eUser.php",
+                "app/Commands/ReminderProbe.php",
+                "app/Commands/ReminderStatus.php",
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/ReminderController.php",
+                "app/Database/Migrations/2026-12-19-000067_CreateReminderTables.php",
+                "app/Database/Migrations/2026-12-19-000068_AddReminderCronIndexes.php",
+                "app/Database/Migrations/2026-12-19-000069_AddReminderScheduleTimes.php",
+                "app/Libraries/CronHeartbeat.php",
+                "app/Libraries/ReminderService.php",
+                "app/Libraries/ReminderTargets.php",
+                "app/Views/home.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/reminders/form.php",
+                "app/Views/panel/reminders/index.php",
+                "app/Views/panel/reminders/show.php"
+            ]
+        },
         {
             "build": 100,
             "name": "1.0.99",

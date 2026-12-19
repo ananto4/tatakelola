@@ -69,6 +69,7 @@ class Permissions extends BaseConfig
         'sakip.verify'               => ['module' => 'SAKIP', 'label' => 'Memverifikasi/mengoreksi realisasi bulanan IKU yang menjadi tanggung jawab verifikasinya', 'roles' => ['hr_verifier', 'approver']],
         'guestbook.manage'           => ['module' => 'Buku Tamu', 'label' => 'Petugas buku tamu: mengaktifkan form publik & QR, memproses antrean kunjungan, menandai masuk/keluar, mengelola tujuan dan titik GPS (tanpa approval)', 'roles' => ['hr_verifier']],
         'guestbook.view'             => ['module' => 'Buku Tamu', 'label' => 'Melihat kunjungan yang menemuinya dan mengonfirmasi pertemuan tamu', 'roles' => ['employee', 'hr_verifier', 'approver']],
+        'reminder.manage'            => ['module' => 'Pengingat', 'label' => 'Mengelola jadwal pengingat notifikasi: sasaran, jendela, pola pengulangan, pesan child, dan log kirim (tanpa approval)', 'roles' => ['hr_verifier']],
 
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],
