@@ -33,21 +33,54 @@
 
 <?php if (! empty($fcmEnabled)): ?>
 <section class="card" style="margin-bottom: 1.25rem;" aria-label="Notifikasi push FCM perangkat">
-    <h3 style="margin:0 0 .4rem; font-size:1rem;">Notifikasi Push Firebase (FCM) di Perangkat Ini</h3>
+    <h3 style="margin:0 0 .4rem; font-size:1rem;">Notifikasi Push Firebase (FCM)</h3>
     <p style="margin:0 0 .75rem; font-size:.88rem; color:var(--text-muted);">
-        Metode pengiriman utama sekarang Firebase Cloud Messaging.
+        Metode pengiriman utama sekarang Firebase Cloud Messaging. Notifikasi terkirim ke
+        <strong>semua perangkat yang terdaftar di bawah</strong> — daftarkan browser/HP Anda
+        satu per satu (maks <?= \App\Controllers\NotificationController::MAX_FCM_DEVICES ?> perangkat per akun).
         <?= ! empty($fcmServerReady) ? '' : 'Catatan: pengiriman dari server (service account) belum dikonfigurasi administrator — token akan tersimpan, push mulai terkirim setelah itu selesai.' ?>
     </p>
     <div class="flex-between wrap gap-2" style="align-items:center;">
         <span id="fcmStatus" style="font-size:.9rem;">
-            <?= ! empty($fcmSubscribed) ? 'Perangkat ini sudah terdaftar untuk push FCM.' : 'Perangkat ini belum terdaftar untuk push FCM.' ?>
+            <?php $devCount = count($devices ?? []); ?>
+            <?= $devCount > 0 ? $devCount . ' perangkat terdaftar untuk push.' : 'Belum ada perangkat yang terdaftar untuk push.' ?>
         </span>
         <span class="flex gap-2">
-            <button class="btn btn-primary btn-sm" type="button" id="fcmEnable">Aktifkan Push FCM</button>
-            <button class="btn btn-outline btn-sm" type="button" id="fcmDisable">Nonaktifkan FCM di Perangkat Ini</button>
+            <button class="btn btn-primary btn-sm" type="button" id="fcmEnable">Aktifkan Push FCM di Perangkat Ini</button>
         </span>
     </div>
     <p id="fcmMsg" style="margin:.6rem 0 0; font-size:.85rem; color:var(--text-muted);"></p>
+
+    <?php if (($devices ?? []) !== []): ?>
+        <div class="table-wrap" style="margin-top:.9rem;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Perangkat</th>
+                        <th>Terakhir terlihat</th>
+                        <th style="text-align:right;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($devices as $d): ?>
+                        <tr>
+                            <td>
+                                <strong><?= esc((string) ($d['device_label'] ?? 'Perangkat')) ?></strong>
+                                <div style="font-size:.8rem; color:var(--text-muted);">Terdaftar <?= esc((string) ($d['created_at'] ?? '-')) ?></div>
+                            </td>
+                            <td style="white-space:nowrap;"><?= esc((string) ($d['last_seen_at'] ?? '-')) ?></td>
+                            <td style="text-align:right; white-space:nowrap;">
+                                <form method="post" action="<?= site_url('panel/notifikasi/fcm-perangkat/' . (int) $d['id'] . '/hapus') ?>" style="display:inline;" onsubmit="return confirm('Cabut perangkat push ini? Perangkat tidak akan menerima notifikasi lagi.');">
+                                    <?= csrf_field() ?>
+                                    <button class="btn btn-outline btn-sm" type="submit">Cabut</button>
+                                </form>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
 </section>
 <?php endif; ?>
 
@@ -116,7 +149,6 @@
     var fmsg = document.getElementById('fcmMsg');
     var fstatus = document.getElementById('fcmStatus');
     var enableBtn = document.getElementById('fcmEnable');
-    var disableBtn = document.getElementById('fcmDisable');
     function setFcmMsg(text, ok) {
         if (!fmsg) return;
         fmsg.textContent = text;
@@ -212,27 +244,13 @@
                 .then(function (token) {
                     if (!token) return null;
                     return saveFcmToken(token).then(function (ok) {
-                        setFcmMsg(ok ? 'Push FCM aktif di perangkat ini.' : 'Gagal mendaftarkan perangkat ke server.', ok);
+                        setFcmMsg(ok ? 'Push FCM aktif — menyegarkan daftar perangkat…' : 'Gagal mendaftarkan perangkat ke server.', ok);
+                        if (ok) setTimeout(function () { window.location.reload(); }, 900);
                     });
                 })
                 .catch(function () {
                     setFcmMsg('Tidak dapat mengaktifkan push FCM. Pastikan situs dibuka lewat HTTPS dan izin browser diizinkan.', false);
                 });
-        });
-    }
-    if (disableBtn) {
-        disableBtn.addEventListener('click', function () {
-            postFcm('<?= site_url('panel/notifikasi/fcm-hapus') ?>')
-                .then(function (r) { return r.json(); })
-                .then(function (j) {
-                    if (j && j.ok) {
-                        setFcmMsg('Token FCM dinonaktifkan di server untuk perangkat ini.', true);
-                        if (fstatus) fstatus.textContent = 'Perangkat ini belum terdaftar untuk push FCM.';
-                    } else {
-                        setFcmMsg('Gagal menonaktifkan token FCM di server.', false);
-                    }
-                })
-                .catch(function () { setFcmMsg('Gagal menghubungi server.', false); });
         });
     }
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && 'serviceWorker' in navigator) {

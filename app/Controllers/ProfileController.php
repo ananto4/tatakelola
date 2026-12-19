@@ -19,7 +19,8 @@ use Throwable;
  *    login terakhir (waktu + IP), wajib ganti sandi.
  *  - Identitas pegawai (bila terhubung): jabatan, unit kerja, pangkat/
  *    golongan, status kepegawaian, atasan langsung, TMT, akhir kontrak (PPPK).
- *  - Perangkat push: fcm_token tersimpan + status opt-in FCM
+ *  - Perangkat push: daftar perangkat terdaftar (user_fcm_devices,
+ *    multi-device) + status opt-in FCM
  *    (baca; pendaftaran/penghapusan tetap lewat halaman Notifikasi).
  *  - Ganti kata sandi sendiri (wajib sandi lama; min 8 karakter).
  *
@@ -54,7 +55,7 @@ class ProfileController extends Controller
 
         $user = $db->table('users u')
             ->select('u.id, u.employee_id, u.username, u.email, u.role, u.is_active,
-                      u.must_change_password, u.fcm_token, u.last_login_at, u.last_login_ip,
+                      u.must_change_password, u.last_login_at, u.last_login_ip,
                       u.created_at, u.updated_at')
             ->where('u.id', $userId)
             ->get()
@@ -106,13 +107,17 @@ class ProfileController extends Controller
             log_message('error', 'Hitung notifikasi profil gagal: ' . $e->getMessage());
         }
 
-        $fcmToken = trim((string) ($user['fcm_token'] ?? ''));
-        // Token FCM adalah kredensial perangkat — tampilkan ter-sensor
-        // (12 karakter awal + …) agar tidak mudah disalahgunakan bila
-        // screenshot profil tersebar; nilai penuh tetap di DB.
-        $fcmTokenMask = $fcmToken !== ''
-            ? mb_substr($fcmToken, 0, 12) . '… (' . mb_strlen($fcmToken) . ' karakter)'
-            : '';
+        // Perangkat push terdaftar (multi-device sejak migrasi 000073).
+        // Token TIDAK ditampilkan di profil — kredensial perangkat cukup
+        // diwakili label + waktu; pencabutan per perangkat ada di halaman
+        // Notifikasi.
+        $fcmDevices = $db->table('user_fcm_devices')
+            ->select('id, device_label, platform, browser, os, last_seen_at, created_at')
+            ->where('user_id', $userId)
+            ->orderBy('last_seen_at', 'DESC')
+            ->orderBy('id', 'DESC')
+            ->get()
+            ->getResultArray();
 
         return view('panel/profile/index', [
             'title'           => 'Profil Saya — Tata Kelola',
@@ -124,7 +129,7 @@ class ProfileController extends Controller
             'roles'           => $roles,
             'roleLabels'      => self::ROLE_LABELS,
             'primaryRole'     => UserModel::primaryRole($roles),
-            'fcmTokenMask'    => $fcmTokenMask,
+            'fcmDevices'      => $fcmDevices,
             'fcmReady'        => FcmClient::configured(),
             'unreadCount'     => $unread,
             'mustChangePw'    => (bool) ($user['must_change_password'] ?? false),

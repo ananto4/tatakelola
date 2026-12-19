@@ -3,7 +3,6 @@
 namespace App\Libraries;
 
 use App\Models\NotificationModel;
-use App\Models\UserModel;
 use Config\Database;
 use Throwable;
 
@@ -12,13 +11,14 @@ use Throwable;
  *
  * Urutan dispatch (fail-silent, tidak pernah menggagalkan transaksi):
  *  - Inbox disimpan dulu (sumber kebenaran), lalu push FCM dicoba
- *    sinkron bila user punya users.fcm_token dan FcmClient siap.
- *    Hasil percobaan dicatat pada kolom push_* di baris inbox yang
- *    sama (pending|sent|failed|invalid_token|no_token|not_configured;
- *    baris lama pra-migrasi 000032 ditandai legacy)
- *    agar bisa di-retry terarah lewat `notifications:retry` — ini
- *    bukan outbox/antrean; push tetap best-effort sesudah insert.
- *    Token ditolak FCM (invalid_token) dibersihkan dari DB.
+ *    sinkron ke SEMUA perangkat terdaftar user (tabel user_fcm_devices;
+ *    registrasi lama users.fcm_token di-backfill migrasi 000073) bila
+ *    FcmClient siap. Hasil agregat dicatat pada kolom push_* di baris
+ *    inbox yang sama (pending|sent|failed|invalid_token|no_token|not_configured;
+ *    baris lama pra-migrasi 000032 ditandai legacy) agar bisa di-retry
+ *    terarah lewat `notifications:retry` — ini bukan outbox/antrean;
+ *    push tetap best-effort sesudah insert. Perangkat dengan token
+ *    ditolak FCM (invalid_token) dibersihkan dari tabel perangkat.
  *
  * Kontrak:
  *  - Penerima selalu user_id (bukan employee_id). Helper di bawah
@@ -280,11 +280,12 @@ class Notifier
     }
 
     /**
-     * Kirim push uji FCM eksplisit ke satu user dan kembalikan statusnya:
-     * 'sent' | 'invalid_token' | 'no_token' | 'not_configured' | 'failed'.
-     * Berbeda dengan notifyUser(): tidak membuat baris inbox, hanya push,
-     * agar tombol uji di Profil/Akun Pengguna melaporkan hasil kirim nyata.
-     * Token invalid dibersihkan dari DB seperti dispatch biasa.
+     * Kirim push uji FCM eksplisit ke SEMUA perangkat terdaftar satu user
+     * dan kembalikan status agregat: 'sent' | 'invalid_token' | 'no_token'
+     * | 'not_configured' | 'failed'. Berbeda dengan notifyUser(): tidak
+     * membuat baris inbox, hanya push, agar tombol uji di Profil/Akun
+     * Pengguna melaporkan hasil kirim nyata. Perangkat dengan token invalid
+     * dibersihkan seperti dispatch biasa.
      */
     public static function sendFcmTest(int $userId): string
     {
@@ -296,28 +297,48 @@ class Notifier
         }
 
         try {
-            $user  = (new UserModel())->find($userId);
-            $token = trim((string) ($user['fcm_token'] ?? ''));
-            if (! $user || $token === '') {
+            $devices = Database::connect()->table('user_fcm_devices')
+                ->select('id, token')
+                ->where('user_id', $userId)
+                ->orderBy('id', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            if ($devices === []) {
                 return 'no_token';
             }
 
             helper('url');
-            $status = FcmClient::sendToToken(
-                $token,
-                'Uji Notifikasi FCM',
-                'Ini pesan uji dari Tata Kelola (' . date('d/m/Y H:i') . '). Abaikan bila tidak melakukan pengujian.',
-                site_url('panel/notifikasi'),
-                ['type' => 'fcm_test', 'test' => '1']
-            );
-
-            if ($status === 'invalid_token') {
-                Database::connect()->table('users')
-                    ->where('id', $userId)
-                    ->update(['fcm_token' => null, 'updated_at' => date('Y-m-d H:i:s')]);
+            $sent     = 0;
+            $invalid  = [];
+            $other    = 0;
+            foreach ($devices as $dev) {
+                $status = FcmClient::sendToToken(
+                    (string) $dev['token'],
+                    'Uji Notifikasi FCM',
+                    'Ini pesan uji dari Tata Kelola (' . date('d/m/Y H:i') . '). Abaikan bila tidak melakukan pengujian.',
+                    site_url('panel/notifikasi'),
+                    ['type' => 'fcm_test', 'test' => '1']
+                );
+                if ($status === 'sent') {
+                    $sent++;
+                } elseif ($status === 'invalid_token') {
+                    $invalid[] = (int) $dev['id'];
+                } else {
+                    $other++;
+                }
             }
 
-            return $status;
+            self::purgeInvalidDevices($invalid);
+
+            if ($sent > 0) {
+                return 'sent';
+            }
+            if ($invalid !== [] && $other === 0) {
+                return 'invalid_token';
+            }
+
+            return 'failed';
         } catch (Throwable $e) {
             log_message('warning', 'Notifier uji FCM gagal user ' . $userId . ': ' . $e->getMessage());
             return 'failed';
@@ -331,8 +352,9 @@ class Notifier
      * batas ($maxAttempts, default PUSH_MAX_ATTEMPTS). Baris lama tanpa
      * penerapan (attempts 0) ikut terpilih. Status akhir sent /
      * invalid_token / no_token / not_configured tidak diulang lagi —
-     * kecuali pengguna kemudian mendaftarkan token baru dan barisnya
-     * masih pending/failed; retry membaca token TERKINI dari users.
+     * kecuali pengguna kemudian mendaftarkan perangkat baru dan barisnya
+     * masih pending/failed; retry selalu membaca token TERKINI dari tabel
+     * user_fcm_devices milik user.
      *
      * Dipakai command `notifications:retry`. Mengembalikan ringkasan
      * untuk dilaporkan ke CLI/audit; tidak melempar exception.
@@ -418,8 +440,8 @@ class Notifier
     {
         $errorFor = static fn (string $status): ?string => match ($status) {
             self::PUSH_SENT           => null,
-            self::PUSH_INVALID_TOKEN  => 'Token FCM ditolak (invalid_token). Token dibersihkan dari akun.',
-            self::PUSH_NO_TOKEN       => 'Pengguna belum mendaftarkan token FCM.',
+            self::PUSH_INVALID_TOKEN  => 'Semua token perangkat FCM ditolak (invalid_token); baris perangkat dibersihkan.',
+            self::PUSH_NO_TOKEN       => 'Pengguna belum mendaftarkan perangkat push.',
             self::PUSH_NOT_CONFIGURED => 'FCM belum dikonfigurasi di server (fcm.* / service account).',
             self::PUSH_LEGACY         => 'Push lama sebelum pencatatan status; tidak di-retry.',
             default                   => 'Pengiriman push gagal.',
@@ -430,35 +452,49 @@ class Notifier
                 return ['status' => self::PUSH_NOT_CONFIGURED, 'error' => $errorFor(self::PUSH_NOT_CONFIGURED)];
             }
 
-            $user   = (new UserModel())->find($userId);
             $absUrl = $url;
             if ($url !== '' && ! preg_match('#^https?://#i', $url)) {
                 helper('url');
                 $absUrl = site_url(ltrim($url, '/'));
             }
 
-            $fcmToken = trim((string) ($user['fcm_token'] ?? ''));
-            if ($user === null || $fcmToken === '') {
+            $devices = Database::connect()->table('user_fcm_devices')
+                ->select('id, token')
+                ->where('user_id', $userId)
+                ->orderBy('id', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            if ($devices === []) {
                 return ['status' => self::PUSH_NO_TOKEN, 'error' => $errorFor(self::PUSH_NO_TOKEN)];
             }
 
-            $status = FcmClient::sendToToken($fcmToken, $title, $body, $absUrl, $data);
-            if ($status === 'sent') {
-                return ['status' => self::PUSH_SENT, 'error' => null];
+            // Kirim ke SEMUA perangkat terdaftar. Notifikasi dianggap
+            // terkirim bila minimal satu perangkat sukses (penerima cukup
+            // diberi tahu sekali); sisanya best-effort per perangkat.
+            $sent         = 0;
+            $invalidIds   = [];
+            $failedOthers = 0;
+            foreach ($devices as $dev) {
+                $status = FcmClient::sendToToken((string) $dev['token'], $title, $body, $absUrl, $data);
+                if ($status === 'sent') {
+                    $sent++;
+                } elseif ($status === 'invalid_token') {
+                    $invalidIds[] = (int) $dev['id'];
+                } else {
+                    $failedOthers++;
+                }
             }
 
-            if ($status === 'invalid_token') {
-                // Token perangkat sudah tidak valid — bersihkan agar
-                // tidak dicoba terus. Kegagalan bersih-bersih tidak
-                // menggagalkan notifikasi (inbox sudah dibuat).
-                try {
-                    Database::connect()->table('users')
-                        ->where('id', $userId)
-                        ->update(['fcm_token' => null, 'updated_at' => date('Y-m-d H:i:s')]);
-                } catch (Throwable $e) {
-                    log_message('warning', 'Notifier gagal membersihkan token FCM invalid user ' . $userId . ': ' . $e->getMessage());
-                }
+            // Perangkat dengan token ditolak FCM tidak valid lagi — hapus
+            // barisnya agar tidak dicoba terus. Kegagalan pembersihan tidak
+            // menggagalkan notifikasi (inbox sudah dibuat).
+            self::purgeInvalidDevices($invalidIds);
 
+            if ($sent > 0) {
+                return ['status' => self::PUSH_SENT, 'error' => null];
+            }
+            if ($invalidIds !== [] && $failedOthers === 0) {
                 return ['status' => self::PUSH_INVALID_TOKEN, 'error' => $errorFor(self::PUSH_INVALID_TOKEN)];
             }
 
@@ -470,6 +506,26 @@ class Notifier
                 'status' => self::PUSH_FAILED,
                 'error'  => mb_substr('Pengiriman push gagal: ' . $e->getMessage(), 0, 255),
             ];
+        }
+    }
+
+    /**
+     * Hapus baris perangkat push yang token-nya ditolak FCM (invalid).
+     */
+    private static function purgeInvalidDevices(array $deviceIds): void
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $deviceIds),
+            static fn (int $v): bool => $v > 0
+        )));
+        if ($ids === []) {
+            return;
+        }
+
+        try {
+            Database::connect()->table('user_fcm_devices')->whereIn('id', $ids)->delete();
+        } catch (Throwable $e) {
+            log_message('warning', 'Notifier gagal membersihkan perangkat invalid: ' . $e->getMessage());
         }
     }
 

@@ -124,10 +124,10 @@
                         <td style="text-align: right; white-space: nowrap;">
                             <?php if (\App\Libraries\AccessGuard::canManageRoles((array) ($u['roles'] ?? []))): ?>
                             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/users/' . (int) $u['id'] . '/edit') ?>">Edit</a>
-                            <?php if (trim((string) ($u['fcm_token'] ?? '')) !== ''): ?>
+                            <?php if ((int) ($u['fcm_device_count'] ?? 0) > 0): ?>
                             <form action="<?= site_url('panel/users/' . (int) $u['id'] . '/uji-fcm') ?>" method="post" style="display: inline;">
                                 <?= csrf_field() ?>
-                                <button class="btn btn-outline btn-sm" type="submit" title="Kirim push uji FCM ke perangkat terakhir akun ini">Uji FCM</button>
+                                <button class="btn btn-outline btn-sm" type="submit" title="Kirim push uji FCM ke semua perangkat akun ini (<?= (int) $u['fcm_device_count'] ?> terdaftar)">Uji FCM</button>
                             </form>
                             <?php endif; ?>
                             <form action="<?= site_url('panel/users/' . (int) $u['id'] . '/hapus') ?>" method="post" style="display: inline;" onsubmit="return confirm('Hapus akun pengguna ini?');">

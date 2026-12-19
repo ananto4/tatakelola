@@ -230,20 +230,25 @@ $avatarText = mb_strtoupper(mb_substr(trim((string) ($displayName ?? 'P')) ?: 'P
             </thead>
             <tbody>
                 <tr>
-                    <td>Status Push FCM (Utama)</td>
+                    <td>Status Push FCM</td>
                     <td>
-                        <?php if (($fcmTokenMask ?? '') !== ''): ?>
-                            <span class="badge badge-success">Terdaftar</span>
+                        <?php if (($fcmDevices ?? []) !== []): ?>
+                            <span class="badge badge-success">Terdaftar (<?= count($fcmDevices) ?> perangkat)</span>
                         <?php else: ?>
                             <span class="badge badge-warning">Belum Terdaftar</span>
                         <?php endif; ?>
                     </td>
                 </tr>
                 <tr>
-                    <td><code>fcm_token</code> (ter-sensor)</td>
+                    <td>Perangkat terdaftar</td>
                     <td>
-                        <?php if (($fcmTokenMask ?? '') !== ''): ?>
-                            <code><?= esc((string) $fcmTokenMask) ?></code>
+                        <?php if (($fcmDevices ?? []) !== []): ?>
+                            <?php foreach ($fcmDevices as $i => $d): ?>
+                                <?= $i > 0 ? '<br>' : '' ?><?= esc((string) ($d['device_label'] ?? 'Perangkat')) ?>
+                                <?php if (! empty($d['last_seen_at'])): ?>
+                                    <small style="color:var(--text-muted);">(terakhir <?= esc((string) $d['last_seen_at']) ?>)</small>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
                         <?php else: ?>
                             - <small style="color:var(--text-muted);">(belum ada perangkat yang opt-in FCM)</small>
                         <?php endif; ?>
@@ -269,20 +274,20 @@ $avatarText = mb_strtoupper(mb_substr(trim((string) ($displayName ?? 'P')) ?: 'P
             </tbody>
         </table>
     </div>
-    <?php if (($fcmTokenMask ?? '') !== ''): ?>
+    <?php if (($fcmDevices ?? []) !== []): ?>
     <div style="margin-top: 1rem;">
         <form method="post" action="<?= site_url('panel/profil/uji-fcm') ?>" style="display: inline;">
             <?= csrf_field() ?>
-            <button class="btn btn-primary btn-sm" type="submit">Kirim Uji Notifikasi FCM ke Perangkat Ini</button>
+            <button class="btn btn-primary btn-sm" type="submit">Kirim Uji Notifikasi FCM ke Semua Perangkat</button>
         </form>
-        <span style="font-size: 0.85rem; color: var(--text-muted);">Push uji dikirim ke token FCM perangkat terakhir Anda.</span>
+        <span style="font-size: 0.85rem; color: var(--text-muted);">Push uji dikirim ke seluruh perangkat terdaftar Anda.</span>
     </div>
     <?php endif; ?>
     <p style="margin:.85rem 0 0; font-size:.88rem; color:var(--text-muted);">
-        <code>fcm_token</code> adalah token Firebase perangkat terakhir yang menekan
-        <strong>Aktifkan Push FCM</strong> pada halaman Notifikasi — ditampilkan ter-sensor karena
-        merupakan kredensial perangkat. Nilai ini hanya milik akun Anda dan hanya tampil di profil Anda sendiri.
-        Pendaftaran dan penghapusan perangkat dilakukan di
+        Setiap browser/HP yang menekan <strong>Aktifkan Push FCM</strong> pada halaman Notifikasi terdaftar
+        sebagai perangkat sendiri (label = hasil pembacaan browser/OS perangkat tersebut; token merupakan
+        kredensial perangkat dan tidak pernah ditampilkan). Notifikasi terkirim ke semua perangkat terdaftar.
+        Pendaftaran dan pencabutan perangkat dilakukan di
         <a href="<?= site_url('panel/notifikasi') ?>">halaman Notifikasi</a>; push hanya bekerja bila situs dibuka lewat HTTPS dan izin notifikasi browser diberikan.
     </p>
 </section>

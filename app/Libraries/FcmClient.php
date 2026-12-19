@@ -75,7 +75,8 @@ class FcmClient
      * Kirim satu push ke satu registration token.
      * Mengembalikan status: 'sent' | 'invalid_token' | 'failed'.
      * 'invalid_token' = FCM menolak token (UNREGISTERED/INVALID_ARGUMENT
-     * pada field token) — pemanggil boleh membersihkan users.fcm_token.
+     * pada field token) — pemanggil boleh membersihkan baris perangkat
+     * terdaftar (user_fcm_devices) yang memuat token itu.
      * Tidak pernah melempar exception; token tidak pernah masuk log.
      * Judul/isi dibatasi agar tidak melanggar batas payload FCM (4 KB).
      */

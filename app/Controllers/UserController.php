@@ -24,7 +24,7 @@ class UserController extends Controller
         $status  = trim((string) ($this->request->getGet('status') ?? ''));
 
         $builder = $db->table('users u')
-            ->select('u.id, u.employee_id, u.username, u.email, u.role, u.is_active, u.must_change_password, u.failed_login_attempts, u.locked_until, u.last_login_at, u.last_login_ip, u.fcm_token, e.nip, e.full_name, e.front_title, e.back_title')
+            ->select('u.id, u.employee_id, u.username, u.email, u.role, u.is_active, u.must_change_password, u.failed_login_attempts, u.locked_until, u.last_login_at, u.last_login_ip, e.nip, e.full_name, e.front_title, e.back_title')
             ->join('employees e', 'e.id = u.employee_id', 'left')
             ->orderBy('u.is_active', 'DESC')
             ->orderBy('u.username', 'ASC');
@@ -56,11 +56,27 @@ class UserController extends Controller
 
         $rolesByUser = $this->loadRolesByUser(array_column($users, 'id'));
 
+        // Jumlah perangkat push terdaftar per user (multi-device; sumber
+        // kebenaran tabel user_fcm_devices sejak migrasi 000073).
+        $deviceCounts = [];
+        if ($users !== []) {
+            $counts = $db->table('user_fcm_devices')
+                ->select('user_id, COUNT(*) AS n')
+                ->whereIn('user_id', array_column($users, 'id'))
+                ->groupBy('user_id')
+                ->get()
+                ->getResultArray();
+            foreach ($counts as $c) {
+                $deviceCounts[(int) $c['user_id']] = (int) $c['n'];
+            }
+        }
+
         foreach ($users as &$u) {
             $u['employee_display_name'] = ! empty($u['full_name'])
                 ? $empModel->formatDisplayName($u)
                 : '-';
-            $u['roles'] = $rolesByUser[(int) $u['id']] ?? [(string) $u['role']];
+            $u['roles']            = $rolesByUser[(int) $u['id']] ?? [(string) $u['role']];
+            $u['fcm_device_count'] = $deviceCounts[(int) $u['id']] ?? 0;
         }
         unset($u);
 

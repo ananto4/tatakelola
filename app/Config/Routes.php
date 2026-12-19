@@ -566,6 +566,7 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('csrf-token', 'NotificationController::csrfToken');
         $routes->post('fcm-daftar', 'NotificationController::registerFcmDevice');
         $routes->post('fcm-hapus', 'NotificationController::unregisterFcmDevice');
+        $routes->post('fcm-perangkat/(:num)/hapus', 'NotificationController::deleteDevice/$1');
     });
 
     // Profil pengguna yang login (data milik sendiri; termasuk status FCM & ganti sandi).
