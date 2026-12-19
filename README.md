@@ -1,6 +1,6 @@
 # Tata Kelola
 
-Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & persetujuan cuti, absensi, penerbitan Surat Izin Cuti resmi, serta modul pendukung operasional (BMN, Persediaan, Izin Keluar Kantor, Surat Tugas & SPPD, Penomoran, Surat Keluar, Dokumen & SK, dan Rapat). Dibangun dengan **CodeIgniter 4** dan **PHP 8.2+**, dirancang ringan dan dapat berjalan di VPS/shared hosting dengan document root di `public/`.
+Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & persetujuan cuti, absensi, penerbitan Surat Izin Cuti resmi, serta modul pendukung operasional (BMN, Persediaan, Izin Keluar Kantor, Surat Tugas & SPPD, Penomoran, Surat Keluar, Dokumen & SK, Rapat, dan Pengingat notifikasi terjadwal). Dibangun dengan **CodeIgniter 4** dan **PHP 8.2+**, dirancang ringan dan dapat berjalan di VPS/shared hosting dengan document root di `public/`.
 
 ## Gambaran Aplikasi
 
@@ -25,6 +25,7 @@ Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & per
 - **Dokumen & SK generik**: jenis dokumen/template, draft, nomor manual/otomatis, masa berlaku untuk SK tahunan, daftar anggota (mis. tim SK), dan cetak Word — tanpa approval (`documents.manage`). Template DOCX custom per jenis dokumen dapat diunggah (versi immutable, validasi ZIP/makro/XXE, variabel `{{...}}` dari `word/document.xml`), disimpan privat di `writable/uploads/document-templates/`, dan dikunci versinya saat dokumen diterbitkan; bila tidak ada template custom, dipakai layout standar.
 - **Rapat**: pengelolaan rapat tanpa approval (`meeting.manage` untuk pengelola, `meeting.view` untuk peserta) — undangan (nomor manual/otomatis dari pola penomoran), agenda & peserta (snapshot pegawai/pihak luar), jadwal & sesi absensi khusus per rapat (`kind=rapat`, `once`, peserta dari undangan; PJ membuka sesi dari layar Absensi yang ada, kehadiran pegawai dari `attendance_records`, pihak luar dicatat manual PJ), notulen (nomor manual/otomatis independen dari undangan), tindak lanjut dengan PIC dan tenggat, serta lampiran materi privat di `writable/uploads/meetings/{id}/`. Output: undangan & notulen PDF/Word, daftar hadir PDF landscape/Word/CSV, CSV tindak lanjut lintas rapat, dan notifikasi inbox/FCM kepada peserta & PIC. Ringkasan rapat mendatang dan tindak lanjut mendesak tampil di Dashboard.
 - **Notifikasi Inbox & Push (FCM)**: notifikasi internal per pengguna (undangan rapat, notulen, tindak lanjut PIC, capaian SAKIP, dsb.) dengan pelacakan pengiriman push.
+- **Pengingat (Notifikasi Custom Terjadwal)**: pengingat notifikasi terjadwal tanpa approval (`reminder.manage`) — jadwal dengan sasaran (semua pegawai ber-akun aktif / pegawai terpilih), jendela aktif, dan pola pengulangan (sekali jalan, harian, mingguan per hari, bulanan per tanggal, atau tanggal spesifik); beberapa **pesan child** per jadwal dengan jam kirim `HH:MM` sendiri dan target klik (modul panel dari allowlist atau tautan tervalidasi ketat); pengiriman inbox + push FCM ke penerima (pembuat jadwal otomatis dikecualikan), **idempoten per slot** berkat log kirim unik `(jadwal, pesan, slot)` sehingga cron tumpang tindih aman; deteksi cron via **heartbeat** (`command_heartbeats`) dengan widget status di panel. Pengiriman dijalankan cron eksternal `php spark reminder:dispatch --cron` — lihat *Tutorial Penggunaan* bagian *Pengingat*.
 - **Kinerja SAKIP (pengumpulan capaian bulanan)**: Sasaran Strategis → IKU (PIC & verifikator per IKU) → Perjanjian Kinerja tahunan dengan target tahunan + target bulanan opsional; pengelola membuka **periode pengumpulan bulanan**, PIC mengisi realisasi per bulan + bukti privat (`writable/uploads/sakip/`, maks. 10 MB), verifikator per IKU memverifikasi/mengoreksi (pemohon tidak boleh memverifikasi miliknya sendiri). Rekap bulanan/triwulanan/tahunan otomatis mengikuti metode agregasi IKU (`sum`/`average`/`latest`, hanya realisasi terverifikasi) — bahan LKjIP; predikat resmi SAKIP tetap ranah evaluator. Permission `sakip.manage` (pengelola/HR), `sakip.report` (PIC), `sakip.verify` (verifikator per IKU); badge antrean verifikasi di sidebar. Output MVP: ringkasan + rekap CSV.
 - **Pengaturan Satker (admin saja)**: identitas aplikasi/satuan kerja, alamat, kota, PPK, **logo**, **kop dokumen hybrid**, dan **URL API data pegawai SIMTEPA** untuk import pegawai (tombol *Import dari API* di Data Pegawai aktif hanya bila URL terisi; NIP yang sudah ada dilewati/tidak diduplikasi) di menu *Pengaturan Satker* (permission `institution.manage`). Logo disimpan privat di `writable/uploads/branding/`; kop PDF default **Teks+Logo** dari field terstruktur, atau **Gambar Kop Penuh** (PNG/JPG/WebP/SVG maks. 5 MB di `writable/uploads/letterheads/`) bila satker memilihnya — berlaku pada PDF Izin Keluar, Bon Persediaan, Kartu BMN, dan Rapat (Word tetap kop teks).
 - **Delegasi Plt/Plh**: pendelegasian wewenang pejabat berwenang selama berhalangan (menu Kepegawaian, permission `delegation.manage`), dipakai otomatis saat persetujuan dan dashboard.
@@ -41,7 +42,7 @@ app/
   Libraries/                Service: LeaveCalculator, LeavePermitService/Pdf,
                             LeaveFormDocx, AttendanceService, InstallerService, dsb.
   Views/panel/              View panel (extend layouts/panel)
-  Database/Migrations/      Migrasi skema (48 migrasi s.d. kinerja SAKIP bulanan)
+  Database/Migrations/      Migrasi skema (69 migrasi s.d. modul pengingat)
   Database/Seeds/           Seeder data awal & opsional
   Config/Permissions.php    Katalog RBAC
 public/                     Satu-satunya document root web server
@@ -315,6 +316,25 @@ Tanpa approval — pengelola (`meeting.manage`) mengelola penuh; peserta (`meeti
 5. **Tindak lanjut & lampiran**: PIC memperbarui status tindak lanjut dengan catatan penyelesaian; peserta & PIC menerima notifikasi inbox/FCM saat undangan terbit, notulen terbit, dan tindak lanjut ditugaskan. Lampiran materi rapat disimpan privat (`writable/uploads/meetings/{id}/`, maks. 10 MB) dan hanya dapat diunduh lewat panel berpermission.
 6. **Output**: undangan & notulen PDF A4/Word, daftar hadir PDF landscape/Word/CSV, serta CSV tindak lanjut lintas rapat (`panel/rapat/tindak-lanjut.csv`). Pembatalan rapat tidak menghapus nomor yang sudah terbit dan menonaktifkan jadwal absensinya.
 
+### Pengingat (Notifikasi Custom Terjadwal)
+
+Pengingat notifikasi terjadwal untuk pengingat rutin (mis. pengisian SAKIP, apel, laporan mingguan) — **tanpa approval**. Pengelola (`reminder.manage`, role `hr_verifier`; role `admin` selalu berhak) mengelola penuh di menu sidebar *Pengingat* (`panel/pengingat`). Pengiriman **tidak** dilakukan saat halaman dibuka, melainkan oleh **cron eksternal** yang memanggil command scheduler tiap menit.
+
+1. **Buat jadwal**: nama (≤255 karakter), **sasaran** — *semua pegawai* (semua pegawai aktif ber-`system_role=employee` yang punya akun login aktif) atau *pegawai terpilih* (pilih dari daftar pegawai aktif ber-akun); **jendela aktif** tanggal mulai–selesai opsional; **pola pengulangan**: `sekali jalan` (hanya pada tanggal mulai yang wajib hari ini), `harian`, `mingguan` (pilih hari Senin–Minggu), `bulanan` (pilih tanggal 1–31), atau `tanggal spesifik` (daftar tanggal `Y-m-d`). Jadwal dapat dinonaktifkan/diaktifkan tanpa dihapus (toggle).
+2. **Kelola pesan child** dari halaman detail jadwal: tiap jadwal dapat punya beberapa pesan berurutan. Per pesan: **judul** (≤150 karakter; dipangkas ke 120 saat push FCM), **isi** (opsional ≤500; dipangkas ke 300 saat push), **target klik** — *modul panel* dari **allowlist** (Analisis Jabatan, Analisis Beban Kerja, Notifikasi, Pengajuan Cuti, Izin Keluar Kantor, SAKIP, Absensi Saya, Buku Tamu, Data Pegawai, Persediaan, Surat Keluar, Surat Tugas & SPPD, Rapat, Dokumen & SK, Profil Saya) atau *tautan* dengan validasi ketat (internal harus diawali `/`, eksternal hanya `https://` tanpa kredensial; skema `javascript:`/`data:`/`vbscript:`, protocol-relative `//`, traversal path, null byte, dan backslash ditolak). **Jam kirim** `HH:MM` (1–24 jam, deduplikasi) — satu jadwal bisa punya beberapa jam. **Override** pola hari/tanggal per pesan opsional. Judul/isi yang memuat NIP otomatis disamarkan menjadi `[NIP]`. Menghapus jadwal ikut menghapus pesan & log kirimnya (CASCADE).
+3. **Pengiriman (cron)**: `reminder:dispatch` mencari slot due hari ini dalam **toleransi grace 10 menit** (slot yang telat ≤10 menit tetap diproses sekali; yang lebih lama tidak di-replay). Setiap slot **idempoten** — log kirim unik `(schedule_id, message_id, due_key)` membuat cron tumpang tindih/run ganda aman (duplikat dilewati). Setiap penerima mendapat notifikasi **inbox + push FCM** (tipe `reminder.custom`) melalui `Notifier::notifyUser()`; pembuat jadwal otomatis dikecualikan dari penerima. Status per slot (`sent`/`partial`/`failed`/`skipped`) dan jumlah penerima/terkirim tercatat di `reminder_send_logs` dan tampil di halaman detail.
+4. **Deteksi cron (heartbeat)**: panggilan dengan flag `--cron` mencatat heartbeat ke `command_heartbeats`; run manual tanpa flag **tidak** dihitung (agar tidak False-positive). Halaman index & detail jadwal menampilkan **widget heartbeat** untuk `reminder:dispatch` dan `notifications:retry` (terakhir jalan, umur, interval diharapkan 60 detik, peringatan **STALE** bila umur > interval + 120 detik — artinya cron belum di-set/berjalan). Cek cepat via CLI: `php spark reminder:status` (atau `--all`).
+5. **Set cron** (mis. cPanel Cron Jobs, tiap menit — interval diharapkan 60 detik):
+
+   ```cron
+   * * * * * php /path/ke/aplikasi/spark reminder:dispatch --cron
+   ```
+
+   Disarankan juga menjalankan retry push dengan heartbeat terpisah: `php spark notifications:retry --cron`.
+6. **CLI & audit**: `php spark reminder:dispatch --dry-run` menghitung slot due + estimasi penerima tanpa mengirim/mencatat apa pun; `--limit=N` membatasi slot diproses. Semua tindakan pengelola (buat/ubah/aktif-nonaktif/hapus jadwal & pesan, dispatch) tercatat di **audit log** (`reminder.dispatch` per jadwal yang terkirim).
+
+Permission: `reminder.manage` (hr_verifier). Role `admin` selalu berhak.
+
 ### Persediaan (Bon Permintaan & Tanda Terima)
 
 Tanpa approval berjenjang — pengelola (`stock.manage`) mengelola gudang, barang, penerimaan, verifikasi, reservasi, dan pengeluaran; pegawai (`stock.request`) membuat dan mengajukan bon miliknya sendiri.
@@ -380,6 +400,7 @@ Khusus admin (`institution.manage`) di menu *Pengaturan Satker*: nama aplikasi/s
 | Surat Izin Cuti menjadi 2 halaman | Isi alasan/alamat sangat panjang meng-overflow halaman — persingkat teks pengajuan; layout standar sudah pas 1 halaman F4/A4 |
 | Cetak panel terpotong | Pilih ukuran kertas yang sama dengan surat (Folio/F4 atau A4) pada dialog print, skala 100% |
 | Menu tidak muncul untuk akun tertentu | Akun belum memiliki permission/role yang sesuai — periksa katalog `app/Config/Permissions.php` lalu `php spark permissions:sync`, dan pastikan role akun benar |
+| Pengingat tidak terkirim / notifikasi tidak muncul | Cron belum di-set atau belum jalan dengan `--cron` — cek `php spark reminder:status` (heartbeat **STALE** = cron bermasalah); set cron `* * * * * php spark reminder:dispatch --cron`; pastikan jadwal aktif, pesan punya jam kirim `HH:MM` valid, tanggal cocok dengan pola pengulangan, dan ada penerima selain pembuat jadwal (pembuat otomatis dikecualikan) |
 
 ## Catatan Keamanan
 
