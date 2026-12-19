@@ -59,28 +59,28 @@ class SopController extends Controller
         $status    = trim((string) ($this->request->getGet('status') ?? ''));
 
         $builder = (new SopModel())
-            ->select('s.*, c.name AS category_name, c.code AS category_code, w.name AS work_unit_name')
-            ->join('sop_categories c', 'c.id = s.category_id', 'left')
-            ->join('work_units w', 'w.id = s.work_unit_id', 'left');
+            ->select('sops.*, c.name AS category_name, c.code AS category_code, w.name AS work_unit_name')
+            ->join('sop_categories c', 'c.id = sops.category_id', 'left')
+            ->join('work_units w', 'w.id = sops.work_unit_id', 'left');
 
         // Pemegang sop.view saja hanya melihat status terbit/digantikan.
         if (! $manage) {
-            $builder->whereIn('s.status', SopModel::VIEWABLE_STATUSES);
+            $builder->whereIn('sops.status', SopModel::VIEWABLE_STATUSES);
         } elseif (in_array($status, array_keys(SopModel::STATUS_LABELS), true)) {
-            $builder->where('s.status', $status);
+            $builder->where('sops.status', $status);
         }
 
         if ($keyword !== '') {
             $builder->groupStart()
-                ->like('s.title', $keyword)
-                ->orLike('s.number_text', $keyword)
+                ->like('sops.title', $keyword)
+                ->orLike('sops.number_text', $keyword)
                 ->groupEnd();
         }
         if ($categoryId > 0) {
-            $builder->where('s.category_id', $categoryId);
+            $builder->where('sops.category_id', $categoryId);
         }
 
-        $sops = $builder->orderBy('s.updated_at', 'DESC')->orderBy('s.id', 'DESC')->findAll();
+        $sops = $builder->orderBy('sops.updated_at', 'DESC')->orderBy('sops.id', 'DESC')->findAll();
 
         $attachCounts = [];
         if ($sops !== []) {
@@ -825,10 +825,10 @@ class SopController extends Controller
         }
 
         return $db->table('sops')
-            ->select('s.*, c.name AS category_name')
-            ->join('sop_categories c', 'c.id = s.category_id', 'left')
-            ->whereIn('s.id', $ids)
-            ->orderBy('s.version', 'ASC')
+            ->select('sops.*, c.name AS category_name')
+            ->join('sop_categories c', 'c.id = sops.category_id', 'left')
+            ->whereIn('sops.id', $ids)
+            ->orderBy('sops.version', 'ASC')
             ->get()->getResultArray();
     }
 

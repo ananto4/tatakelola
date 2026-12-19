@@ -44,7 +44,7 @@ class SopModel extends Model
 
     protected array $casts = [
         'version'      => 'integer',
-        'number_year'  => 'integer',
-        'sequence_no'  => 'integer',
+        'number_year'  => '?integer',
+        'sequence_no'  => '?integer',
     ];
 }
