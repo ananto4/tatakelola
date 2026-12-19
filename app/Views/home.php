@@ -7,7 +7,7 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= esc(app_name()) ?> — Sistem Kepegawaian, Absensi, Dokumen &amp; Rapat Satker</title>
-    <meta name="description" content="Platform internal satuan kerja untuk cuti berjenjang, absensi GPS/QR, Surat Tugas &amp; SPPD, BMN, Penomoran, Surat Keluar, Dokumen &amp; SK, serta Rapat — dengan verifikasi publik QR dan pembaruan terverifikasi.">
+    <meta name="description" content="Platform internal satuan kerja untuk cuti berjenjang, absensi GPS/QR, Surat Tugas &amp; SPPD, BMN, Penomoran, Surat Keluar, Dokumen &amp; SK, Analisis Jabatan &amp; Beban Kerja, Pengingat FCM terjadwal, serta Rapat — dengan verifikasi publik QR dan pembaruan terverifikasi.">
     <link rel="stylesheet" href="<?= base_url('assets/css/tatakelola.css') ?>">
 </head>
 <body>
@@ -50,7 +50,8 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
                 <p class="hero-desc">
                     Platform internal untuk organisasi dan kepegawaian: cuti berjenjang dengan saldo FIFO (N, N-1, N-2),
                     absensi GPS/QR untuk masuk–keluar dan apel, Surat Tugas &amp; SPPD, BMN, penomoran dokumen,
-                    Surat Keluar, Dokumen &amp; SK, hingga Rapat lengkap dengan undangan, daftar hadir, notulen, dan tindak lanjut PIC.
+                    Surat Keluar, Dokumen &amp; SK, Analisis Jabatan &amp; Beban Kerja, pengingat notifikasi terjadwal FCM,
+                    hingga Rapat lengkap dengan undangan, daftar hadir, notulen, dan tindak lanjut PIC.
                 </p>
                 <div class="flex gap-2 wrap">
                     <a class="btn btn-primary" href="<?= site_url('login') ?>">Masuk ke Portal Pegawai &rarr;</a>
@@ -194,6 +195,24 @@ $local ??= ['name' => '1.0.0', 'build' => 1, 'version' => ''];
                     <div class="feature-icon">16</div>
                     <h3>Buku Tamu Digital</h3>
                     <p>Form publik dari QR di lobby: aktif hanya saat petugas mengaktifkan, posisi divalidasi GPS dalam radius kantor, tanpa pilihan pegawai. Petugas memilih pegawai yang ditemui (atau tanpa pegawai, tetap dicatat), pegawai menerima notifikasi FCM dan mengonfirmasi pertemuan, petugas menandai masuk/pulang.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">17</div>
+                    <h3>Analisis Jabatan (Anjab)</h3>
+                    <p>Draft → diajukan → terverifikasi → disahkan dengan catatan per status; uraian tugas, tahapan, komponen jabatan, dan syarat jabatan. Ekspor/impor Excel &amp; paket JSON antar-satker, cetakan Word/PDF, dan basis perhitungan ABK.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">18</div>
+                    <h3>Analisis Beban Kerja (ABK)</h3>
+                    <p>Beban kerja per unit kerja per tahun berbasis Anjab Disahkan: menit efektif vs total beban tugas → kebutuhan pegawai dan gap terhadap eksisting (rekomendasi kurang/cukup/lebih); detail per posisi, hitung ulang, cetakan Word/PDF.</p>
+                </article>
+
+                <article class="card feature-card">
+                    <div class="feature-icon">19</div>
+                    <h3>Pengingat Notifikasi Terjadwal (FCM)</h3>
+                    <p>Pengingat custom tanpa approval: jadwal dengan sasaran, jendela aktif, dan pola pengulangan (harian/mingguan/bulanan/tanggal spesifik); pesan child dengan jam kirim HH:MM dan target klik (allowlist modul panel atau tautan tervalidasi). Dikirim cron tiap menit — idempoten per slot dan terdeteksi lewat heartbeat.</p>
                 </article>
 
                 <article class="card feature-card">
