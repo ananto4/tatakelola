@@ -363,7 +363,12 @@ class ReminderService
           'skipped_push_total'=>0,
           'schedules_audited'=>[],
         ];
-        if ($dryRun) return array_merge($summary,['slots'=>$slots]);
+        if ($dryRun) {
+            $dryRecipients=0;
+            foreach ($slots as $slot) $dryRecipients+=count($slot['recipient_user_ids'] ?? []);
+            $summary['recipient_total']=$dryRecipients;
+            return array_merge($summary,['slots'=>$slots]);
+        }
         $audited=[];
         $scheduleDispatchedCounts=[];
         foreach ($slots as $slot) {

@@ -3,6 +3,7 @@
 namespace App\Commands;
 
 use App\Libraries\AuditLog;
+use App\Libraries\CronHeartbeat;
 use App\Libraries\Notifier;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
@@ -33,12 +34,20 @@ class NotificationsRetry extends BaseCommand
     protected $options = [
         '--limit'        => 'Maksimum notifikasi yang diproses dalam satu jalan (default 100).',
         '--max-attempts' => 'Batas total percobaan per notifikasi (default 3).',
+        '--heartbeat-interval' => 'Interval cron deteksi heartbeat dalam detik (default 60).',
+        '--cron' => 'Tandai panggilan dari cron agar heartbeat tercatat.',
     ];
 
     public function run(array $params)
     {
         $limit       = $this->optionInt($params, 'limit', 100);
         $maxAttempts = $this->optionInt($params, 'max-attempts', Notifier::PUSH_MAX_ATTEMPTS);
+        $heartbeatInterval=$this->optionInt($params,'heartbeat-interval',60);
+        $isCron=self::optionBool($params,'cron');
+
+        if ($isCron) {
+            CronHeartbeat::touch('notifications:retry',$heartbeatInterval,true);
+        }
 
         CLI::write('Memproses ulang push pending/gagal (limit=' . $limit . ', max-attempts=' . $maxAttempts . ')...');
 
@@ -76,6 +85,17 @@ class NotificationsRetry extends BaseCommand
         }
 
         return EXIT_SUCCESS;
+    }
+
+    private static function optionBool(array $params, string $key): bool
+    {
+        if (! array_key_exists($key,$params) && ! array_key_exists('--'.$key,$params)) {
+            return false;
+        }
+        $raw=$params[$key] ?? $params['--'.$key] ?? true;
+        if ($raw === true) return true;
+        if ($raw === false) return false;
+        return strtolower((string) $raw) !== 'false' && (string) $raw !== '';
     }
 
     /**
