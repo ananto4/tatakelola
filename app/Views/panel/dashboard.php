@@ -312,7 +312,7 @@ $exitWindow = static function (array $r): string {
         <div>
             <h2 style="margin: 0; font-size: 1.1rem;">Kalender Kerja</h2>
             <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
-                Hari libur, rapat, dan (segera) daftar tugas — klik tanggal untuk melihat detail event-nya.
+                Hari libur, rapat, dan daftar tugas — klik tanggal untuk melihat detail event-nya.
             </p>
         </div>
         <div class="flex gap-1">
@@ -328,7 +328,7 @@ $exitWindow = static function (array $r): string {
                 <span class="kal-legend" aria-hidden="true">
                     <span class="kal-legend-item"><span class="kal-dot kal-dot-holiday"></span>Libur</span>
                     <span class="kal-legend-item"><span class="kal-dot kal-dot-meeting"></span>Rapat</span>
-                    <span class="kal-legend-item"><span class="kal-dot kal-dot-todo"></span>Tugas (segera)</span>
+                    <span class="kal-legend-item"><span class="kal-dot kal-dot-todo"></span>Tugas</span>
                 </span>
             </div>
             <div class="kal-grid" id="kal-grid" role="grid" aria-label="Kalender bulan">

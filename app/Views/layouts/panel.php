@@ -290,7 +290,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             </form>
 
             <?php
-            $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals', 'exit_permits', 'exit_permits_approvals', 'notifications', 'profile'];
+            $mainKeys = ['dashboard', 'leaves', 'leaves_create', 'approvals', 'exit_permits', 'exit_permits_approvals', 'notifications', 'todos', 'profile'];
             $mainOpen = $hasActiveChild($mainKeys);
             $notifUnreadMenu = unread_notifications_count();
             $pendingApprovalsMenu = can('leave.approval.access') ? pending_approvals_count() : 0;
@@ -358,6 +358,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                                 <span class="sidebar-notif-count" aria-label="<?= (int) $notifUnreadMenu ?> belum dibaca"><?= $notifUnreadMenu > 99 ? '99+' : (int) $notifUnreadMenu ?></span>
                             <?php endif; ?>
                         </a>
+                        <?= $menuLink('todos', site_url('panel/todos'), 'Tugas Saya') ?>
                         <?= $menuLink('profile', site_url('panel/profil'), 'Profil Saya') ?>
                     </nav>
                 </div>

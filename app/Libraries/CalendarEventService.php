@@ -37,7 +37,7 @@ class CalendarEventService
         $events   = [];
         $events   = array_merge($events, $this->holidayEvents($from, $to));
         $events   = array_merge($events, $this->meetingEvents($from, $to));
-        // Sumber mendatang (contoh): $events = array_merge($events, $this->todoEvents($from, $to));
+        $events   = array_merge($events, $this->todoEvents($from, $to));
 
         usort(
             $events,
@@ -123,6 +123,56 @@ class CalendarEventService
                 'meta'  => [
                     'place' => (string) ($row['place_name'] ?? ''),
                     'status' => (string) ($row['status'] ?? ''),
+                ],
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Tugas (tabel todos) — scope personal: tugas sendiri (created_by = user
+     * pemanggil) atau ditugaskan ke employee_id-nya; hanya yang belum selesai
+     * dan bertenggat dalam rentang.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function todoEvents(string $from, string $to): array
+    {
+        $userId = (int) (session()->get('user_id') ?? 0);
+        $empId  = (int) (session()->get('employee_id') ?? 0);
+        if ($userId <= 0 && $empId <= 0) {
+            return [];
+        }
+
+        $builder = Database::connect()->table('todos')
+            ->select('id, title, due_date, due_time, priority, assigned_to_employee_id, created_by')
+            ->where('is_done', 0)
+            ->where('due_date >=', $from)
+            ->where('due_date <=', $to)
+            ->groupStart()
+            ->where('created_by', $userId)
+            ->orWhere('assigned_to_employee_id', $empId > 0 ? $empId : -1)
+            ->groupEnd()
+            ->orderBy('due_date', 'ASC')
+            ->orderBy('due_time', 'ASC');
+
+        helper(['url']);
+
+        $out = [];
+        foreach ($builder->get()->getResultArray() as $row) {
+            $id = (int) $row['id'];
+            $out[] = [
+                'id'    => 'todo-' . $id,
+                'type'  => self::TYPE_TODO,
+                'title' => (string) ($row['title'] ?? 'Tugas'),
+                'date'  => (string) $row['due_date'],
+                'start' => trim((string) ($row['due_time'] ?? '')) !== '' ? substr((string) $row['due_time'], 0, 5) : null,
+                'end'   => null,
+                'url'   => site_url('panel/todos'),
+                'meta'  => [
+                    'priority' => (string) ($row['priority'] ?? 'medium'),
+                    'assigned' => (int) ($row['assigned_to_employee_id'] ?? 0) > 0,
                 ],
             ];
         }

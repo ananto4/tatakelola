@@ -229,6 +229,17 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('(:num)/lampiran/simpan', 'SopController::storeAttachment/$1');
         $routes->post('(:num)/lampiran/(:num)/hapus', 'SopController::deleteAttachment/$1/$2');
     });
+    // Daftar Tugas (ToDo) — scope personal: tugas sendiri + ditugaskan ke pemanggil.
+    // Semua role punya todo.manage; otorisasi per-baris dicek di controller (created_by/assigned_to).
+    $routes->group('todos', ['filter' => 'permission:todo.manage'], static function ($routes) {
+        $routes->get('/', 'TodoController::index');
+        $routes->get('tambah', 'TodoController::create');
+        $routes->post('simpan', 'TodoController::store');
+        $routes->get('(:num)/edit', 'TodoController::edit/$1');
+        $routes->post('(:num)/update', 'TodoController::update/$1');
+        $routes->post('(:num)/toggle', 'TodoController::toggle/$1');
+        $routes->post('(:num)/hapus', 'TodoController::delete/$1');
+    });
     // Persediaan — tanpa approval berjenjang; route grup permission:stock.manage,stock.request (OR).
     // Aksi mengelola/penerimaan/reservasi/pengeluaran dicek ulang di controller dengan can('stock.manage').
     $routes->group('persediaan', ['filter' => 'permission:stock.manage,stock.request'], static function ($routes) {

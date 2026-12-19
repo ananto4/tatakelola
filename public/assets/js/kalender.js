@@ -2,7 +2,7 @@
    KALENDER KERJA (Dashboard) — vanilla JS tanpa dependensi.
    Membaca atribut .kal-card (data-events-url, data-today); fetch event per
    rentang grid 6 minggu (Senin pertama); render grid + panel detail hari.
-   Tipe event: holiday (libur), meeting (rapat), todo (dipesan).
+   Tipe event: holiday (libur), meeting (rapat), todo (daftar tugas).
    ========================================================================== */
 (function () {
     'use strict';
