@@ -520,4 +520,77 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('ganti-sandi', 'ProfileController::changePassword');
         $routes->post('uji-fcm', 'ProfileController::testFcm');
     });
+    
+     $routes->group('anjab', ['filter' => 'permission:analisis.jabatan'], static function ($routes) {
+        $routes->get('/', 'JobAnalysisController::index');
+    $routes->post('buat', 'JobAnalysisController::store');
+    // Transfer antar-satker: rute literal sebelum wildcard (:num)
+    $routes->get('(:num)/ekspor/paket', 'AnjabTransferController::exportPackage/$1');
+    $routes->get('(:num)/ekspor/excel', 'AnjabTransferController::exportExcel/$1');
+    $routes->get('(:num)/word', 'JobAnalysisController::reportWord/$1');
+    $routes->get('(:num)/pdf', 'JobAnalysisController::reportPdf/$1');
+    $routes->post('impor/paket', 'AnjabTransferController::importPackage');
+    $routes->post('impor/excel', 'AnjabTransferController::importExcel');
+    $routes->get('(:num)', 'JobAnalysisController::show/$1');
+    $routes->get('(:num)/edit', 'JobAnalysisController::edit/$1');
+    $routes->post('(:num)/update', 'JobAnalysisController::update/$1');
+    $routes->post('(:num)/status', 'JobAnalysisController::transition/$1');
+    $routes->post('(:num)/versi-baru', 'JobAnalysisController::newVersion/$1');
+    $routes->post('(:num)/hapus', 'JobAnalysisController::delete/$1');
+    });
+
+    // ABK — Analisis Beban Kerja: periode per unit kerja berbasis anjab
+    // Disahkan. Route literal (posisi...) sebelum wildcard (:num).
+    $routes->group('abk', ['filter' => 'permission:beban_kerja'], static function ($routes) {
+        $routes->get('/', 'WorkloadController::index');
+        $routes->post('simpan', 'WorkloadController::store');
+        $routes->get('posisi/(:num)', 'WorkloadController::position/$1');
+        $routes->post('posisi/(:num)/update', 'WorkloadController::updatePosition/$1');
+        $routes->get('(:num)', 'WorkloadController::show/$1');
+        $routes->get('(:num)/word', 'WorkloadController::reportWord/$1');
+        $routes->get('(:num)/pdf', 'WorkloadController::reportPdf/$1');
+        $routes->post('(:num)/status', 'WorkloadController::transition/$1');
+        $routes->post('(:num)/posisi', 'WorkloadController::addPosition/$1');
+        $routes->post('(:num)/posisi/(:num)/hapus', 'WorkloadController::removePosition/$1/$2');
+        $routes->post('(:num)/hitung', 'WorkloadController::calculateAll/$1');
+        $routes->post('(:num)/hapus', 'WorkloadController::delete/$1');
+    });
+});
+
+// --------------------------------------------------------------------
+// API Internal untuk Hermes Agent (jaringan internal Docker)
+// Auth: Bearer Token via filter 'agentauth' (bukan session/CSRF browser).
+// Token diatur di .env: agent.api.token.
+// Agent dapat membuat draft & menghitung; verifikasi/pengesahan tetap
+// wewenang manusia melalui panel.
+// --------------------------------------------------------------------
+$routes->group('api/v1/agent', ['filter' => 'agentauth'], static function ($routes) {
+    // Health check koneksi Hermes <-> CI4
+    $routes->get('ping', static function () {
+        return service('response')->setJSON([
+            'status' => 'ok',
+            'agent'  => 'hermes',
+            'time'   => date('c'),
+        ]);
+    });
+
+    // Analisis Jabatan (Anjab)
+    $routes->group('anjab', static function ($routes) {
+        $routes->get('/', 'Api\Agent\JobAnalysisApiController::index');
+        $routes->post('/', 'Api\Agent\JobAnalysisApiController::store');
+        $routes->get('(:num)', 'Api\Agent\JobAnalysisApiController::show/$1');
+        $routes->post('(:num)/update', 'Api\Agent\JobAnalysisApiController::update/$1');
+        $routes->post('(:num)/status', 'Api\Agent\JobAnalysisApiController::transition/$1');
+    });
+
+    // Analisis Beban Kerja (ABK)
+    $routes->group('abk', static function ($routes) {
+        $routes->get('periode', 'Api\Agent\WorkloadApiController::periods');
+        $routes->post('periode', 'Api\Agent\WorkloadApiController::storePeriod');
+        $routes->get('periode/(:num)', 'Api\Agent\WorkloadApiController::showPeriod/$1');
+        $routes->post('periode/(:num)/posisi', 'Api\Agent\WorkloadApiController::addPosition/$1');
+        $routes->post('periode/(:num)/hitung', 'Api\Agent\WorkloadApiController::calculate/$1');
+        $routes->post('periode/(:num)/status', 'Api\Agent\WorkloadApiController::transition/$1');
+        $routes->get('posisi/(:num)', 'Api\Agent\WorkloadApiController::positionDetail/$1');
+    });
 });

@@ -1,7 +1,63 @@
 {
-    "build": 99,
-    "name": "1.0.98",
+    "build": 100,
+    "name": "1.0.99",
     "releases": [
+        {
+            "build": 100,
+            "name": "1.0.99",
+            "version": "2026-12-19",
+            "notes": "Penambahan fitur analisis jabatan dan analisis beban kerja",
+            "files": [
+                "README.md",
+                "app/Config/Filters.php",
+                "app/Config/Routes.php",
+                "app/Controllers/AnjabTransferController.php",
+                "app/Controllers/Api/Agent/JobAnalysisApiController.php",
+                "app/Controllers/Api/Agent/WorkloadApiController.php",
+                "app/Controllers/JobAnalysisController.php",
+                "app/Controllers/WorkloadController.php",
+                "app/Database/Migrations/2026-12-19-000053_AddJobAttributesToPositionsTable.php",
+                "app/Database/Migrations/2026-12-19-000054_CreateJobAnalysesTable.php",
+                "app/Database/Migrations/2026-12-19-000055_CreateJobAnalysisTasksTable.php",
+                "app/Database/Migrations/2026-12-19-000056_CreateJobAnalysisTaskStepsTable.php",
+                "app/Database/Migrations/2026-12-19-000057_CreateJobAnalysisComponentsTable.php",
+                "app/Database/Migrations/2026-12-19-000058_CreateJobAnalysisCorrelationsTable.php",
+                "app/Database/Migrations/2026-12-19-000059_CreateJobAnalysisEnvironmentsTable.php",
+                "app/Database/Migrations/2026-12-19-000060_CreateJobAnalysisRequirementsTable.php",
+                "app/Database/Migrations/2026-12-19-000061_CreateWorkloadPeriodsTable.php",
+                "app/Database/Migrations/2026-12-19-000062_CreateWorkloadPositionsTable.php",
+                "app/Database/Migrations/2026-12-19-000063_CreateWorkloadDetailsTable.php",
+                "app/Database/Migrations/2026-12-19-000064_CreateStatusHistoriesTable.php",
+                "app/Database/Migrations/2026-12-19-000065_AddActorForeignKeysToAnjabAbkTables.php",
+                "app/Database/Migrations/2026-12-19-000066_AddAnjabAbkPerformanceIndexes.php",
+                "app/Filters/AgentAuth.php",
+                "app/Libraries/AnjabReportDocx.php",
+                "app/Libraries/AnjabReportPdf.php",
+                "app/Libraries/AnjabTransferService.php",
+                "app/Libraries/JobAnalysisService.php",
+                "app/Libraries/JobWorkloadService.php",
+                "app/Libraries/WorkloadReportDocx.php",
+                "app/Libraries/WorkloadReportPdf.php",
+                "app/Models/JobAnalysisComponentModel.php",
+                "app/Models/JobAnalysisCorrelationModel.php",
+                "app/Models/JobAnalysisEnvironmentModel.php",
+                "app/Models/JobAnalysisModel.php",
+                "app/Models/JobAnalysisRequirementModel.php",
+                "app/Models/JobAnalysisTaskModel.php",
+                "app/Models/JobAnalysisTaskStepModel.php",
+                "app/Models/StatusHistoryModel.php",
+                "app/Models/WorkloadDetailModel.php",
+                "app/Models/WorkloadPeriodModel.php",
+                "app/Models/WorkloadPositionModel.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/job_analyses/form.php",
+                "app/Views/panel/job_analyses/index.php",
+                "app/Views/panel/job_analyses/show.php",
+                "app/Views/panel/workload/index.php",
+                "app/Views/panel/workload/position.php",
+                "app/Views/panel/workload/show.php"
+            ]
+        },
         {
             "build": 99,
             "name": "1.0.98",
@@ -2232,5 +2288,5 @@
             ]
         }
     ],
-    "version": "2026-12-18"
+    "version": "2026-12-19"
 }

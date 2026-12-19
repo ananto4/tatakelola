@@ -409,6 +409,30 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                     </div>
                 </div>
             <?php endif; ?>
+            
+            <?php if (can('analisis.jabatan', 'beban_kerja')): ?>
+                <?php
+                $anjabKeys = ['anjab', 'abk'];
+                $anjabOpen = $hasActiveChild($anjabKeys);
+                ?>
+                <div class="nav-dropdown <?= $anjabOpen ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $anjabOpen ? 'true' : 'false' ?>">
+                        <span class="sidebar-group" style="margin:0; padding:0;">Anjab & ABK</span>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu Anjab">
+                            <?php if (can('analisis.jabatan')): ?>
+                                <?= $menuLink('anjab', site_url('panel/anjab'), 'Analisis Jabatan') ?>
+                            <?php endif; ?>
+                            <?php if (can('beban_kerja')): ?>
+                                <?= $menuLink('abk', site_url('panel/abk'), 'Analisis Beban Kerja') ?>
+                            <?php endif; ?>
+                        </nav>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <?php if (can('attendance.checkin', 'attendance.schedule.manage', 'attendance.session.manage', 'attendance.report.view')): ?>
                 <?php
                 $attKeys = ['attendance_mine', 'attendance_schedules', 'attendance_report'];

@@ -272,6 +272,29 @@ Menu *Saldo Cuti* menampilkan kuota dan sisa per pegawai per tahun (tahun berjal
 3. Tombol *Unduh PDF Surat Izin* menghasilkan PDF 1 halaman (F4 atau A4 sesuai pilihan) dengan QR verifikasi tertanam; halaman panel juga dapat dicetak (Ctrl+P) dengan ukuran kertas yang sama. Pastikan dialog print browser/printer memilih kertas yang sama dengan pilihan surat.
 4. Siapa pun dapat memverifikasi keaslian di `/verify-leave/{token}` pada QR — halaman publik menampilkan status VALID/DICABUT beserta nomor surat, tanpa membuka NIP, dan setiap akses tercatat.
 
+### Analisis Jabatan (Anjab)
+
+Menu *Anjab & ABK* di sidebar membuka **Analisis Jabatan** (route `panel/anjab`), permission `analisis.jabatan`. Pemegang permission saat ini: role **Verifikator SDM**, **Pejabat Berwenang**, dan **Administrator**; role `admin` selalu berhak. Satu jabatan hanya boleh memiliki satu anjab yang sedang diproses; anjab **Disahkan** tidak dapat diubah — revisi dilakukan dengan **Buat Versi Baru** (salinan draft).
+
+1. **Buat draft** — tombol *+ Buat Draft Anjab* di `panel/anjab` hanya menawarkan jabatan aktif yang belum pernah dibuatkan anjab. Draft langsung terbuka ke form isian.
+2. **Isi formulir** — uraian tugas + tahapan (volume output tahunan, waktu penyelesaian per tugas dalam menit), komponen per tipe (*Bahan Kerja, Perangkat Kerja, Tanggung Jawab, Wewenang, Risiko Bahaya*), korelasi jabatan, lingkungan kerja, syarat jabatan per kategori (*Pendidikan Formal … Fungsi Pekerjaan*), serta ikhtisar dan identitas jabatan (atasan langsung, pemangku jabatan aktif).
+3. **Alur status** — `draft` → **Diajukan** → **Terverifikasi** → **Disahkan**; tindakan per status tampil di detail sesuai hak role: **Verifikator SDM** memverifikasi, **Pejabat Berwenang** mengesahkan, keduanya dapat mengembalikan ke Draft (catatan wajib). Anjab Disahkan terkunci.
+4. **Versi baru** — setelah Disahkan dan belum ada versi kerja, tombol *Buat Versi Baru* membuat draft salinan dengan nomor versi berikutnya; anjab lama tetap utuh. Cetakan memakai nama `Anjab-<jabatan>-v<N>.docx|.pdf`.
+5. **Cetakan** — detail menyediakan **Cetak Word** (DOCX OOXML, A4 potret) dan **Cetak PDF** (Dompdf, fallback halaman cetak); baris list juga menyediakan tombol sama. Anjab partial/draft mencetak **Belum diisi** pada cabang kosong, id tak ada → 404. Tiap export tercatat audit (`job_analysis.export.word/.pdf`).
+6. **Ekspor & impor antar-satker** — detail/list menyediakan **Ekspor Excel** dan **Ekspor paket JSON** (clone lossless); halaman list menerima **Impor Excel** dan **Impor Paket JSON**. Jabatan tujuan dicocokkan berdasarkan kode posisi; hasil impor selalu **Draft**. AuditLog mencatat create/export/import.
+7. **API Agent** — internal `api/v1/agent` dengan Bearer token (`.env` `agent.api.token`, filter `agentauth`, CSRF di-except). Agent boleh membuat draft, mengisi, mengajukan (`submitted`), atau mengembalikan draft; **verifikasi/pengesahan tetap manusia** (agent → 403). Endpoint anjab: `GET/POST /api/v1/agent/anjab`, `GET /api/v1/agent/anjab/{id}`, `POST /api/v1/agent/anjab/{id}/update`, `POST /api/v1/agent/anjab/{id}/status`.
+
+### Analisis Beban Kerja (ABK)
+
+Menu *Anjab & ABK* membuka **Analisis Beban Kerja** (route `panel/abk`), permission `beban_kerja`, role **Verifikator SDM**, **Pejabat Berwenang**, **Administrator**; role `admin` selalu berhak. ABK dihitung per **unit kerja per tahun**, berbasis anjab **Disahkan**.
+
+1. **Buat periode** — form `panel/abk`: unit kerja, tahun, menit efektif/tahun (bawaan `75000`) dan kelonggaran % (bawaan `0`). Status periode sama dengan Anjab: Draft → Diajukan → Terverifikasi → Disahkan; tindakan sesuai hak role.
+2. **Tambah jabatan** — pada periode Draft, detail menyediakan *Tambah Jabatan (berbasis Anjab Disahkan)*: hanya jabatan unit tersebut yang anjab-nya **Disahkan** dan belum masuk periode. Tombol *+ Tambah & Hitung* langsung menghitung barisnya.
+3. **Isi detail jabatan** — route `panel/abk/posisi/{id}` mengelola volume/norma waktu per tugas beserta sumber data (*Estimasi, Sampling, Catatan Harian, Data Historis*). Tombol *Hitung Ulang Semua Jabatan* (Draft) memproses ulang seluruh baris.
+4. **Mesin hitung** — `waktu_tersedia = menit_efektif/tahun × (1 + kelonggaran/100)`; `kebutuhan = total beban menit ÷ waktu_tersedia` (desimal); `kebutuhan bulat = ceil(kebutuhan)`; `gap = kebutuhan bulat − pegawai eksisting` (+ kurang, − lebih); rekomendasi **Kurang / Cukup / Lebih**. Hasil tersimpan per jabatan di periode; list periode menampilkan total jabatan, kebutuhan bulat, eksisting, dan gap.
+5. **Cetakan** — detail periode dan baris list menyediakan **Cetak Word / Cetak PDF** dokumen ABK periode; export tercatat audit (`workload_period.export.word/.pdf`) dengan nama berkas `ABK-<unit>-<tahun>.docx|.pdf`.
+6. **API Agent** — endpoint ABK: `GET/POST /api/v1/agent/abk/periode`, `GET /api/v1/agent/abk/periode/{id}`, `POST /api/v1/agent/abk/periode/{id}/posisi`, `POST /api/v1/agent/abk/periode/{id}/hitung`, `POST /api/v1/agent/abk/periode/{id}/status`, `GET /api/v1/agent/abk/posisi/{id}`. Agent hanya draft/submitted; verifikasi/pengesahan manusia.
+
 ### Absensi
 
 1. **Admin/SDM** membuat *Jadwal* (jenis kegiatan, hari/tanggal, jam buka–tutup, metode GPS/QR/keduanya, radius, QR statis/rotating, Penanggung Jawab), lalu membuka *Sesi* pada hari pelaksanaan. Sesi GPS-saja terbuka otomatis pada jendelanya; sesi QR/keduanya dibuka manual oleh PJ.
