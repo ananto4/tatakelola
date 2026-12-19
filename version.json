@@ -1,7 +1,25 @@
 {
-    "build": 105,
-    "name": "1.0.104",
+    "build": 106,
+    "name": "1.0.105",
     "releases": [
+        {
+            "build": 106,
+            "name": "1.0.105",
+            "version": "2026-12-19",
+            "notes": "Update multi device notif fcm",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/NotificationController.php",
+                "app/Controllers/ProfileController.php",
+                "app/Controllers/UserController.php",
+                "app/Database/Migrations/2026-12-20-000073_CreateUserFcmDevices.php",
+                "app/Libraries/FcmClient.php",
+                "app/Libraries/Notifier.php",
+                "app/Views/panel/notifications/index.php",
+                "app/Views/panel/profile/index.php",
+                "app/Views/panel/users/index.php"
+            ]
+        },
         {
             "build": 105,
             "name": "1.0.104",
