@@ -205,6 +205,30 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('(:num)/pesan/(:num)/toggle', 'ReminderController::toggleMessage/$1/$2');
         $routes->post('(:num)/pesan/(:num)/hapus', 'ReminderController::deleteMessage/$1/$2');
     });
+    // SOP — Standar Prosedur Operasional tanpa approval. Baca (sop.view) untuk
+    // semua pegawai login; kelola (sop.manage) untuk pengelola. Nomor milik
+    // rantai SOP: hanya root yang menyimpan nomor, revisi mewarisi nomor rantai.
+    $routes->group('sop', ['filter' => 'permission:sop.view'], static function ($routes) {
+        $routes->get('/', 'SopController::index');
+        $routes->get('(:num)', 'SopController::show/$1');
+        $routes->get('(:num)/cover/pdf', 'SopController::coverPdf/$1');
+        $routes->get('(:num)/cover/word', 'SopController::coverWord/$1');
+        $routes->get('(:num)/lampiran/(:num)/unduh', 'SopController::downloadAttachment/$1/$2');
+    });
+    $routes->group('sop', ['filter' => 'permission:sop.manage'], static function ($routes) {
+        $routes->get('tambah', 'SopController::create');
+        $routes->post('simpan', 'SopController::store');
+        $routes->get('(:num)/edit', 'SopController::edit/$1');
+        $routes->post('(:num)/update', 'SopController::update/$1');
+        $routes->post('(:num)/terbit', 'SopController::issue/$1');
+        $routes->post('(:num)/revisi', 'SopController::revise/$1');
+        $routes->post('(:num)/arsip', 'SopController::archive/$1');
+        $routes->post('(:num)/hapus', 'SopController::delete/$1');
+        $routes->post('kategori/simpan', 'SopController::storeCategory');
+        $routes->post('kategori/(:num)/toggle', 'SopController::toggleCategory/$1');
+        $routes->post('(:num)/lampiran/simpan', 'SopController::storeAttachment/$1');
+        $routes->post('(:num)/lampiran/(:num)/hapus', 'SopController::deleteAttachment/$1/$2');
+    });
     // Persediaan — tanpa approval berjenjang; route grup permission:stock.manage,stock.request (OR).
     // Aksi mengelola/penerimaan/reservasi/pengeluaran dicek ulang di controller dengan can('stock.manage').
     $routes->group('persediaan', ['filter' => 'permission:stock.manage,stock.request'], static function ($routes) {

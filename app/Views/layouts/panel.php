@@ -631,6 +631,22 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                     </div>
                 </div>
             <?php endif; ?>
+            <?php if (can('sop.view', 'sop.manage')): ?>
+                <div class="nav-dropdown <?= $hasActiveChild(['sops']) ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="false">
+                        <span class="sidebar-group" style="margin:0; padding:0;">SOP</span>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu SOP">
+                            <?= $menuLink('sops', site_url('panel/sop'), 'Daftar SOP') ?>
+                            <?php if (can('sop.manage')): ?>
+                                <?= $menuLink('sops_create', site_url('panel/sop/tambah'), 'Tambah SOP') ?>
+                            <?php endif; ?>
+                        </nav>
+                    </div>
+                </div>
+            <?php endif; ?>
             <?php if (can('stock.manage', 'stock.request')): ?>
                 <?php
                 $stockKeys = ['stock', 'stock_locations', 'stock_items', 'stock_requests', 'stock_catalog', 'stock_cart', 'stock_receipt_create', 'stock_opnames'];
