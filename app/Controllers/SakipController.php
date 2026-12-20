@@ -792,6 +792,8 @@ class SakipController extends Controller
 
         AuditLog::record('sakip.period.create', 'sakip_collection_period', (int) $id, ['year' => $year, 'month' => $month]);
 
+        $this->notifyPeriodOpen($year, $month);
+
         return redirect()->to(site_url('panel/sakip/periode'))->with('success', 'Periode pengumpulan dibuka.');
     }
 
@@ -811,6 +813,10 @@ class SakipController extends Controller
         $newStatus = (string) $period['status'] === 'open' ? 'closed' : 'open';
         (new SakipCollectionPeriodModel())->update($id, ['status' => $newStatus]);
         AuditLog::record('sakip.period.toggle', 'sakip_collection_period', $id, ['status' => $newStatus]);
+
+        if ($newStatus === 'open') {
+            $this->notifyPeriodOpen((int) $period['period_year'], (int) $period['period_month']);
+        }
 
         return redirect()->to(site_url('panel/sakip/periode'))
             ->with('success', 'Periode ' . $this->svc->monthLabel((int) $period['period_month']) . ' ' . $period['period_year'] . ' kini ' . ($newStatus === 'open' ? 'dibuka' : 'ditutup') . '.');
@@ -862,7 +868,7 @@ class SakipController extends Controller
         }
 
         $db = Database::connect();
-        $agreement = $db->table('sakip_performance_agreements')->where('year', $year)->get()->getRowArray();
+        $agreement = $this->currentAgreement($year);
 
         $rows = [];
         if ($agreement) {
@@ -1349,7 +1355,7 @@ class SakipController extends Controller
         $quarter = (int) ($this->request->getGet('quarter') ?: 0); // 0 = tahunan
         $months  = SakipService::quarterMonths($quarter);
 
-        $agreement = Database::connect()->table('sakip_performance_agreements')->where('year', $year)->get()->getRowArray();
+        $agreement = $this->currentAgreement($year);
         $rows = $agreement ? $this->svc->recapRows((int) $agreement['id'], $months) : [];
 
         // Verifikator non-pengelola hanya melihat IKU-nya sendiri di rekap.
@@ -1383,7 +1389,7 @@ class SakipController extends Controller
         $quarter = (int) ($this->request->getGet('quarter') ?: 0);
         $months  = SakipService::quarterMonths($quarter);
 
-        $agreement = Database::connect()->table('sakip_performance_agreements')->where('year', $year)->get()->getRowArray();
+        $agreement = $this->currentAgreement($year);
         $rows = $agreement ? $this->svc->recapRows((int) $agreement['id'], $months) : [];
 
         if (! can('sakip.manage') && $this->employeeId() !== null) {
@@ -1444,6 +1450,31 @@ class SakipController extends Controller
     {
         $row = Database::connect()->table('sakip_performance_agreements')->where('id', $id)->get()->getRowArray();
         return $row ?: null;
+    }
+
+    /**
+     * PK tahun yang relevan untuk pengisian/rekap: prioritaskan yang AKTIF
+     * (revisi terbaru); jika belum ada yang aktif (mis. hanya draft), fallback
+     * ke revisi terbaru. Penting sejak fitur revisi: satu tahun bisa punya
+     * beberapa PK (rev lama closed + rev baru active).
+     */
+    private function currentAgreement(int $year): ?array
+    {
+        $db = Database::connect();
+        $row = $db->table('sakip_performance_agreements')
+            ->where('year', $year)
+            ->where('status', 'active')
+            ->orderBy('revision', 'DESC')
+            ->get()->getRowArray();
+
+        if ($row) {
+            return $row;
+        }
+
+        return $db->table('sakip_performance_agreements')
+            ->where('year', $year)
+            ->orderBy('revision', 'DESC')
+            ->get()->getRowArray();
     }
 
     /* ------------------------------------------------------------------
@@ -1799,6 +1830,44 @@ class SakipController extends Controller
             }
         } catch (Throwable $e) {
             log_message('error', 'Notifikasi pengajuan SAKIP gagal: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Notifikasi PIC target PK tahun terkait saat periode pengumpulan
+     * dibuka (storePeriod selalu open; togglePeriod saat status → open).
+     * Kegagalan kirim tidak menggagalkan aksi utama (pola notifyVerifier).
+     */
+    private function notifyPeriodOpen(int $year, int $month): void
+    {
+        try {
+            helper(['url']);
+            $db     = Database::connect();
+            $picIds = array_map('intval', array_column(
+                $db->table('sakip_indicator_targets')
+                    ->select('pic_employee_id')
+                    ->distinct()
+                    ->where('pic_employee_id >', 0)
+                    ->where("EXISTS (SELECT 1 FROM sakip_performance_agreements pk WHERE pk.id = sakip_indicator_targets.agreement_id AND pk.year = " . $year . " AND pk.status = 'active')")
+                    ->get()->getResultArray(),
+                'pic_employee_id'
+            ));
+            $picIds = array_values(array_unique(array_filter($picIds, static fn ($v) => $v > 0)));
+            if ($picIds === []) {
+                return;
+            }
+            $text = 'Pengisian realisasi capaian IKU bulan ' . $this->svc->monthLabel($month) . ' ' . $year
+                . ' telah dibuka. Segera isi capaian yang menjadi PIC Anda.';
+            Notifier::notifyEmployees(
+                $picIds,
+                'sakip.period_open',
+                'Periode capaian SAKIP dibuka',
+                $text,
+                site_url('panel/sakip/capaian-saya?year=' . $year . '&month=' . $month),
+                session()->get('user_id') ? (int) session()->get('user_id') : null
+            );
+        } catch (Throwable $e) {
+            log_message('error', 'Notifikasi periode SAKIP gagal: ' . $e->getMessage());
         }
     }
 

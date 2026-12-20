@@ -388,6 +388,65 @@ class Dashboard extends Controller
             }
         }
 
+        // SAKIP: laporan capaian bulanan menunggu verifikasi user — scope
+        // mengikuti helper pending_sakip_count (verifikator snapshot /
+        // pengelola), laporan sendiri tidak pernah ikut hitungan.
+        if (can('sakip.verify', 'sakip.manage')) {
+            helper(['approval']);
+            $sakipPending = pending_sakip_count();
+            if ($sakipPending > 0) {
+                $actionSources['sakip_verify'] = [
+                    'label' => 'Capaian SAKIP menunggu verifikasi Anda',
+                    'count' => $sakipPending,
+                    'url'   => site_url('panel/sakip/verifikasi'),
+                ];
+            }
+        }
+
+        // SAKIP: periode pengumpulan terbuka — IKU PK aktif yang di-PIC-kan
+        // kepada user belum memiliki laporan submitted/verified untuk bulan
+        // tersebut (kosong/draft = perlu tindakan pengisian).
+        if ($employeeId && can('sakip.report')) {
+            $today   = date('Y-m-d');
+            $periods = $db->table('sakip_collection_periods')
+                ->select('period_year, period_month')
+                ->where('status', 'open')
+                ->groupStart()
+                    ->where('opens_on IS NULL', null, false)
+                    ->orWhere('opens_on <=', $today)
+                ->groupEnd()
+                ->groupStart()
+                    ->where('deadline IS NULL', null, false)
+                    ->orWhere('deadline >=', $today)
+                ->groupEnd()
+                ->orderBy('period_year', 'ASC')
+                ->orderBy('period_month', 'ASC')
+                ->get()->getResultArray();
+            $sakipMissing = 0;
+            $firstPeriod  = null;
+            foreach ($periods as $p) {
+                $py = (int) $p['period_year'];
+                $pm = (int) $p['period_month'];
+                $n  = (int) $db->table('sakip_indicator_targets')
+                    ->where('pic_employee_id', $employeeId)
+                    ->where("EXISTS (SELECT 1 FROM sakip_performance_agreements pk WHERE pk.id = sakip_indicator_targets.agreement_id AND pk.year = " . $py . " AND pk.status = 'active')")
+                    ->where("NOT EXISTS (SELECT 1 FROM sakip_achievements a WHERE a.target_id = sakip_indicator_targets.id AND a.period_year = " . $py . " AND a.period_month = " . $pm . " AND a.status IN ('submitted', 'verified'))", null, false)
+                    ->countAllResults();
+                if ($n > 0) {
+                    $sakipMissing += $n;
+                    $firstPeriod  = $firstPeriod ?? ['y' => $py, 'm' => $pm];
+                }
+            }
+            if ($sakipMissing > 0 && $firstPeriod !== null) {
+                $monthName = \App\Libraries\SakipService::MONTH_NAMES[$firstPeriod['m']] ?? (string) $firstPeriod['m'];
+                $actionSources['sakip_fill'] = [
+                    'label' => 'Capaian SAKIP ' . $monthName . ' ' . $firstPeriod['y'] . ' belum diajukan',
+                    'count' => $sakipMissing,
+                    'url'   => site_url('panel/sakip/capaian-saya?year=' . $firstPeriod['y'] . '&month=' . $firstPeriod['m']),
+                ];
+            }
+        }
+
         // Notifikasi belum dibaca milik pengguna ini.
         $notifUnread = unread_notifications_count();
         if ($notifUnread > 0) {

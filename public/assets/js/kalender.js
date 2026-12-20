@@ -2,7 +2,8 @@
    KALENDER KERJA (Dashboard) — vanilla JS tanpa dependensi.
    Membaca atribut .kal-card (data-events-url, data-today); fetch event per
    rentang grid 6 minggu (Senin pertama); render grid + panel detail hari.
-   Tipe event: holiday (libur), meeting (rapat), todo (daftar tugas).
+   Tipe event: holiday (libur), meeting (rapat), todo (daftar tugas),
+   sakip (batas akhir periode capaian SAKIP).
    ========================================================================== */
 (function () {
     'use strict';
@@ -30,7 +31,7 @@
 
     var MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
     var DAYS_ID = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-    var TYPE_LABEL = { holiday: 'Hari libur', meeting: 'Rapat', todo: 'Tugas' };
+    var TYPE_LABEL = { holiday: 'Hari libur', meeting: 'Rapat', todo: 'Tugas', sakip: 'SAKIP' };
     var MAX_CHIPS = 3;
 
     var now = parseYmd(todayStr) || new Date();
@@ -162,7 +163,7 @@
         for (var i = 0; i < dayEvents.length; i++) {
             var e = dayEvents[i];
             html += '<li class="kal-day-item">';
-            html += '<span class="badge badge-' + (e.type === 'holiday' ? 'danger' : (e.type === 'meeting' ? 'primary' : 'success')) + '">' + escapeHtml(TYPE_LABEL[e.type] || e.type) + '</span> ';
+            html += '<span class="badge badge-' + (e.type === 'holiday' ? 'danger' : (e.type === 'meeting' ? 'primary' : (e.type === 'sakip' ? 'warning' : 'success'))) + '">' + escapeHtml(TYPE_LABEL[e.type] || e.type) + '</span> ';
             if (e.start) {
                 html += '<strong>' + escapeHtml(e.start + (e.end ? '–' + e.end : '')) + '</strong> ';
             }

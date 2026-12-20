@@ -1396,6 +1396,7 @@ button:disabled {
 .kal-dot-holiday { background: var(--danger); }
 .kal-dot-meeting { background: var(--primary); }
 .kal-dot-todo    { background: var(--success); }
+.kal-dot-sakip   { background: var(--warning); }
 
 .kal-grid {
     display: grid;

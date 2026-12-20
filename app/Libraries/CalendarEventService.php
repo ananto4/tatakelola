@@ -23,6 +23,7 @@ class CalendarEventService
     public const TYPE_HOLIDAY = 'holiday';
     public const TYPE_MEETING = 'meeting';
     public const TYPE_TODO    = 'todo';
+    public const TYPE_SAKIP   = 'sakip';
 
     /** Batas maksimum rentang tanggal (hari) yang dilayani endpoint. */
     public const MAX_RANGE_DAYS = 92;
@@ -38,6 +39,7 @@ class CalendarEventService
         $events   = array_merge($events, $this->holidayEvents($from, $to));
         $events   = array_merge($events, $this->meetingEvents($from, $to));
         $events   = array_merge($events, $this->todoEvents($from, $to));
+        $events   = array_merge($events, $this->sakipEvents($from, $to));
 
         usort(
             $events,
@@ -185,6 +187,57 @@ class CalendarEventService
                     'priority' => (string) ($row['priority'] ?? 'medium'),
                     'assigned' => isset($assignedIds[$id]),
                 ],
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Batas akhir periode pengumpulan capaian SAKIP
+     * (sakip_collection_periods) — scope seperti rapat: pengelola /
+     * verifikator melihat semua periode terbuka; pemegang sakip.report
+     * (PIC) hanya periode yang memiliki IKU di-PIC-kan kepadanya.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function sakipEvents(string $from, string $to): array
+    {
+        if (! can('sakip.manage', 'sakip.report', 'sakip.verify')) {
+            return [];
+        }
+
+        $builder = Database::connect()->table('sakip_collection_periods')
+            ->select('id, period_year, period_month, deadline')
+            ->where('status', 'open')
+            ->where('deadline IS NOT NULL', null, false)
+            ->where('deadline >=', $from)
+            ->where('deadline <=', $to);
+
+        // PIC non-pengelola/verifikator: hanya periode yang menanggung IKU-nya.
+        if (! can('sakip.manage', 'sakip.verify')) {
+            $emp = (int) (session()->get('employee_id') ?? 0);
+            $builder->where(
+                'EXISTS (SELECT 1 FROM sakip_performance_agreements pk '
+                    . 'JOIN sakip_indicator_targets t ON t.agreement_id = pk.id '
+                    . 'WHERE pk.year = sakip_collection_periods.period_year AND t.pic_employee_id = ' . $emp . ')'
+            );
+        }
+
+        helper(['url']);
+
+        $out = [];
+        foreach ($builder->orderBy('deadline', 'ASC')->get()->getResultArray() as $row) {
+            $month = (int) $row['period_month'];
+            $out[] = [
+                'id'    => 'sakip-' . (int) $row['id'],
+                'type'  => self::TYPE_SAKIP,
+                'title' => 'Batas isi capaian SAKIP ' . SakipService::MONTH_NAMES[$month] . ' ' . (int) $row['period_year'],
+                'date'  => (string) $row['deadline'],
+                'start' => null,
+                'end'   => null,
+                'url'   => site_url('panel/sakip/capaian-saya?year=' . (int) $row['period_year'] . '&month=' . $month),
+                'meta'  => ['year' => (int) $row['period_year'], 'month' => $month],
             ];
         }
 
