@@ -155,6 +155,18 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('(:num)/update', 'TikController::update/$1');
         $routes->post('(:num)/hapus', 'TikController::delete/$1');
     });
+    // Helpdesk / Insiden TI — tanpa approval; pemohon (helpdesk.request) hanya
+    // melihat tiketnya sendiri, Pengelola (helpdesk.manage) semua antrean +
+    // status/PIC/resolusi. Otorisasi per-baris dicek ulang di controller.
+    $routes->group('helpdesk', ['filter' => 'permission:helpdesk.request,helpdesk.manage'], static function ($routes) {
+        $routes->get('/', 'HelpdeskController::index');
+        $routes->get('tambah', 'HelpdeskController::create');
+        $routes->post('simpan', 'HelpdeskController::store');
+        $routes->post('(:num)/status', 'HelpdeskController::handle/$1');
+        $routes->post('(:num)/komentar', 'HelpdeskController::comment/$1');
+        $routes->post('(:num)/batal', 'HelpdeskController::cancel/$1');
+        $routes->get('(:num)', 'HelpdeskController::show/$1');
+    });
     // Penomoran Dokumen — fondasi pola/segmen/counter; tanpa approval.
     $routes->group('penomoran', ['filter' => 'permission:number.manage'], static function ($routes) {
         $routes->get('/', 'DocumentNumberController::index');

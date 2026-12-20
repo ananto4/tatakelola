@@ -77,6 +77,8 @@ class Permissions extends BaseConfig
         'renja.manage'               => ['module' => 'Perencanaan', 'label' => 'Mengelola matriks Rencana Kerja/RKA per tahun anggaran: kegiatan, indikator kinerja, target, pagu indikatif & realisasi, ekspor Excel, dan cetak Word (template/fallback bawaan) (tanpa approval)', 'roles' => ['hr_verifier']],
         'tik.manage'                 => ['module' => 'TIK', 'label' => 'Mengelola daftar aplikasi & infrastruktur TI: item, jenis, vendor, PIC, status, lisensi & masa berlaku, dan ekspor Excel (tanpa approval)', 'roles' => ['hr_verifier']],
         'tik.view'                   => ['module' => 'TIK', 'label' => 'Melihat daftar aplikasi & infrastruktur TI beserta status, lisensi, dan masa berlakunya', 'roles' => ['employee', 'hr_verifier', 'approver']],
+        'helpdesk.manage'            => ['module' => 'Helpdesk TI', 'label' => 'Mengelola antrean helpdesk/insiden TI: status, penugasan PIC, resolusi, dan balasan diskusi (tanpa approval berjenjang)', 'roles' => ['hr_verifier']],
+        'helpdesk.request'           => ['module' => 'Helpdesk TI', 'label' => 'Membuat tiket helpdesk/insiden TI dan melihat tiket miliknya sendiri', 'roles' => ['employee', 'hr_verifier', 'approver']],
 
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],

@@ -676,17 +676,22 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                     </div>
                 </div>
             <?php endif; ?>
-            <?php if (can('tik.view', 'tik.manage')): ?>
-                <div class="nav-dropdown <?= $hasActiveChild(['tiks']) ? 'is-open has-active' : '' ?>">
+            <?php if (can('tik.view', 'tik.manage', 'helpdesk.request', 'helpdesk.manage')): ?>
+                <div class="nav-dropdown <?= $hasActiveChild(['tiks', 'helpdesk']) ? 'is-open has-active' : '' ?>">
                     <button class="nav-dropdown-toggle" type="button" aria-expanded="false">
                         <span class="sidebar-group" style="margin:0; padding:0;">TIK</span>
                         <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
                     </button>
                     <div class="nav-dropdown-panel">
                         <nav class="sidebar-nav" aria-label="Menu TIK">
-                            <?= $menuLink('tiks', site_url('panel/tik'), 'Aplikasi &amp; Infrastruktur TI') ?>
-                            <?php if (can('tik.manage')): ?>
-                                <?= $menuLink('tiks_create', site_url('panel/tik/tambah'), 'Tambah Item TI') ?>
+                            <?php if (can('tik.view', 'tik.manage')): ?>
+                                <?= $menuLink('tiks', site_url('panel/tik'), 'Aplikasi &amp; Infrastruktur TI') ?>
+                                <?php if (can('tik.manage')): ?>
+                                    <?= $menuLink('tiks_create', site_url('panel/tik/tambah'), 'Tambah Item TI') ?>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                            <?php if (can('helpdesk.request', 'helpdesk.manage')): ?>
+                                <?= $menuLink('helpdesk', site_url('panel/helpdesk'), 'Helpdesk / Insiden TI') ?>
                             <?php endif; ?>
                         </nav>
                     </div>
