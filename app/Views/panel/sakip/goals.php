@@ -53,7 +53,32 @@
                     <td><?= esc((string) $g['title']) ?></td>
                     <td><?= esc((string) ($g['description'] ?? '')) ?></td>
                     <td style="text-align:right;">
-                        <form method="post" action="<?= site_url('panel/sakip/sasaran/' . (int) $g['id'] . '/hapus') ?>" onsubmit="return confirm('Hapus sasaran strategis ini? IKU di bawahnya akan berdiri sendiri.');">
+                        <details style="display:inline-block;">
+                            <summary class="btn btn-outline btn-sm" style="cursor:pointer;">Ubah</summary>
+                            <form method="post" action="<?= site_url('panel/sakip/sasaran/' . (int) $g['id'] . '/update') ?>" style="text-align:left; margin-top:0.5rem; min-width:320px;">
+                                <?= csrf_field() ?>
+                                <div style="display:grid;gap:0.5rem;">
+                                    <div>
+                                        <label class="form-label" style="font-size:0.78rem;">Kode (terkunci)</label>
+                                        <input class="form-control" value="<?= esc((string) $g['code'], 'attr') ?>" disabled>
+                                    </div>
+                                    <div>
+                                        <label class="form-label" style="font-size:0.78rem;">Judul</label>
+                                        <input class="form-control" name="title" required maxlength="255" value="<?= esc((string) $g['title'], 'attr') ?>">
+                                    </div>
+                                    <div>
+                                        <label class="form-label" style="font-size:0.78rem;">Keterangan</label>
+                                        <input class="form-control" name="description" value="<?= esc((string) ($g['description'] ?? ''), 'attr') ?>">
+                                    </div>
+                                    <div>
+                                        <label class="form-label" style="font-size:0.78rem;">Urutan</label>
+                                        <input class="form-control" name="sort_order" type="number" min="0" value="<?= esc((string) ($g['sort_order'] ?? 0), 'attr') ?>">
+                                    </div>
+                                    <button class="btn btn-primary btn-sm" type="submit">Simpan Perubahan</button>
+                                </div>
+                            </form>
+                        </details>
+                        <form method="post" action="<?= site_url('panel/sakip/sasaran/' . (int) $g['id'] . '/hapus') ?>" style="display:inline;" onsubmit="return confirm('Hapus sasaran strategis ini?');">
                             <?= csrf_field() ?>
                             <button class="btn btn-outline btn-sm" type="submit">Hapus</button>
                         </form>

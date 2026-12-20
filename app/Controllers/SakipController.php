@@ -184,6 +184,43 @@ class SakipController extends Controller
         return redirect()->to(site_url('panel/sakip/sasaran'))->with('success', 'Sasaran Strategis berhasil ditambahkan.');
     }
 
+    /**
+     * Perbarui Sasaran Strategis. Kode TIDAK dapat diubah (terkunci setelah
+     * dibuat —IKU dan snapshot target PK merujuk padanya); hanya judul,
+     * keterangan, dan urutan yang boleh berubah.
+     */
+    public function updateGoal(int $id)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/sasaran'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $model = new SakipStrategicGoalModel();
+        $goal  = $model->find($id);
+        if ($goal === null) {
+            return redirect()->to(site_url('panel/sakip/sasaran'))->with('error', 'Sasaran Strategis tidak ditemukan.');
+        }
+
+        $title = trim((string) ($this->request->getPost('title') ?? ''));
+        if ($title === '') {
+            return redirect()->to(site_url('panel/sakip/sasaran'))->with('error', 'Judul Sasaran Strategis wajib diisi.');
+        }
+        if (mb_strlen($title) > 255) {
+            $title = mb_substr($title, 0, 255);
+        }
+
+        $model->update((int) $id, [
+            'title'       => $title,
+            'description' => trim((string) ($this->request->getPost('description') ?? '')) ?: null,
+            'sort_order'  => (int) ($this->request->getPost('sort_order') ?? 0),
+        ]);
+        AuditLog::record('sakip.goal.update', 'sakip_strategic_goal', (int) $id, ['code' => (string) $goal['code']]);
+
+        return redirect()->to(site_url('panel/sakip/sasaran'))->with('success', 'Sasaran Strategis berhasil diperbarui. Kode tetap terkunci.');
+    }
+
     public function deleteGoal(int $id)
     {
         helper(['url']);
@@ -192,10 +229,32 @@ class SakipController extends Controller
             return redirect()->to(site_url('panel/sakip/sasaran'))->with('error', 'Hanya pengelola SAKIP.');
         }
 
+        // Guard: sasaran yang masih direferensikan IKU/PK aktif tidak boleh
+        // dihapus (mencegah data "berdiri sendiri" tanpa disadari).
+        $db   = Database::connect();
+        $goal = $db->table('sakip_strategic_goals')->where('id', $id)->get()->getRowArray();
+        if ($goal === null) {
+            return redirect()->to(site_url('panel/sakip/sasaran'))->with('error', 'Sasaran Strategis tidak ditemukan.');
+        }
+        $ikuCount = (int) $db->table('sakip_indicators')->where('goal_id', $id)->countAllResults();
+        if ($ikuCount > 0) {
+            return redirect()->to(site_url('panel/sakip/sasaran'))
+                ->with('error', 'Sasaran masih dipakai ' . $ikuCount . ' IKU. Pindahkan atau hapus IKU tersebut terlebih dahulu.');
+        }
+        $targetRefs = (int) $db->table('sakip_indicator_targets t')
+            ->join('sakip_performance_agreements a', 'a.id = t.agreement_id', 'left')
+            ->where('t.strategic_goal_id', $id)
+            ->whereIn('a.status', ['draft', 'active'])
+            ->countAllResults();
+        if ($targetRefs > 0) {
+            return redirect()->to(site_url('panel/sakip/sasaran'))
+                ->with('error', 'Sasaran masih direferensikan target pada Perjanjian Kinerja draft/aktif. Lepas tautan tersebut terlebih dahulu.');
+        }
+
         (new SakipStrategicGoalModel())->delete($id);
         AuditLog::record('sakip.goal.delete', 'sakip_strategic_goal', $id, []);
 
-        return redirect()->to(site_url('panel/sakip/sasaran'))->with('success', 'Sasaran Strategis dihapus. IKU di bawahnya kini berdiri sendiri.');
+        return redirect()->to(site_url('panel/sakip/sasaran'))->with('success', 'Sasaran Strategis dihapus.');
     }
 
     /* ------------------------------------------------------------------
@@ -272,6 +331,19 @@ class SakipController extends Controller
 
         if (! can('sakip.manage')) {
             return redirect()->to(site_url('panel/sakip/iku'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        // Guard: IKU yang masih jadi dasar target PK draft/aktif tidak boleh
+        // dihapus (target lama memang memakai snapshot, tapi tautan master
+        // aktif jangan dilepas diam-diam).
+        $refCount = (int) Database::connect()->table('sakip_indicator_targets t')
+            ->join('sakip_performance_agreements a', 'a.id = t.agreement_id', 'left')
+            ->where('t.indicator_id', $id)
+            ->whereIn('a.status', ['draft', 'active'])
+            ->countAllResults();
+        if ($refCount > 0) {
+            return redirect()->to(site_url('panel/sakip/iku'))
+                ->with('error', 'IKU masih dipakai target pada Perjanjian Kinerja draft/aktif. Nonaktifkan saja IKU-nya bila tidak lagi digunakan.');
         }
 
         (new SakipIndicatorModel())->delete($id);
@@ -1456,6 +1528,17 @@ class SakipController extends Controller
         }
 
         $db = Database::connect();
+
+        // Kode IKU terkunci setelah dibuat (dirujuk snapshot target PK lama);
+        // pada perubahan, kode wajib sama dengan master aslinya.
+        if ($excludeId !== null) {
+            $original = $db->table('sakip_indicators')->select('code')->where('id', $excludeId)->get()->getRowArray();
+            if ($original !== null && (string) $original['code'] !== $code) {
+                session()->setFlashdata('sakip_error', 'Kode IKU terkunci setelah dibuat dan tidak dapat diubah.');
+                return null;
+            }
+        }
+
         $q  = $db->table('sakip_indicators')->where('code', $code);
         if ($excludeId) {
             $q->where('id !=', $excludeId);

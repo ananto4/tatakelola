@@ -411,6 +411,7 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         // Master (khusus sakip.manage, dicek ulang di controller)
         $routes->get('sasaran', 'SakipController::goals');
         $routes->post('sasaran/simpan', 'SakipController::storeGoal');
+        $routes->post('sasaran/(:num)/update', 'SakipController::updateGoal/$1');
         $routes->post('sasaran/(:num)/hapus', 'SakipController::deleteGoal/$1');
         $routes->get('iku', 'SakipController::indicators');
         $routes->post('iku/simpan', 'SakipController::storeIndicator');
