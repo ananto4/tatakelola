@@ -335,6 +335,24 @@ class Dashboard extends Controller
             }
         }
 
+        // Laporan wajib: belum diserahkan dengan tenggat ≤ 7 hari ke depan
+        // atau sudah lampau — pemegang report.manage saja (filter route sama).
+        if (can('report.manage')) {
+            $reportSoon = date('Y-m-d', strtotime('+7 days'));
+            $reportDue  = (int) $db->table('report_registers')
+                ->where('due_date IS NOT NULL', null, false)
+                ->where('due_date <=', $reportSoon)
+                ->where('status !=', 'diserahkan')
+                ->countAllResults();
+            if ($reportDue > 0) {
+                $actionSources['reports'] = [
+                    'label' => 'Laporan wajib dekat tenggat / jatuh tempo',
+                    'count' => $reportDue,
+                    'url'   => site_url('panel/laporan'),
+                ];
+            }
+        }
+
         // Notifikasi belum dibaca milik pengguna ini.
         $notifUnread = unread_notifications_count();
         if ($notifUnread > 0) {
