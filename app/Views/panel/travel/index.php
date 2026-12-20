@@ -19,6 +19,7 @@
             </p>
         </div>
         <div class="flex gap-1">
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/surat-tugas-sppd/templates') ?>">Template Cetak</a>
             <a class="btn btn-primary btn-sm" href="<?= site_url('panel/surat-tugas-sppd/tambah') ?>">+ Tambah Surat Tugas</a>
         </div>
     </div>

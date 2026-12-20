@@ -32,6 +32,7 @@
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/surat-tugas-sppd/' . (int) $order['id'] . '/word') ?>">Unduh ST Word</a>
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/surat-tugas-sppd/' . (int) $order['id'] . '/sppd-semua/word') ?>">Unduh Semua SPPD</a>
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/surat-tugas-sppd/' . (int) $order['id'] . '/edit') ?>">Edit</a>
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/surat-tugas-sppd/templates') ?>">Template Cetak</a>
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/surat-tugas-sppd') ?>">&larr; Daftar</a>
         </div>
     </div>

@@ -115,6 +115,13 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('(:num)/sppd/(:num)/hapus', 'TravelController::deleteSppd/$1/$2');
         $routes->get('(:num)/sppd/(:num)/word', 'TravelController::sppdWord/$1/$2');
         $routes->get('(:num)/sppd-semua/word', 'TravelController::sppdCombinedWord/$1');
+        // Template DOCX cetak Word (statis; tidak tertukar dengan (:num)
+        // karena segmen pertama bukan angka).
+        $routes->get('templates', 'TravelTemplateController::index');
+        $routes->post('templates/unggah/(:alpha)', 'TravelTemplateController::upload/$1');
+        $routes->post('templates/aktifkan/(:num)', 'TravelTemplateController::activate/$1');
+        $routes->post('templates/nonaktif/(:alpha)', 'TravelTemplateController::deactivate/$1');
+        $routes->get('templates/unduh/(:num)', 'TravelTemplateController::download/$1');
     });
     // Penomoran Dokumen — fondasi pola/segmen/counter; tanpa approval.
     $routes->group('penomoran', ['filter' => 'permission:number.manage'], static function ($routes) {
