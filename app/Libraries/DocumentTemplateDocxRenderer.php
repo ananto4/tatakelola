@@ -65,6 +65,55 @@ class DocumentTemplateDocxRenderer
         'anggota.tugas',
     ];
 
+    /** @var list<string> variabel modul BMN — SK Pengguna */
+    public const BMN_SK_VARIABLES = [
+        'nomor_sk', 'tanggal_sk',
+        'nama_pengguna', 'nip_pengguna', 'jabatan_pengguna', 'unit_kerja_pengguna',
+        'kode_bmn', 'nama_barang', 'detail_barang', 'ruangan_barang',
+        'nama_penandatangan', 'nip_penandatangan', 'jabatan_penandatangan',
+        'nama_satker', 'unit_n1_satker', 'unit_n2_satker', 'alamat_satker', 'kota_satker',
+    ];
+
+    /** @var list<string> variabel modul BMN — BAST Penyerahan */
+    public const BMN_HANDOVER_VARIABLES = [
+        'nomor_berita_acara', 'tanggal_serah_terima', 'nama_petugas_penyerah',
+        'nama_pengguna', 'nip_pengguna',
+        'kode_bmn', 'nama_barang', 'detail_barang', 'ruangan_barang',
+        'nomor_sk', 'tanggal_sk', 'kondisi_barang', 'catatan',
+        'nama_satker', 'unit_n1_satker', 'unit_n2_satker', 'alamat_satker', 'kota_satker',
+    ];
+
+    /** @var list<string> variabel modul BMN — BAST Pengembalian */
+    public const BMN_RETURN_VARIABLES = [
+        'nomor_berita_acara', 'tanggal_pengembalian', 'nama_petugas_penerima',
+        'nama_pengguna', 'nip_pengguna',
+        'kode_bmn', 'nama_barang', 'detail_barang',
+        'nomor_sk', 'tanggal_sk', 'kondisi_barang', 'catatan',
+        'nama_satker', 'unit_n1_satker', 'unit_n2_satker', 'alamat_satker', 'kota_satker',
+    ];
+
+    /**
+     * Whitelist variabel per modul template. 'dokumen' memakai gabung
+     * KNOWN_VARIABLES + MEMBER_VARIABLES (perilaku lama).
+     */
+    public const MODULES = ['dokumen', 'bmn_sk', 'bmn_handover', 'bmn_return'];
+
+    /**
+     * Daftar variabel yang dikenal untuk sebuah modul (validasi template).
+     *
+     * @return list<string>
+     */
+    public static function knownVariables(string $module): array
+    {
+        return match ($module) {
+            'bmn_sk'       => self::BMN_SK_VARIABLES,
+            'bmn_handover' => self::BMN_HANDOVER_VARIABLES,
+            'bmn_return'   => self::BMN_RETURN_VARIABLES,
+            'dokumen'      => array_merge(self::KNOWN_VARIABLES, self::MEMBER_VARIABLES),
+            default        => throw new InvalidArgumentException('Modul template tidak dikenal: ' . $module),
+        };
+    }
+
     /** Apakah ekstensi zip tersedia (upload custom wajib ZipArchive). */
     public static function zipAvailable(): bool
     {
@@ -77,10 +126,14 @@ class DocumentTemplateDocxRenderer
      * InvalidArgumentException dengan pesan Bahasa Indonesia bila
      * berkas tidak memenuhi syarat.
      *
+     * $module memilih whitelist variabel 'unknown' (lihat MODULES);
+     * default 'dokumen' agar pemanggil lama tetap kompatibel.
+     *
      * @return array{variables:list<string>,unknown_variables:list<string>,size_bytes:int,sha256:string}
      */
-    public function validateTemplateFile(string $path): array
+    public function validateTemplateFile(string $path, string $module = 'dokumen'): array
     {
+        $known = self::knownVariables($module); // melempar bila modul tak dikenal
         if (! self::zipAvailable()) {
             throw new InvalidArgumentException('Ekstensi PHP zip tidak tersedia di server sehingga template DOCX custom tidak dapat dipakai. Layout standar tetap berjalan.');
         }
@@ -140,7 +193,6 @@ class DocumentTemplateDocxRenderer
 
         $dom = $this->loadXml($documentXml);
         $vars = $this->detectVariables($dom);
-        $known = array_merge(self::KNOWN_VARIABLES, self::MEMBER_VARIABLES);
         $unknown = array_values(array_diff($vars, $known));
 
         return [
@@ -183,58 +235,115 @@ class DocumentTemplateDocxRenderer
             $this->expandMemberRows($dom, $members);
             $this->replaceInParagraphs($dom, $values);
 
-            $renderedXml = $dom->saveXML();
-            if ($renderedXml === false || $renderedXml === '') {
-                throw new RuntimeException('Gagal merender template DOCX.');
-            }
-
-            $outPath = tempnam(sys_get_temp_dir(), 'docx_tpl_');
-            if ($outPath === false) {
-                throw new RuntimeException('Direktori sementara tidak tersedia untuk merender DOCX.');
-            }
-            $out = new ZipArchive();
-            if ($out->open($outPath, ZipArchive::OVERWRITE) !== true) {
-                @unlink($outPath);
-                throw new RuntimeException('Gagal membuat berkas DOCX hasil render.');
-            }
-            try {
-                for ($i = 0; $i < $zip->numFiles; $i++) {
-                    $stat = $zip->statIndex($i);
-                    if ($stat === false) {
-                        continue;
-                    }
-                    $name = (string) ($stat['name'] ?? '');
-                    if ($name === '' || str_ends_with($name, '/')) {
-                        continue;
-                    }
-                    if ($name === 'word/document.xml') {
-                        $out->addFromString($name, $renderedXml);
-                    } else {
-                        $data = $zip->getFromIndex($i);
-                        if ($data !== false) {
-                            $out->addFromString($name, $data);
-                        }
-                    }
-                }
-                if (! $out->close()) {
-                    throw new RuntimeException('Gagal menyelesaikan berkas DOCX hasil render.');
-                }
-            } catch (Throwable $e) {
-                $out->close();
-                @unlink($outPath);
-                throw $e;
-            }
-
-            $bytes = file_get_contents($outPath);
-            @unlink($outPath);
-            if ($bytes === false || $bytes === '') {
-                throw new RuntimeException('Gagal membaca berkas DOCX hasil render.');
-            }
-
-            return $bytes;
+            return $this->writeRenderedPackage($zip, $dom);
         } finally {
             $zip->close();
         }
+    }
+
+    /**
+     * Render DOCX dari berkas template dengan nilai yang sudah jadi
+     * (peta key => isi teks). Dipakai modul lain (mis. BMN) yang punya
+     * sumber data sendiri — tanpa baris anggota/tabel pengulangan.
+     *
+     * Variabel di template yang tidak ada di $values dibiarkan apa
+     * adanya (konsisten dengan render()); kunci yang tidak valid
+     * (bukan huruf kecil/angka/underscore) disaring diam-diam.
+     *
+     * @param array<string,mixed> $values
+     */
+    public function renderWithValues(string $templatePath, array $values): string
+    {
+        if (! self::zipAvailable()) {
+            throw new RuntimeException('Ekstensi PHP zip tidak tersedia sehingga template DOCX custom tidak dapat dirender.');
+        }
+        if (! is_file($templatePath) || ! is_readable($templatePath)) {
+            throw new RuntimeException('Berkas template DOCX tidak ditemukan atau tidak dapat dibaca.');
+        }
+
+        $zip = new ZipArchive();
+        if ($zip->open($templatePath) !== true) {
+            throw new RuntimeException('Berkas template DOCX tidak valid.');
+        }
+
+        try {
+            $documentXml = $zip->getFromName('word/document.xml');
+            if ($documentXml === false || trim($documentXml) === '') {
+                throw new RuntimeException('Template DOCX tidak memiliki word/document.xml.');
+            }
+
+            $dom = $this->loadXml($documentXml);
+            $clean = [];
+            foreach ($values as $key => $val) {
+                $k = strtolower(trim((string) $key));
+                if (preg_match('/^[a-z][a-z0-9_]*$/', $k) === 1) {
+                    $clean[$k] = (string) $val;
+                }
+            }
+            $this->replaceInParagraphs($dom, $clean);
+
+            return $this->writeRenderedPackage($zip, $dom);
+        } finally {
+            $zip->close();
+        }
+    }
+
+    /**
+     * Tulis paket DOCX baru: salin seluruh entri template, ganti
+     * word/document.xml dengan hasil render DOM. Berbagi oleh render()
+     * dan renderWithValues().
+     */
+    private function writeRenderedPackage(ZipArchive $zip, DOMDocument $dom): string
+    {
+        $renderedXml = $dom->saveXML();
+        if ($renderedXml === false || $renderedXml === '') {
+            throw new RuntimeException('Gagal merender template DOCX.');
+        }
+
+        $outPath = tempnam(sys_get_temp_dir(), 'docx_tpl_');
+        if ($outPath === false) {
+            throw new RuntimeException('Direktori sementara tidak tersedia untuk merender DOCX.');
+        }
+        $out = new ZipArchive();
+        if ($out->open($outPath, ZipArchive::OVERWRITE) !== true) {
+            @unlink($outPath);
+            throw new RuntimeException('Gagal membuat berkas DOCX hasil render.');
+        }
+        try {
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $stat = $zip->statIndex($i);
+                if ($stat === false) {
+                    continue;
+                }
+                $name = (string) ($stat['name'] ?? '');
+                if ($name === '' || str_ends_with($name, '/')) {
+                    continue;
+                }
+                if ($name === 'word/document.xml') {
+                    $out->addFromString($name, $renderedXml);
+                } else {
+                    $data = $zip->getFromIndex($i);
+                    if ($data !== false) {
+                        $out->addFromString($name, $data);
+                    }
+                }
+            }
+            if (! $out->close()) {
+                throw new RuntimeException('Gagal menyelesaikan berkas DOCX hasil render.');
+            }
+        } catch (Throwable $e) {
+            $out->close();
+            @unlink($outPath);
+            throw $e;
+        }
+
+        $bytes = file_get_contents($outPath);
+        @unlink($outPath);
+        if ($bytes === false || $bytes === '') {
+            throw new RuntimeException('Gagal membaca berkas DOCX hasil render.');
+        }
+
+        return $bytes;
     }
 
     // ------------------------------------------------------------------ nilai
