@@ -29,7 +29,7 @@ class BmnAssignmentModel extends Model
         'sk_signatory_employee_id',
         'sk_signatory_name',
         'sk_signatory_nip',
-        'sk_signatory_position',
+        'sk_signatory_position_name',
         'handover_number',
         'handover_date',
         'handover_condition',

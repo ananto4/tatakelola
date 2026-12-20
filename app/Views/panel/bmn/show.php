@@ -185,7 +185,7 @@
                     <select class="form-control" id="as_sig" name="***">
                         <option value="">Tetap: <?= esc((string) ($signatory['name'] ?? 'PPK dari Pengaturan') ?: 'PPK dari Pengaturan') ?><?= ! empty($signatory['position']) ? ' — ' . esc((string) $signatory['position']) : '' ?></option>
                         <?php foreach ($employees ?? [] as $emp): ?>
-                            <option value="<?= (int) $emp['id'] ?>" <?= (string) old('***', '') === (string) $emp['id'] ? 'selected' : '' ?>>
+                            <option value="<?= (int) $emp['id'] ?>" <?= (string) old('sk_signatory_employee_id', '') === (string) $emp['id'] ? 'selected' : '' ?>>
                                 <?= esc(trim((string) ($emp['front_title'] ?? '') . ' ' . (string) ($emp['full_name'] ?? ''))) ?><?= ! empty($emp['back_title']) ? ', ' . esc((string) $emp['back_title']) : '' ?>
                             </option>
                         <?php endforeach; ?>

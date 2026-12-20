@@ -5,11 +5,12 @@ namespace App\Libraries;
 /**
  * Dokumen Word (.docx) BMN: SK Pengguna dan BAST Penyerahan/Pengembalian.
  *
- * Tanpa dependensi (pola sama dengn LeaveFormDocx): WordprocessingML +
+ * Tanpa dependensi (pola sama dengan LeaveFormDocx): WordprocessingML +
  * ZIP ditulis langsung. Seluruh isi diambil dari snapshot penugasan
  * (bmn_assignments.*_snapshot) agar dokumen tetap benar walau data
  * induk berubah kemudian. Penandatangan SK: PPK dari Pengaturan
- * Satker (snapshot sk_sig..._*). BAST hanya untuk laptop/kendaraan
+ * Satker (snapshot kolom penandatangan di bmn_assignments). BAST hanya
+ * untuk laptop/kendaraan
  * (controller yang menegakkan); di sini generik.
  *
  * Tidak ada approval: nomor SK/BAST diinput petugas dan terkunci
@@ -62,9 +63,9 @@ class BmnDocumentDocx
         $lines[] = $this->signatureBlock(
             (string) ($institution['city'] ?? ''),
             (string) ($a['sk_date'] ?? date('Y-m-d')),
-            (string) ($a['sk_sig...tion'] ?? ''),
-            (string) ($a['sk_sig...name'] ?? ''),
-            (string) ($a['sk_sig...nip'] ?? '')
+            (string) ($a['sk_signatory_position_name'] ?? ''),
+            (string) ($a['sk_signatory_name'] ?? ''),
+            (string) ($a['sk_signatory_nip'] ?? '')
         );
 
         return $this->buildDoc($this->kopBlock($institution) . implode('', $lines));

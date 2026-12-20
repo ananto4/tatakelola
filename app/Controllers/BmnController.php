@@ -502,10 +502,10 @@ class BmnController extends Controller
                 'room_name_snapshot'      => (string) ($asset['room_name'] ?? ''),
                 'sk_number'               => trim((string) $this->request->getPost('sk_number')),
                 'sk_date'                 => trim((string) $this->request->getPost('sk_date')),
-                'sk_sig...e_id'  => $signatory['id'],
-                '***'          => $signatory['name'],
-                '***'          => $signatory['nip'],
-                'sk_sig...tion'       => $signatory['position'],
+                'sk_signatory_employee_id'  => $signatory['id'],
+                'sk_signatory_name'          => $signatory['name'],
+                'sk_signatory_nip'          => $signatory['nip'],
+                'sk_signatory_position_name'       => $signatory['position'],
                 'notes'                 => $this->nullIfEmpty($this->request->getPost('notes')),
             ]);
             $assignmentId = (int) (new BmnAssignmentModel())->getInsertID();
