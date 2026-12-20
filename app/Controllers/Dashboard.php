@@ -6,6 +6,7 @@ use App\Libraries\AttendanceService;
 use App\Libraries\CalendarEventService;
 use App\Libraries\VersionCheck;
 use App\Models\AnnualLeaveBalanceModel;
+use App\Models\HelpdeskTicketModel;
 use App\Models\TikItemModel;
 use CodeIgniter\Controller;
 use Config\Database;
@@ -368,6 +369,21 @@ class Dashboard extends Controller
                     'label' => 'Lisensi/kontrak TI dekat kedaluwarsa / lampau',
                     'count' => $tikDue,
                     'url'   => site_url('panel/tik?expiry=dekat'),
+                ];
+            }
+        }
+
+        // Antrean helpdesk: tiket belum tertuntas (terbuka/diproses) — khusus
+        // Pengelola TI (helpdesk.manage); pemohon tidak melihat antrean umum.
+        if (can('helpdesk.manage')) {
+            $hdOpen = (int) $db->table('helpdesk_tickets')
+                ->whereIn('status', HelpdeskTicketModel::OPEN_STATUSES)
+                ->countAllResults();
+            if ($hdOpen > 0) {
+                $actionSources['helpdesk'] = [
+                    'label' => 'Helpdesk TI menunggu penanganan',
+                    'count' => $hdOpen,
+                    'url'   => site_url('panel/helpdesk?status=terbuka'),
                 ];
             }
         }
