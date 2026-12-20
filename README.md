@@ -30,6 +30,7 @@ Aplikasi internal satu satuan kerja untuk manajemen kepegawaian, pengajuan & per
 - **Daftar Tugas (ToDo)**: tugas **personal + delegasi multi-pegawai** untuk semua role (`todo.manage`) — judul, catatan, tenggat tanggal/jam, prioritas (rendah/sedang/tinggi), dan penugasan ke **satu atau lebih pegawai aktif** (child table `todo_assignees`); toggle selesai langsung dari index, filter *Jatuh tempo*, dan scope terisol per pengguna (404 untuk tugas orang lain). Tugas belum selesai bertenggat otomatis tampil di **Kalender Kerja** Dashboard (event hijau) untuk setiap pegawai yang ditugaskan. Lihat *Tutorial Penggunaan* bagian *Daftar Tugas*.
 - **Register & Tracking Laporan**: laporan wajib satker tanpa approval (`report.manage`) — judul, kategori teks bebas, periodisitas (insidental/harian/mingguan/bulanan/triwulaan/semesteran/tahunan), tenggat periode berjalan, penanggung jawab opsional; pelacakan status *Belum Disusun → Disusun → Diserahkan* dengan opsi **majukan tenggat ke periode berikutnya** saat penyerahan (status otomatis kembali Belum Disusun — siklus baru); berkas pendukung privat per register (`writable/uploads/reports/{id}/`, PDF/Word/Excel/gambar/teks, maks 10 MB). Laporan belum diserahkan bertenggat ≤7 hari/lampau masuk feed *Perlu Tindakan Saya* Dashboard. Lihat *Tutorial Penggunaan* bagian *Register & Tracking Laporan*.
 - **Renja / RKA (Perencanaan)**: matriks rencana kerja & anggaran tahunan per satker tanpa approval (`renja.manage`) — satu matriks per tahun anggaran (unik), baris kegiatan dengan indikator/target/volume/pagu/realisasi/sumber dana, capaian otomatis per baris & total; ekspor **Excel** (PhpSpreadsheet) dan cetak **Word** (template DOCX custom `renja_rka` via `RenjaTemplateService`, fallback layout bawaan berkop satker). Lihat *Tutorial Penggunaan* bagian *Renja / RKA (Rencana Kerja & Rencana Anggaran)*.
+- **Daftar Aplikasi & Infrastruktur TI**: inventaris perangkat lunak/aplikasi dan perangkat TI non-BMN (server, jaringan, UPS, dll.) — **baca untuk semua pegawai** (`tik.view`), **kelola khusus pengelola** (`tik.manage`); jenis dropdown kurasi, vendor, PIC pegawai, status aktif/nonaktif, **lisensi + masa berlaku s.d.** dengan badge ≤30 hari/lampau, jumlah pengguna, spesifikasi bebas; feed *Perlu Tindakan Saya* Dashboard menghitung lisensi/kontrak dekat kedaluwarsa; ekspor **Excel**. Aset fisik TIK tetap tercatat di modul BMN. Lihat *Tutorial Penggunaan* bagian *Daftar Aplikasi & Infrastruktur TI*.
 - **Kinerja SAKIP (pengumpulan capaian bulanan)**: Sasaran Strategis → IKU (PIC & verifikator per IKU) → Perjanjian Kinerja tahunan dengan target tahunan + target bulanan opsional; pengelola membuka **periode pengumpulan bulanan**, PIC mengisi realisasi per bulan + bukti privat (`writable/uploads/sakip/`, maks. 10 MB), verifikator per IKU memverifikasi/mengoreksi (pemohon tidak boleh memverifikasi miliknya sendiri). Rekap bulanan/triwulanan/tahunan otomatis mengikuti metode agregasi IKU (`sum`/`average`/`latest`, hanya realisasi terverifikasi) — bahan LKjIP; predikat resmi SAKIP tetap ranah evaluator. Permission `sakip.manage` (pengelola/HR), `sakip.report` (PIC), `sakip.verify` (verifikator per IKU); badge antrean verifikasi di sidebar. Output MVP: ringkasan + rekap CSV.
 - **Pengaturan Satker (admin saja)**: identitas aplikasi/satuan kerja, alamat, kota, PPK, **logo**, **kop dokumen hybrid**, dan **URL API data pegawai SIMTEPA** untuk import pegawai (tombol *Import dari API* di Data Pegawai aktif hanya bila URL terisi; NIP yang sudah ada dilewati/tidak diduplikasi) di menu *Pengaturan Satker* (permission `institution.manage`). Logo disimpan privat di `writable/uploads/branding/`; kop PDF default **Teks+Logo** dari field terstruktur, atau **Gambar Kop Penuh** (PNG/JPG/WebP/SVG maks. 5 MB di `writable/uploads/letterheads/`) bila satker memilihnya — berlaku pada PDF Izin Keluar, Bon Persediaan, Kartu BMN, dan Rapat (Word tetap kop teks).
 - **Delegasi Plt/Plh**: pendelegasian wewenang pejabat berwenang selama berhalangan (menu Kepegawaian, permission `delegation.manage`), dipakai otomatis saat persetujuan dan dashboard.
@@ -46,7 +47,7 @@ app/
   Libraries/                Service: LeaveCalculator, LeavePermitService/Pdf,
                             LeaveFormDocx, AttendanceService, InstallerService, dsb.
   Views/panel/              View panel (extend layouts/panel)
-  Database/Migrations/      Migrasi skema (79 migrasi s.d. modul Renja/RKA)
+  Database/Migrations/      Migrasi skema (80 migrasi s.d. modul Daftar Aplikasi/Infrastruktur TI)
   Database/Seeds/           Seeder data awal & opsional
   Config/Permissions.php    Katalog RBAC
 public/                     Satu-satunya document root web server
@@ -391,6 +392,20 @@ Matriks perencanaan tahunan satker — dikelola pemegang `renja.manage` (hr_veri
 5. **Audit**: seluruh aksi tercatat (`renja.create/update/delete/status`, `renja.activity.*`) di log audit.
 
 Permission: `renja.manage` (hr_verifier). Menu tampil untuk pengelola saja.
+
+### Daftar Aplikasi & Infrastruktur TI
+
+Inventaris perangkat lunak/aplikasi dan perangkat TI **non-BMN** (server, perangkat jaringan, UPS, printer pendukung, dll.) — melengkapi modul BMN yang tetap menjadi rumah aset fisik TIK. **Semua pegawai dapat melihat** daftar ini (`tik.view`); hanya pengelola (`tik.manage`, hr_verifier) yang menambah/mengubah/menghapus. Tanpa approval, tanpa nomor dokumen.
+
+1. **Tambah item** (menu *TIK → Aplikasi & Infrastruktur TI* → *+ Tambah Item*): nama wajib ≤150; jenis dropdown kurasi (Aplikasi/Perangkat Lunak, Server, Perangkat Jaringan, Perangkat Pendukung, Lainnya); vendor/pengembang opsional; PIC pengelolaan opsional (pegawai aktif); status *Aktif/Nonaktif*; **jenis lisensi** (Berbayar/Open Source/Gratis/Lainnya); **masa berlaku s.d.** (tanggal — kosong = tanpa batas); jumlah pengguna/lisensi; spesifikasi bebas (versi, JIP, RAM, OS — maks ±2.000 karakter); catatan (maks ±20.000).
+2. **Badge jatuh tempo**: item aktif dengan masa berlaku ≤30 hari mendapat badge kuning *≤30 hari*, yang sudah lewat badge merah *Lampau* — sama seperti pola tenggat register laporan. Chip ringkas di atas tabel menghitung Total/Aktif/≤30 hari/Lampau dari seluruh data.
+3. **Filter & cari**: filter Jenis/Status/Masa berlaku (*≤30 hari*, *Lampau*) + pencarian nama/vendor; urutan jenis lalu nama.
+4. **Ekspor Excel**: tombol *Ekspor Excel* (semua pemegang akses baca) mengunduh `.xlsx` lengkap dengan kop judul, PIC, lisensi, masa berlaku, dan spesifikasi.
+5. **Integrasi Dashboard**: item aktif berlisensi/kontrak dekat kedaluwarsa atau lampau muncul di feed *Perlu Tindakan Saya* ("Lisensi/kontrak TI dekat kedaluwarsa / lampau") untuk semua pemegang `tik.view`. Semua aksi tercatat di audit log (`tik.create/update/delete/export.excel`).
+
+Catatan desain: jenis & lisensi adalah dropdown kurasi aplikasi (bukan master terpisah) mengikuti pola teks-bebas kategori laporan — ubah konstanta `TikItemModel::KINDS`/`LICENSE_TYPES` bila satker butuh variasi baru. Aset TIK yang purchase-order-nya tercatat sebagai BMN **tidak** diduplikasi di sini.
+
+Permission: `tik.manage` (hr_verifier) + `tik.view` (employee/hr_verifier/approver).
 
 ### Persediaan (Bon Permintaan & Tanda Terima)
 
