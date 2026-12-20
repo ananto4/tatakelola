@@ -45,9 +45,10 @@ class HelpdeskController extends Controller
         $kat     = trim((string) ($this->request->getGet('category') ?? ''));
 
         $builder = $db->table('helpdesk_tickets t')
-            ->select('t.*, ea.full_name AS assigned_name, eu.name AS creator_name')
+            ->select('t.*, ea.full_name AS assigned_name, COALESCE(ce.full_name, eu.username) AS creator_name')
             ->join('employees ea', 'ea.id = t.assigned_employee_id', 'left')
-            ->join('users eu', 'eu.id = t.created_by', 'left');
+            ->join('users eu', 'eu.id = t.created_by', 'left')
+            ->join('employees ce', 'ce.id = eu.employee_id', 'left');
 
         if (! $canDo) {
             $builder->where('t.created_by', $userId);
@@ -383,12 +384,18 @@ class HelpdeskController extends Controller
 
     private function findTicket(int $id): array
     {
-        $ticket = (new HelpdeskTicketModel())
-            ->select('t.*, ea.full_name AS assigned_name, eu.name AS creator_name')
+        // Raw builder beralias eksplisit 't' — Model polos tidak memiliki
+        // alias tabel sehingga select/join berprefix gagal (pelajaran SOP &
+        // Register: Unknown table '<db>.t'). Tabel users TIDAK punya kolom
+        // name: nama pemohon = COALESCE(nama pegawai tertaut, username).
+        $ticket = Database::connect()->table('helpdesk_tickets t')
+            ->select('t.*, ea.full_name AS assigned_name, COALESCE(ce.full_name, eu.username) AS creator_name')
             ->join('employees ea', 'ea.id = t.assigned_employee_id', 'left')
             ->join('users eu', 'eu.id = t.created_by', 'left')
+            ->join('employees ce', 'ce.id = eu.employee_id', 'left')
             ->where('t.id', $id)
-            ->first();
+            ->get()
+            ->getRowArray();
         if ($ticket === null) {
             throw PageNotFoundException::forPageNotFound('Tiket tidak ditemukan.');
         }
