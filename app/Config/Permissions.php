@@ -74,6 +74,7 @@ class Permissions extends BaseConfig
         'sop.view'                   => ['module' => 'SOP', 'label' => 'Melihat SOP terbit beserta riwayat versi dan mengunduh berkas prosedur', 'roles' => ['employee', 'hr_verifier', 'approver']],
         'todo.manage'                => ['module' => 'Daftar Tugas', 'label' => 'Mengelola daftar tugas personal: buat, delegasikan ke pegawai, tenggat, prioritas, dan selesaikan (tanpa approval)', 'roles' => ['employee', 'hr_verifier', 'approver', 'admin']],
         'report.manage'              => ['module' => 'Pelaporan', 'label' => 'Mengelola register & pelacakan laporan wajib satker: jenis, periodisitas, tenggat periode berjalan, penanggung jawab, status penyusunan/penyerahan, dan berkas pendukung (tanpa approval)', 'roles' => ['hr_verifier']],
+        'renja.manage'               => ['module' => 'Perencanaan', 'label' => 'Mengelola matriks Rencana Kerja/RKA per tahun anggaran: kegiatan, indikator kinerja, target, pagu indikatif & realisasi, ekspor Excel, dan cetak Word (template/fallback bawaan) (tanpa approval)', 'roles' => ['hr_verifier']],
 
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],

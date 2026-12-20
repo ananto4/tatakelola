@@ -123,6 +123,26 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('templates/nonaktif/(:alpha)', 'TravelTemplateController::deactivate/$1');
         $routes->get('templates/unduh/(:num)', 'TravelTemplateController::download/$1');
     });
+    // Renja/RKA — matriks rencana kerja tahunan; tanpa approval.
+    $routes->group('renja', ['filter' => 'permission:renja.manage'], static function ($routes) {
+        $routes->get('/', 'RenjaController::index');
+        $routes->get('tambah', 'RenjaController::create');
+        $routes->post('simpan', 'RenjaController::store');
+        $routes->get('(:num)', 'RenjaController::show/$1');
+        $routes->post('(:num)/kegiatan/simpan', 'RenjaController::storeActivity/$1');
+        $routes->post('(:num)/kegiatan/(:num)/update', 'RenjaController::updateActivity/$1/$2');
+        $routes->post('(:num)/kegiatan/(:num)/hapus', 'RenjaController::deleteActivity/$1/$2');
+        $routes->post('(:num)/status', 'RenjaController::setStatus/$1');
+        $routes->post('(:num)/hapus', 'RenjaController::delete/$1');
+        $routes->get('(:num)/ekspor/excel', 'RenjaController::exportExcel/$1');
+        $routes->get('(:num)/cetak/word', 'RenjaController::exportWord/$1');
+        // Template DOCX cetak Word (statis; segmen pertama bukan angka).
+        $routes->get('templates', 'RenjaTemplateController::index');
+        $routes->post('templates/unggah/(:alpha)', 'RenjaTemplateController::upload/$1');
+        $routes->post('templates/aktifkan/(:num)', 'RenjaTemplateController::activate/$1');
+        $routes->post('templates/nonaktif/(:alpha)', 'RenjaTemplateController::deactivate/$1');
+        $routes->get('templates/unduh/(:num)', 'RenjaTemplateController::download/$1');
+    });
     // Penomoran Dokumen — fondasi pola/segmen/counter; tanpa approval.
     $routes->group('penomoran', ['filter' => 'permission:number.manage'], static function ($routes) {
         $routes->get('/', 'DocumentNumberController::index');

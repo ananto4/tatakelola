@@ -663,6 +663,19 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                     </div>
                 </div>
             <?php endif; ?>
+            <?php if (can('renja.manage')): ?>
+                <div class="nav-dropdown <?= $hasActiveChild(['renja']) ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="false">
+                        <span class="sidebar-group" style="margin:0; padding:0;">Perencanaan</span>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu Perencanaan">
+                            <?= $menuLink('renja', site_url('panel/renja'), 'Renja / RKA') ?>
+                        </nav>
+                    </div>
+                </div>
+            <?php endif; ?>
             <?php if (can('stock.manage', 'stock.request')): ?>
                 <?php
                 $stockKeys = ['stock', 'stock_locations', 'stock_items', 'stock_requests', 'stock_catalog', 'stock_cart', 'stock_receipt_create', 'stock_opnames'];
