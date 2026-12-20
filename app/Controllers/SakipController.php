@@ -396,20 +396,94 @@ class SakipController extends Controller
         if ($title === '') {
             $title = 'Perjanjian Kinerja ' . $year;
         }
-        if (Database::connect()->table('sakip_performance_agreements')->where('year', $year)->countAllResults() > 0) {
-            return redirect()->back()->withInput()->with('error', 'Perjanjian Kinerja tahun tersebut sudah ada.');
-        }
+
+        // Banyak PK per tahun kini dimungkinkan (revisi): nomor revisi
+        // otomatis = maksimum revisi tahun tersebut + 1.
+        $db  = Database::connect();
+        $rev = (int) $db->table('sakip_performance_agreements')
+            ->selectMax('revision')
+            ->where('year', $year)
+            ->get()->getRow()->revision ?? 0;
+        $rev = max(1, $rev + 1);
 
         $id = (new SakipPerformanceAgreementModel())->insert([
-            'year'   => $year,
-            'title'  => $title,
-            'status' => 'draft',
+            'year'     => $year,
+            'revision' => $rev,
+            'title'    => $title,
+            'status'   => 'draft',
         ], true);
 
-        AuditLog::record('sakip.agreement.create', 'sakip_performance_agreement', (int) $id, ['year' => $year]);
+        AuditLog::record('sakip.agreement.create', 'sakip_performance_agreement', (int) $id, ['year' => $year, 'revision' => $rev]);
 
         return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . (int) $id))
-            ->with('success', 'Perjanjian Kinerja dibuat sebagai draft. Tambahkan IKU dan targetnya.');
+            ->with('success', 'Perjanjian Kinerja dibuat sebagai draft (revisi ' . $rev . '). Tambahkan IKU dan targetnya.');
+    }
+
+    /**
+     * Buat revisi baru dari PK aktif/closed: duplikasi judul + seluruh target
+     * (snapshot ikut ter-copy, target baru mendapat ID baru). Revisi lama
+     * TIDAK disentuh — aktivasi revisi baru yang akan menutup revisi lama.
+     */
+    public function reviseAgreement(int $id)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $db = Database::connect();
+        $src = $this->findAgreement($id);
+        if ($src === null) {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja'))->with('error', 'Perjanjian Kinerja tidak ditemukan.');
+        }
+        if ((string) $src['status'] === 'draft') {
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $id))
+                ->with('error', 'Draft cukup disunting langsung — tidak perlu dibuat revisi.');
+        }
+
+        $rev = (int) $db->table('sakip_performance_agreements')
+            ->selectMax('revision')
+            ->where('year', (int) $src['year'])
+            ->get()->getRow()->revision ?? 0;
+        $newRev = max(1, $rev + 1);
+
+        $title = (string) $src['title'];
+        if (mb_strlen($title) > 255) {
+            $title = mb_substr($title, 0, 255);
+        }
+
+        $transaction = $db->transStrict();
+        try {
+            $newId = (int) (new SakipPerformanceAgreementModel())->insert([
+                'year'     => (int) $src['year'],
+                'revision' => $newRev,
+                'title'    => $title,
+                'status'   => 'draft',
+            ], true);
+
+            $targets = $db->table('sakip_indicator_targets')
+                ->where('agreement_id', $id)
+                ->orderBy('id', 'ASC')
+                ->get()->getResultArray();
+            foreach ($targets as $t) {
+                unset($t['id'], $t['created_at'], $t['updated_at']);
+                $t['agreement_id'] = $newId;
+                $db->table('sakip_indicator_targets')->insert($t);
+            }
+
+            $db->transCommit();
+        } catch (Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Revise PK gagal: ' . $e->getMessage());
+            return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $id))
+                ->with('error', 'Pembuatan revisi gagal karena kendala teknis. Coba lagi.');
+        }
+
+        AuditLog::record('sakip.agreement.revise', 'sakip_performance_agreement', $newId, ['from' => $id, 'year' => (int) $src['year'], 'revision' => $newRev]);
+
+        return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $newId))
+            ->with('success', 'Draft revisi ' . $newRev . ' dibuat (' . count($targets) . ' target ter-copy). Sesuaikan lalu aktifkan — revisi lama akan otomatis ditutup.');
     }
 
     public function showAgreement(int $id)
@@ -615,11 +689,30 @@ class SakipController extends Controller
                 ->with('error', 'Tambahkan minimal satu IKU beserta targetnya sebelum mengaktifkan.');
         }
 
+        // Revisi: tutup revisi aktif tahun yang sama sebelum mengaktifkan
+        // revisi baru (satu PK aktif per tahun; capaian lama tetap utuh
+        // ter-link ke target revisi lamanya).
+        $db = Database::connect();
+        $prevActives = $db->table('sakip_performance_agreements')
+            ->select('id, revision')
+            ->where('year', (int) $agreement['year'])
+            ->where('id !=', $id)
+            ->where('status', 'active')
+            ->get()->getResultArray();
+        foreach ($prevActives as $pa) {
+            $db->table('sakip_performance_agreements')->where('id', (int) $pa['id'])->update(['status' => 'closed']);
+            AuditLog::record('sakip.agreement.close', 'sakip_performance_agreement', (int) $pa['id'], ['auto' => 'revisi ' . (int) $agreement['revision'] . ' diaktifkan']);
+        }
+
         (new SakipPerformanceAgreementModel())->update($id, ['status' => 'active']);
-        AuditLog::record('sakip.agreement.activate', 'sakip_performance_agreement', $id, ['year' => $agreement['year']]);
+        AuditLog::record('sakip.agreement.activate', 'sakip_performance_agreement', $id, ['year' => $agreement['year'], 'revision' => (int) ($agreement['revision'] ?? 1)]);
+
+        $closedNote = $prevActives !== []
+            ? ' Revisi sebelumnya (rev ' . implode(', ', array_map(fn($pa) => (string) $pa['revision'], $prevActives)) . ') otomatis ditutup.'
+            : '';
 
         return redirect()->to(site_url('panel/sakip/perjanjian-kerja/' . $id))
-            ->with('success', 'Perjanjian Kinerja diaktifkan. Target kini terkunci; pengisian bulanan dapat dimulai pada periode yang dibuka.');
+            ->with('success', 'Perjanjian Kinerja revisi ' . (int) ($agreement['revision'] ?? 1) . ' diaktifkan.' . $closedNote . ' Target kini terkunci; pengisian bulanan dapat dimulai pada periode yang dibuka.');
     }
 
     public function closeAgreement(int $id)

@@ -425,6 +425,7 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('perjanjian-kerja/(:num)/target/(:num)/hapus', 'SakipController::deleteTarget/$1/$2');
         $routes->post('perjanjian-kerja/(:num)/aktifkan', 'SakipController::activateAgreement/$1');
         $routes->post('perjanjian-kerja/(:num)/tutup', 'SakipController::closeAgreement/$1');
+        $routes->post('perjanjian-kerja/(:num)/revisi', 'SakipController::reviseAgreement/$1');
         $routes->get('periode', 'SakipController::periods');
         $routes->post('periode/simpan', 'SakipController::storePeriod');
         $routes->post('periode/(:num)/toggle', 'SakipController::togglePeriod/$1');

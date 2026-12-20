@@ -27,13 +27,18 @@ $monthShort = [1=>'Jan',2=>'Feb',3=>'Mar',4=>'Apr',5=>'Mei',6=>'Jun',7=>'Jul',8=
         <div>
             <h2 style="margin: 0; font-size: 1.15rem;"><?= esc((string) ($agreement['title'] ?? '')) ?></h2>
             <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
-                Tahun <?= esc((string) ($agreement['year'] ?? '')) ?> &bull; Status:
+                Tahun <?= esc((string) ($agreement['year'] ?? '')) ?><?php if ((int) ($agreement['revision'] ?? 1) > 1): ?> &bull; <span class="badge badge-info">Revisi <?= (int) $agreement['revision'] ?></span><?php endif; ?> &bull; Status:
                 <span class="badge <?= $isDraft ? 'badge-warning' : 'badge-success' ?>"><?= esc((string) ($agreement['status'] ?? '')) ?></span>
                 <?php if (! $isDraft): ?> &bull; Target terkunci — hanya pengisian bulanan &amp; verifikasi yang berjalan.<?php endif; ?>
             </p>
         </div>
         <div class="flex gap-1 wrap">
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/sakip/perjanjian-kerja') ?>">Semua PK</a>
+            <?php if (! $isDraft): ?>
+                <form method="post" action="<?= site_url('panel/sakip/perjanjian-kerja/' . (int) $agreement['id'] . '/revisi') ?>" onsubmit="return confirm('Buat draft revisi baru dari PK ini? Seluruh target akan ter-copy; revisi ini tidak disentuh sampai revisi baru diaktifkan.');">
+                    <?= csrf_field() ?><button class="btn btn-outline btn-sm" type="submit">Buat Revisi</button>
+                </form>
+            <?php endif; ?>
             <?php if ($isDraft): ?>
                 <form method="post" action="<?= site_url('panel/sakip/perjanjian-kerja/' . (int) $agreement['id'] . '/aktifkan') ?>" onsubmit="return confirm('Aktifkan Perjanjian Kinerja ini? Target tidak dapat diubah lagi.');">
                     <?= csrf_field() ?><button class="btn btn-primary btn-sm" type="submit">Aktifkan PK</button>

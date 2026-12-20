@@ -13,11 +13,12 @@ class SakipPerformanceAgreementModel extends Model
     protected $useTimestamps    = true;
 
     protected $allowedFields = [
-        'year', 'title', 'status',
+        'year', 'revision', 'title', 'status',
     ];
 
     protected array $casts = [
-        'id'   => 'integer',
-        'year' => 'integer',
+        'id'       => 'integer',
+        'year'     => 'integer',
+        'revision' => 'integer',
     ];
 }
