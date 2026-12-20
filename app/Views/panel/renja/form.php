@@ -7,6 +7,10 @@
         <?= $mode === 'create' ? 'Tambah Matriks Renja / RKA' : 'Edit Matriks Renja / RKA' ?>
     </h2>
 
+    <?php if (session()->getFlashdata('error')): ?>
+        <div class="alert alert-danger" role="alert"><?= esc((string) session()->getFlashdata('error')) ?></div>
+    <?php endif; ?>
+
     <form method="post" action="<?= $mode === 'create' ? site_url('panel/renja/simpan') : site_url('panel/renja/' . (int) $matrix['id'] . '/update') ?>">
         <?= csrf_field() ?>
 
