@@ -1,7 +1,27 @@
 {
-    "build": 107,
-    "name": "1.0.106",
+    "build": 108,
+    "name": "1.0.107",
     "releases": [
+        {
+            "build": 108,
+            "name": "1.0.107",
+            "version": "2026-12-20",
+            "notes": "Update printout word surat tugas dan sppd",
+            "files": [
+                "README.md",
+                "app/Config/Routes.php",
+                "app/Controllers/TravelController.php",
+                "app/Controllers/TravelTemplateController.php",
+                "app/Database/Migrations/2026-12-20-000075_CreateTravelDocTemplateTables.php",
+                "app/Libraries/DocumentTemplateDocxRenderer.php",
+                "app/Libraries/TravelTemplateService.php",
+                "app/Models/TravelDocTemplateModel.php",
+                "app/Models/TravelDocTemplateVersionModel.php",
+                "app/Views/panel/travel/index.php",
+                "app/Views/panel/travel/show.php",
+                "app/Views/panel/travel/templates/index.php"
+            ]
+        },
         {
             "build": 107,
             "name": "1.0.106",
