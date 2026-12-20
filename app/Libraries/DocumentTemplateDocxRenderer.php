@@ -92,11 +92,39 @@ class DocumentTemplateDocxRenderer
         'nama_satker', 'unit_n1_satker', 'unit_n2_satker', 'alamat_satker', 'kota_satker',
     ];
 
+    /** @var list<string> variabel modul Travel — Surat Tugas */
+    public const TRAVEL_ST_VARIABLES = [
+        'nomor_st', 'tanggal_st', 'dasar_penugasan', 'maksud_tugas',
+        'tempat_brangkat', 'tempat_tujuan',
+        'tanggal_brangkat', 'tanggal_kembali',
+        'alat_angkut', 'kendaraan_detail', 'catatan',
+        'nama_penandatangan', 'nip_penandatangan', 'jabatan_penandatangan',
+        'peserta.no', 'peserta.nama', 'peserta.nip',
+        'peserta.pangkat', 'peserta.jabatan', 'peserta.unit',
+        'nama_satker', 'unit_n1_satker', 'unit_n2_satker', 'alamat_satker', 'kota_satker',
+    ];
+
+    /** @var list<string> variabel modul Travel — SPPD */
+    public const TRAVEL_SPPD_VARIABLES = [
+        'nomor_sppd', 'tanggal_sppd',
+        'nomor_st', 'tanggal_st',
+        'nama_pejalan', 'nip_pejalan', 'pangkat_pejalan',
+        'jabatan_pejalan', 'unit_kerja_pejalan',
+        'tempat_brangkat', 'tempat_tujuan',
+        'tanggal_brangkat', 'tanggal_kembali',
+        'alat_angkut', 'maksud_perjalanan',
+        'tingkat_biaya', 'pengikut',
+        'uang_harian', 'uang_penginapan', 'uang_transport', 'uang_lain', 'jumlah_biaya',
+        'catatan_biaya', 'catatan',
+        'nama_penandatangan', 'nip_penandatangan', 'jabatan_penandatangan',
+        'nama_satker', 'unit_n1_satker', 'unit_n2_satker', 'alamat_satker', 'kota_satker',
+    ];
+
     /**
      * Whitelist variabel per modul template. 'dokumen' memakai gabung
      * KNOWN_VARIABLES + MEMBER_VARIABLES (perilaku lama).
      */
-    public const MODULES = ['dokumen', 'bmn_sk', 'bmn_handover', 'bmn_return'];
+    public const MODULES = ['dokumen', 'bmn_sk', 'bmn_handover', 'bmn_return', 'travel_st', 'travel_sppd'];
 
     /**
      * Daftar variabel yang dikenal untuk sebuah modul (validasi template).
@@ -109,6 +137,8 @@ class DocumentTemplateDocxRenderer
             'bmn_sk'       => self::BMN_SK_VARIABLES,
             'bmn_handover' => self::BMN_HANDOVER_VARIABLES,
             'bmn_return'   => self::BMN_RETURN_VARIABLES,
+            'travel_st'    => self::TRAVEL_ST_VARIABLES,
+            'travel_sppd'  => self::TRAVEL_SPPD_VARIABLES,
             'dokumen'      => array_merge(self::KNOWN_VARIABLES, self::MEMBER_VARIABLES),
             default        => throw new InvalidArgumentException('Modul template tidak dikenal: ' . $module),
         };
@@ -243,16 +273,22 @@ class DocumentTemplateDocxRenderer
 
     /**
      * Render DOCX dari berkas template dengan nilai yang sudah jadi
-     * (peta key => isi teks). Dipakai modul lain (mis. BMN) yang punya
-     * sumber data sendiri — tanpa baris anggota/tabel pengulangan.
+     * (peta key => isi teks). Dipakai modul lain (mis. BMN/Travel) yang
+     * punya sumber data sendiri — tanpa baris anggota/tabel pengulangan.
+     *
+     * Opsional $rowPrefix + $rows: tabel level atas yang memuat
+     * {{prefix.kunci}} digandakan per baris $rows (tiap baris = peta
+     * 'prefix.kunci' => teks); bila $rows kosong baris pola dihapus.
+     * Dipakai Surat Tugas untuk daftar peserta ({{peserta.*}}).
      *
      * Variabel di template yang tidak ada di $values dibiarkan apa
      * adanya (konsisten dengan render()); kunci yang tidak valid
      * (bukan huruf kecil/angka/underscore) disaring diam-diam.
      *
-     * @param array<string,mixed> $values
+     * @param array<string,mixed>              $values
+     * @param list<array<string,string>>       $rows
      */
-    public function renderWithValues(string $templatePath, array $values): string
+    public function renderWithValues(string $templatePath, array $values, string $rowPrefix = '', array $rows = []): string
     {
         if (! self::zipAvailable()) {
             throw new RuntimeException('Ekstensi PHP zip tidak tersedia sehingga template DOCX custom tidak dapat dirender.');
@@ -273,6 +309,9 @@ class DocumentTemplateDocxRenderer
             }
 
             $dom = $this->loadXml($documentXml);
+            if ($rowPrefix !== '' && preg_match('/^[a-z][a-z0-9_]*$/', $rowPrefix) === 1) {
+                $this->expandRepeatRows($dom, $rowPrefix, $rows);
+            }
             $clean = [];
             foreach ($values as $key => $val) {
                 $k = strtolower(trim((string) $key));
@@ -499,6 +538,64 @@ class DocumentTemplateDocxRenderer
                     $this->replaceInParagraphsOf($clone, $this->memberValues(is_array($m) ? $m : [], $no));
                     $tbl->insertBefore($clone, $tr);
                     $no++;
+                }
+                $tbl->removeChild($tr);
+            }
+        }
+    }
+
+    /**
+     * Gandakan/hapus baris tabel pengulangan dengan prefix variabel
+     * bebas (mis. 'peserta' untuk {{peserta.no}}). Versi generik dari
+     * expandMemberRows(): pemanggil menyusun sendiri nilai per baris
+     * sebagai peta 'prefix.kunci' => teks. Baris pola = baris tabel
+     * level atas yang memuat minimal satu {{prefix.xxx}}; digandakan
+     * per baris $rows atau dihapus bila $rows kosong.
+     *
+     * @param list<array<string,string>> $rows
+     */
+    private function expandRepeatRows(DOMDocument $dom, string $prefix, array $rows): void
+    {
+        $pattern = '/\{\{' . preg_quote($prefix, '/') . '\.[a-z_]+\}\}/';
+
+        $xpath = new DOMXPath($dom);
+        $xpath->registerNamespace('w', self::DOC_NS);
+
+        $tables = $xpath->query('/w:document/w:body/w:tbl');
+        if ($tables === false) {
+            return;
+        }
+
+        foreach ($tables as $tbl) {
+            if (! $tbl instanceof DOMElement) {
+                continue;
+            }
+            $rowsTbl = [];
+            foreach ($tbl->childNodes as $child) {
+                if ($child instanceof DOMElement && $child->localName === 'tr') {
+                    $rowsTbl[] = $child;
+                }
+            }
+            foreach ($rowsTbl as $tr) {
+                $text = $this->elementText($tr);
+                if (preg_match($pattern, $text) !== 1) {
+                    continue;
+                }
+                if ($rows === []) {
+                    $tbl->removeChild($tr);
+                    continue;
+                }
+                foreach ($rows as $rowValues) {
+                    $clone = $tr->cloneNode(true);
+                    $flat = [];
+                    foreach (is_array($rowValues) ? $rowValues : [] as $key => $val) {
+                        $k = strtolower(trim((string) $key));
+                        if (str_starts_with($k, $prefix . '.')) {
+                            $flat[$k] = (string) $val;
+                        }
+                    }
+                    $this->replaceInParagraphsOf($clone, $flat);
+                    $tbl->insertBefore($clone, $tr);
                 }
                 $tbl->removeChild($tr);
             }
