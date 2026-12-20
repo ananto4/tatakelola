@@ -73,6 +73,7 @@ class Permissions extends BaseConfig
         'sop.manage'                 => ['module' => 'SOP', 'label' => 'Mengelola SOP: buat draft, terbitkan bernomor (manual/otomatis dari pola), revisi versi, arsip, kategori, dan lampiran prosedur (tanpa approval)', 'roles' => ['hr_verifier']],
         'sop.view'                   => ['module' => 'SOP', 'label' => 'Melihat SOP terbit beserta riwayat versi dan mengunduh berkas prosedur', 'roles' => ['employee', 'hr_verifier', 'approver']],
         'todo.manage'                => ['module' => 'Daftar Tugas', 'label' => 'Mengelola daftar tugas personal: buat, delegasikan ke pegawai, tenggat, prioritas, dan selesaikan (tanpa approval)', 'roles' => ['employee', 'hr_verifier', 'approver', 'admin']],
+        'report.manage'              => ['module' => 'Pelaporan', 'label' => 'Mengelola register & pelacakan laporan wajib satker: jenis, periodisitas, tenggat periode berjalan, penanggung jawab, status penyusunan/penyerahan, dan berkas pendukung (tanpa approval)', 'roles' => ['hr_verifier']],
 
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],

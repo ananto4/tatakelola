@@ -254,6 +254,22 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('(:num)/toggle', 'TodoController::toggle/$1');
         $routes->post('(:num)/hapus', 'TodoController::delete/$1');
     });
+    // Pelaporan — register & tracking laporan wajib satker tanpa approval.
+    // Status pelacakan belum_disusun → disusun → diserahkan; saat penyerahan
+    // dapat dimajukan ke periode berikutnya (due_date maju sesuai periodisitas).
+    $routes->group('laporan', ['filter' => 'permission:report.manage'], static function ($routes) {
+        $routes->get('/', 'ReportController::index');
+        $routes->get('tambah', 'ReportController::create');
+        $routes->post('simpan', 'ReportController::store');
+        $routes->get('(:num)', 'ReportController::show/$1');
+        $routes->get('(:num)/edit', 'ReportController::edit/$1');
+        $routes->post('(:num)/update', 'ReportController::update/$1');
+        $routes->post('(:num)/status', 'ReportController::setStatus/$1');
+        $routes->post('(:num)/hapus', 'ReportController::delete/$1');
+        $routes->post('(:num)/berkas/simpan', 'ReportController::storeFile/$1');
+        $routes->get('(:num)/berkas/(:num)/unduh', 'ReportController::downloadFile/$1/$2');
+        $routes->post('(:num)/berkas/(:num)/hapus', 'ReportController::deleteFile/$1/$2');
+    });
     // Persediaan — tanpa approval berjenjang; route grup permission:stock.manage,stock.request (OR).
     // Aksi mengelola/penerimaan/reservasi/pengeluaran dicek ulang di controller dengan can('stock.manage').
     $routes->group('persediaan', ['filter' => 'permission:stock.manage,stock.request'], static function ($routes) {
