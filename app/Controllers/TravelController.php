@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Libraries\AuditLog;
 use App\Libraries\TravelDocumentDocx;
+use App\Libraries\TravelTemplateService;
 use App\Models\EmployeeModel;
 use App\Models\SppdModel;
 use App\Models\TravelOrderModel;
@@ -544,6 +545,17 @@ class TravelController extends Controller
             ->orderBy('id', 'ASC')
             ->findAll();
 
+        // Template DOCX custom bila ada versi aktif; selain itu fallback
+        // ke layout bawaan (renderStOrNull tidak pernah melempar).
+        $bytes = (new TravelTemplateService())->renderStOrNull($order, $participants, $this->institutionData());
+        if ($bytes !== null) {
+            $filenameTpl = 'Surat-Tugas-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', trim((string) ($order['st_number'] ?? '')) ?: ('ID-' . $id)) . '.docx';
+
+            AuditLog::record('travel.word', 'travel_order', $id, ['st_number' => (string) ($order['st_number'] ?? ''), 'source' => 'template']);
+
+            return $this->docxResponse($bytes, $filenameTpl);
+        }
+
         $docx = (new TravelDocumentDocx())->buildTravelOrder($order, $participants, $this->institutionData());
         $filename = 'Surat-Tugas-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', trim((string) ($order['st_number'] ?? '')) ?: ('ID-' . $id)) . '.docx';
 
@@ -561,12 +573,26 @@ class TravelController extends Controller
             throw PageNotFoundException::forPageNotFound('SPPD tidak ditemukan.');
         }
 
+        // Template DOCX custom satu lembar; gabungan banyak SPPD selalu
+        // layout bawaan. renderSppdOrNull tidak pernah melempar.
+        $bytes = (new TravelTemplateService())->renderSppdOrNull($joined, $this->institutionData());
+        if ($bytes !== null) {
+            AuditLog::record('travel.sppd.word', 'sppd', $sppdId, ['sppd_number' => (string) ($joined['sppd_number'] ?? ''), 'source' => 'template']);
+
+            return $this->docxResponse($bytes, $this->sppdFilename($joined, $sppdId));
+        }
+
         $docx = (new TravelDocumentDocx())->buildSppd($joined, $joined['order'], $this->institutionData());
-        $filename = 'SPPD-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', trim((string) ($joined['sppd_number'] ?? '')) ?: ('ID-' . $sppdId)) . '.docx';
 
         AuditLog::record('travel.sppd.word', 'sppd', $sppdId, ['sppd_number' => (string) ($joined['sppd_number'] ?? '')]);
 
-        return $this->docxResponse($docx, $filename);
+        return $this->docxResponse($docx, $this->sppdFilename($joined, $sppdId));
+    }
+
+    /** Nama berkas unduh SPPD dari nomor (fallback ID saat kosong). */
+    private function sppdFilename(array $sppd, int $sppdId): string
+    {
+        return 'SPPD-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', trim((string) ($sppd['sppd_number'] ?? '')) ?: ('ID-' . $sppdId)) . '.docx';
     }
 
     public function sppdCombinedWord(int $orderId)
