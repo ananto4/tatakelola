@@ -92,6 +92,13 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('ruangan/(:num)/edit', 'BmnRoomController::edit/$1');
         $routes->post('ruangan/(:num)/update', 'BmnRoomController::update/$1');
         $routes->post('ruangan/(:num)/hapus', 'BmnRoomController::delete/$1');
+        // Template DOCX cetak Word (statis; tidak tertukar dengan (:num)
+        // karena segmen pertama bukan angka).
+        $routes->get('templates', 'BmnTemplateController::index');
+        $routes->post('templates/unggah/(:alpha)', 'BmnTemplateController::upload/$1');
+        $routes->post('templates/aktifkan/(:num)', 'BmnTemplateController::activate/$1');
+        $routes->post('templates/nonaktif/(:alpha)', 'BmnTemplateController::deactivate/$1');
+        $routes->get('templates/unduh/(:num)', 'BmnTemplateController::download/$1');
     });
     // Surat Tugas & SPPD — tanpa approval; satu permission untuk CRUD + cetak Word.
     $routes->group('surat-tugas-sppd', ['filter' => 'permission:travel.manage'], static function ($routes) {

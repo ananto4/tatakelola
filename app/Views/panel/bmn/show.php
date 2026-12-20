@@ -31,6 +31,7 @@
             </p>
         </div>
         <div class="flex gap-1">
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/bmn/templates') ?>">Template Cetak</a>
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/bmn/' . (int) $asset['id'] . '/kartu') ?>">Kartu Perawatan</a>
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/bmn/' . (int) $asset['id'] . '/kartu/pdf') ?>">Unduh PDF</a>
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/bmn/' . (int) $asset['id'] . '/edit') ?>">Edit</a>

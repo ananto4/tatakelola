@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Libraries\AuditLog;
 use App\Libraries\BmnCardPdf;
 use App\Libraries\BmnDocumentDocx;
+use App\Libraries\BmnTemplateService;
 use App\Models\BmnAssetModel;
 use App\Models\BmnAssignmentModel;
 use App\Models\BmnMaintenanceModel;
@@ -535,8 +536,17 @@ class BmnController extends Controller
 
         $this->assertDocumentAccess($assignment);
 
-        $docx = (new BmnDocumentDocx())->buildSk($assignment, $this->institutionData());
-        $filename = 'SK-Pengguna-BMN-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) ($assignment['sk_number'] ?? ('ID-' . $assignmentId))) . '.docx';
+        $filename    = 'SK-Pengguna-BMN-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) ($assignment['sk_number'] ?? ('ID-' . $assignmentId))) . '.docx';
+        $institution = $this->institutionData();
+
+        // Template DOCX custom bila ada versi aktif; selain itu fallback
+        // ke layout bawaan (renderOrNull tidak pernah melempar).
+        $bytes = (new BmnTemplateService())->renderOrNull(BmnTemplateService::TYPE_SK, $assignment, $institution);
+        if ($bytes !== null) {
+            return $this->docxResponse($bytes, $filename);
+        }
+
+        $docx = (new BmnDocumentDocx())->buildSk($assignment, $institution);
 
         return $this->docxResponse($docx, $filename);
     }
@@ -617,8 +627,15 @@ class BmnController extends Controller
                 ->with('error', 'BAST penyerahan belum dicatat untuk penugasan ini.');
         }
 
-        $docx = (new BmnDocumentDocx())->buildBastHandover($assignment, $this->institutionData());
-        $filename = 'BAST-Penyerahan-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) $assignment['handover_number']) . '.docx';
+        $filename    = 'BAST-Penyerahan-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) $assignment['handover_number']) . '.docx';
+        $institution = $this->institutionData();
+
+        $bytes = (new BmnTemplateService())->renderOrNull(BmnTemplateService::TYPE_HANDOVER, $assignment, $institution);
+        if ($bytes !== null) {
+            return $this->docxResponse($bytes, $filename);
+        }
+
+        $docx = (new BmnDocumentDocx())->buildBastHandover($assignment, $institution);
 
         return $this->docxResponse($docx, $filename);
     }
@@ -700,8 +717,15 @@ class BmnController extends Controller
                 ->with('error', 'BAST pengembalian belum dicatat untuk penugasan ini.');
         }
 
-        $docx = (new BmnDocumentDocx())->buildBastReturn($assignment, $this->institutionData());
-        $filename = 'BAST-Pengembalian-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) $assignment['return_number']) . '.docx';
+        $filename    = 'BAST-Pengembalian-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) $assignment['return_number']) . '.docx';
+        $institution = $this->institutionData();
+
+        $bytes = (new BmnTemplateService())->renderOrNull(BmnTemplateService::TYPE_RETURN, $assignment, $institution);
+        if ($bytes !== null) {
+            return $this->docxResponse($bytes, $filename);
+        }
+
+        $docx = (new BmnDocumentDocx())->buildBastReturn($assignment, $institution);
 
         return $this->docxResponse($docx, $filename);
     }

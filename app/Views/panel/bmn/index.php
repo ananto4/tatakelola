@@ -19,6 +19,7 @@
             </p>
         </div>
         <div class="flex gap-1">
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/bmn/templates') ?>">Template Cetak</a>
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/bmn/ruangan') ?>">Ruangan</a>
             <a class="btn btn-primary btn-sm" href="<?= site_url('panel/bmn/tambah') ?>">+ Tambah BMN</a>
         </div>
