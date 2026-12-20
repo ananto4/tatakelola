@@ -39,7 +39,7 @@
                 <p style="margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--text-muted);">
                     <?php if ($active !== null): ?>
                         Template aktif: <strong><?= esc((string) $active['file_name_asli']) ?></strong>
-                        (v<?= (int) $active['urut'] ?>, <?= round(((int) $active['file_size_bytes']) / 1024, 1) ?> KB)
+                        (v<?= (int) ($active['urut'] ?? 0) ?>, <?= round(((int) $active['file_size_bytes']) / 1024, 1) ?> KB)
                         <?php if (! empty($active['uploaded_by_name'])): ?>
                             &bull; diunggah oleh <?= esc((string) $active['uploaded_by_name']) ?>
                         <?php endif; ?>

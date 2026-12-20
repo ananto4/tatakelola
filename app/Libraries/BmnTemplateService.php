@@ -157,9 +157,9 @@ class BmnTemplateService
                 'jabatan_pengguna'      => $f('user_position_name'),
                 'unit_kerja_pengguna'   => $f('user_work_unit_name'),
                 'ruangan_barang'        => $f('room_name_snapshot'),
-                'nama_penandatangan'    => $f('sk_sig...name'),
-                'nip_penandatangan'    => $f('sk_sig...nip'),
-                'jabatan_penandatangan' => $f('sk_sig...tion'),
+                'nama_penandatangan'    => $f('sk_signatory_name'),
+                'nip_penandatangan'    => $f('sk_signatory_nip'),
+                'jabatan_penandatangan' => $f('sk_signatory_position_name'),
             ],
         };
     }

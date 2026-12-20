@@ -51,6 +51,16 @@ class BmnTemplateController extends Controller
                     && (int) $version['id'] === (int) $active['id'];
             }
 
+            // Baris aktif juga perlu nomor urut versi untuk tampilan.
+            if ($active !== null) {
+                foreach ($versions as $version) {
+                    if ((int) $version['id'] === (int) $active['id']) {
+                        $active['urut'] = (int) $version['urut'];
+                        break;
+                    }
+                }
+            }
+
             $types[$type] = [
                 'label'    => $label,
                 'docs'     => $docs[$type] ?? [],
@@ -133,7 +143,11 @@ class BmnTemplateController extends Controller
                 $tplId = (int) $tpl['id'];
             }
 
-            (new BmnDocTemplateVersionModel())->insert([
+            // getInsertID harus pada instance yang sama dengan insert()
+            // (pola GenericDocumentController); instance baru dapat
+            // mengembalikan 0 sehingga current_version_id ikut salah.
+            $versionModel = new BmnDocTemplateVersionModel();
+            $versionModel->insert([
                 'template_id'             => $tplId,
                 'file_name_asli'          => $origName,
                 'file_path'               => BmnTemplateService::TEMPLATE_DIR . '/' . $newName,
@@ -143,7 +157,7 @@ class BmnTemplateController extends Controller
                 'uploaded_by_employee_id' => $creator['id'],
                 'uploaded_by_name'        => $creator['name'],
             ]);
-            $versionId = (int) (new BmnDocTemplateVersionModel())->getInsertID();
+            $versionId = (int) $versionModel->getInsertID();
 
             $tplModel->update($tplId, [
                 'current_version_id'    => $versionId,
