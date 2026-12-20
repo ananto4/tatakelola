@@ -120,11 +120,23 @@ class DocumentTemplateDocxRenderer
         'nama_satker', 'unit_n1_satker', 'unit_n2_satker', 'alamat_satker', 'kota_satker',
     ];
 
+    /** @var list<string> variabel modul Renja/RKA — matriks rencana kerja */
+    public const RENJA_RKA_VARIABLES = [
+        'nomor_rka', 'tanggal_rka', 'tahun_anggaran',
+        'unit_kerja', 'penanggung_jawab',
+        'total_pagu', 'total_realisasi', 'persentase_capaian',
+        'ringkasan', 'catatan',
+        'kegiatan.no', 'kegiatan.nama', 'indikator', 'target',
+        'satuan', 'volume', 'pagu_indikatif', 'realisasi', 'sumber_dana',
+        'nama_satker', 'unit_n1_satker', 'unit_n2_satker', 'alamat_satker', 'kota_satker',
+        'nama_penandatangan', 'nip_penandatangan', 'jabatan_penandatangan',
+    ];
+
     /**
      * Whitelist variabel per modul template. 'dokumen' memakai gabung
      * KNOWN_VARIABLES + MEMBER_VARIABLES (perilaku lama).
      */
-    public const MODULES = ['dokumen', 'bmn_sk', 'bmn_handover', 'bmn_return', 'travel_st', 'travel_sppd'];
+    public const MODULES = ['dokumen', 'bmn_sk', 'bmn_handover', 'bmn_return', 'travel_st', 'travel_sppd', 'renja_rka'];
 
     /**
      * Daftar variabel yang dikenal untuk sebuah modul (validasi template).
@@ -139,6 +151,7 @@ class DocumentTemplateDocxRenderer
             'bmn_return'   => self::BMN_RETURN_VARIABLES,
             'travel_st'    => self::TRAVEL_ST_VARIABLES,
             'travel_sppd'  => self::TRAVEL_SPPD_VARIABLES,
+            'renja_rka'    => self::RENJA_RKA_VARIABLES,
             'dokumen'      => array_merge(self::KNOWN_VARIABLES, self::MEMBER_VARIABLES),
             default        => throw new InvalidArgumentException('Modul template tidak dikenal: ' . $module),
         };
