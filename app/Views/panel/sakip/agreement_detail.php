@@ -34,6 +34,9 @@ $monthShort = [1=>'Jan',2=>'Feb',3=>'Mar',4=>'Apr',5=>'Mei',6=>'Jun',7=>'Jul',8=
         </div>
         <div class="flex gap-1 wrap">
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/sakip/perjanjian-kerja') ?>">Semua PK</a>
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/sakip/perjanjian-kerja/' . (int) $agreement['id'] . '/cetak/word') ?>">Cetak Word</a>
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/sakip/perjanjian-kerja/' . (int) $agreement['id'] . '/cetak/pdf') ?>">Cetak PDF</a>
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/sakip/templates') ?>">Template</a>
             <?php if (! $isDraft): ?>
                 <form method="post" action="<?= site_url('panel/sakip/perjanjian-kerja/' . (int) $agreement['id'] . '/revisi') ?>" onsubmit="return confirm('Buat draft revisi baru dari PK ini? Seluruh target akan ter-copy; revisi ini tidak disentuh sampai revisi baru diaktifkan.');">
                     <?= csrf_field() ?><button class="btn btn-outline btn-sm" type="submit">Buat Revisi</button>

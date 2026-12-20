@@ -133,10 +133,23 @@ class DocumentTemplateDocxRenderer
     ];
 
     /**
+     * Variabel template dokumen SAKIP (daftar IKU + target Perjanjian
+     * Kinerja): scalar dokumen + baris IKU berulang (prefix 'iku').
+     */
+    public const SAKIP_IKU_VARIABLES = [
+        'judul_dokumen', 'tahun_pk', 'revisi_pk', 'status_pk',
+        'nama_satker', 'unit_n1_satker', 'unit_n2_satker', 'alamat_satker', 'kota_satker',
+        'tanggal_cetak', 'penandatangan_pegawai', 'nip_pegawai', 'jabatan_pegawai',
+        'penandatangan_atasan', 'nip_atasan', 'jabatan_atasan',
+        'iku.no', 'iku.kode', 'iku.nama', 'iku.satuan', 'iku.metode',
+        'iku.target_tahunan', 'iku.pic', 'iku.verifikator', 'iku.sasaran',
+    ];
+
+    /**
      * Whitelist variabel per modul template. 'dokumen' memakai gabung
      * KNOWN_VARIABLES + MEMBER_VARIABLES (perilaku lama).
      */
-    public const MODULES = ['dokumen', 'bmn_sk', 'bmn_handover', 'bmn_return', 'travel_st', 'travel_sppd', 'renja_rka'];
+    public const MODULES = ['dokumen', 'bmn_sk', 'bmn_handover', 'bmn_return', 'travel_st', 'travel_sppd', 'renja_rka', 'sakip_iku'];
 
     /**
      * Daftar variabel yang dikenal untuk sebuah modul (validasi template).
@@ -152,6 +165,7 @@ class DocumentTemplateDocxRenderer
             'travel_st'    => self::TRAVEL_ST_VARIABLES,
             'travel_sppd'  => self::TRAVEL_SPPD_VARIABLES,
             'renja_rka'    => self::RENJA_RKA_VARIABLES,
+            'sakip_iku'    => self::SAKIP_IKU_VARIABLES,
             'dokumen'      => array_merge(self::KNOWN_VARIABLES, self::MEMBER_VARIABLES),
             default        => throw new InvalidArgumentException('Modul template tidak dikenal: ' . $module),
         };

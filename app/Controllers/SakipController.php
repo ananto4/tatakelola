@@ -3,8 +3,10 @@
 namespace App\Controllers;
 
 use App\Libraries\AuditLog;
+use App\Libraries\DompdfRenderer;
 use App\Libraries\Notifier;
 use App\Libraries\SakipService;
+use App\Libraries\SakipTemplateService;
 use App\Models\EmployeeModel;
 use App\Models\SakipAchievementModel;
 use App\Models\SakipCollectionPeriodModel;
@@ -1435,6 +1437,260 @@ class SakipController extends Controller
     {
         $row = Database::connect()->table('sakip_performance_agreements')->where('id', $id)->get()->getRowArray();
         return $row ?: null;
+    }
+
+    /* ------------------------------------------------------------------
+     | Cetak dokumen SAKIP — daftar IKU + target PK (Word & PDF)
+     | Template aktif per satker (panel/sakip/templates) atau layout
+     | bawaan; PDF memakai DompdfRenderer dengan fallback halaman HTML.
+     * ------------------------------------------------------------------ */
+
+    /** GET panel/sakip/perjanjian-kerja/{id}/cetak/word — DOCX. */
+    public function cetakIkuWord(int $id)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $agreement = $this->findAgreement($id);
+        if ($agreement === null) {
+            throw PageNotFoundException::forPageNotFound('Perjanjian Kinerja tidak ditemukan.');
+        }
+
+        $targets     = $this->ikuTargetRows($id);
+        $institution = $this->sakipInstitutionData();
+        $signatories = $this->sakipSignatories();
+
+        $bytes = (new SakipTemplateService())->renderOrNull($agreement, $targets, $institution, $signatories);
+        $file  = 'IKU-PK-' . (int) $agreement['year'] . '-rev' . (int) ($agreement['revision'] ?? 1) . '.docx';
+
+        AuditLog::record('sakip.export.word', 'sakip_performance_agreement', $id, [
+            'format' => 'docx',
+            'source' => $bytes !== null ? 'template' : 'fallback',
+        ]);
+
+        if ($bytes === null) {
+            $bytes = $this->buildIkuFallbackWord($agreement, $targets, $institution, $signatories);
+        }
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $file . '"')
+            ->setHeader('Content-Length', (string) strlen($bytes))
+            ->setHeader('Cache-Control', 'private, no-store')
+            ->setBody($bytes);
+    }
+
+    /** GET panel/sakip/perjanjian-kerja/{id}/cetak/pdf — PDF (Dompdf + fallback HTML). */
+    public function cetakIkuPdf(int $id)
+    {
+        helper(['url']);
+
+        if (! can('sakip.manage')) {
+            return redirect()->to(site_url('panel/sakip'))->with('error', 'Hanya pengelola SAKIP.');
+        }
+
+        $agreement = $this->findAgreement($id);
+        if ($agreement === null) {
+            throw PageNotFoundException::forPageNotFound('Perjanjian Kinerja tidak ditemukan.');
+        }
+
+        $targets     = $this->ikuTargetRows($id);
+        $institution = $this->sakipInstitutionData();
+        $signatories = $this->sakipSignatories();
+
+        $html  = $this->buildIkuHtml($agreement, $targets, $institution, $signatories);
+        $title = 'IKU & Target PK ' . (int) $agreement['year'];
+        $res   = DompdfRenderer::render($html, $title, institution('institution_name', app_name()), $title, env('leave.formPaper') ?: 'a4 landscape');
+
+        AuditLog::record('sakip.export.pdf', 'sakip_performance_agreement', $id, [
+            'format'   => 'pdf',
+            'fallback' => $res['fallback'] ? '1' : '0',
+        ]);
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'attachment; filename="IKU-PK-' . (int) $agreement['year'] . '-rev' . (int) ($agreement['revision'] ?? 1) . '.pdf"')
+            ->setHeader('Content-Length', (string) strlen($res['output']))
+            ->setHeader('Cache-Control', 'private, no-store')
+            ->setBody($res['output']);
+    }
+
+    /**
+     * Baris target untuk cetakan: snapshot + nama sasaran/PIC/verifikator
+     * terkini (raw builder beralias eksplisit — pola alias CI4 4.7).
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function ikuTargetRows(int $agreementId): array
+    {
+        return Database::connect()->table('sakip_indicator_targets t')
+            ->select('t.*')
+            ->where('t.agreement_id', $agreementId)
+            ->orderBy('t.code_snapshot', 'ASC')
+            ->get()->getResultArray();
+    }
+
+    /** Data satker untuk template cetak (pola institutionData Renja). */
+    private function sakipInstitutionData(): array
+    {
+        return [
+            'name'      => institution('institution_name', app_name()),
+            'parent_n1' => institution('parent_unit_n1_name'),
+            'parent_n2' => institution('parent_unit_n2_name'),
+            'address'   => institution('address'),
+            'city'      => institution('city'),
+        ];
+    }
+
+    /**
+     * Blok tanda tangan: pegawai = employee_id user login saat ini (bila
+     * ada); atasan = PPK dari Pengaturan Satker. Kosong = '—'.
+     *
+     * @return array{pegawai_name:string,pegawai_nip:string,pegawai_jabatan:string,atasan_name:string,atasan_nip:string,atasan_jabatan:string}
+     */
+    private function sakipSignatories(): array
+    {
+        $blank = ['pegawai_name' => '', 'pegawai_nip' => '', 'pegawai_jabatan' => '', 'atasan_name' => '', 'atasan_nip' => '', 'atasan_jabatan' => ''];
+        $db    = Database::connect();
+
+        // Atasan = PPK institusi.
+        $ppkId = (int) (institution_setting()['ppk_employee_id'] ?? 0);
+        if ($ppkId > 0) {
+            $ppk = $db->table('employees e')
+                ->select('e.full_name, e.nip, p.name AS position_name')
+                ->join('positions p', 'p.id = e.position_id', 'left')
+                ->where('e.id', $ppkId)
+                ->get()->getRowArray();
+            if ($ppk !== null) {
+                $blank['atasan_name']    = trim((string) ($ppk['full_name'] ?? ''));
+                $blank['atasan_nip']     = trim((string) ($ppk['nip'] ?? ''));
+                $blank['atasan_jabatan'] = trim((string) ($ppk['position_name'] ?? '')) !== '' ? trim((string) $ppk['position_name']) : 'Pejabat Penandatangan';
+            }
+        }
+
+        // Pegawai = pemilik sesi login saat ini.
+        $empId = session()->get('employee_id');
+        if ($empId) {
+            $emp = $db->table('employees e')
+                ->select('e.full_name, e.nip, p.name AS position_name')
+                ->join('positions p', 'p.id = e.position_id', 'left')
+                ->where('e.id', (int) $empId)
+                ->get()->getRowArray();
+            if ($emp !== null) {
+                $blank['pegawai_name']    = trim((string) ($emp['full_name'] ?? ''));
+                $blank['pegawai_nip']     = trim((string) ($emp['nip'] ?? ''));
+                $blank['pegawai_jabatan'] = trim((string) ($emp['position_name'] ?? ''));
+            }
+        }
+
+        return $blank;
+    }
+
+    /** Layout bawaan Word: tabel IKU sederhana (pola buildFallbackWord Renja). */
+    private function buildIkuFallbackWord(array $agreement, array $targets, array $institution, array $signatories): string
+    {
+        $satkerName = trim((string) ($institution['name'] ?? '')) !== ''
+            ? (string) $institution['name']
+            : app_name();
+        $year  = (int) ($agreement['year'] ?? 0);
+        $rev   = (int) ($agreement['revision'] ?? 1);
+        $esc   = static fn ($v): string => htmlspecialchars((string) ($v ?? ''), ENT_XML1 | ENT_QUOTES);
+        $svc   = new SakipService();
+
+        $rowsXml = '';
+        $no = 1;
+        foreach ($targets as $t) {
+            $rowsXml .= '<w:tr>'
+                . '<w:tc><w:p><w:r><w:t>' . $no++ . '</w:t></w:r></w:p></w:tc>'
+                . '<w:tc><w:p><w:r><w:t>' . $esc($t['code_snapshot'] ?? '') . '</w:t></w:r></w:p></w:tc>'
+                . '<w:tc><w:p><w:r><w:t>' . $esc($t['name_snapshot'] ?? '') . '</w:t></w:r></w:p></w:tc>'
+                . '<w:tc><w:p><w:r><w:t>' . $esc($svc->fmt((float) ($t['target_year'] ?? 0))) . ' ' . $esc($t['unit_snapshot'] ?? '') . '</w:t></w:r></w:p></w:tc>'
+                . '<w:tc><w:p><w:r><w:t>' . $esc($t['pic_name_snapshot'] ?? '—') . '</w:t></w:r></w:p></w:tc>'
+                . '</w:tr>';
+        }
+
+        $revLabel = $rev > 1 ? ' (Revisi ' . $rev . ')' : '';
+        $document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+            . '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="28"/></w:rPr><w:t>DAFTAR INDIKATOR KINERA (IKU) DAN TARGET</w:t></w:r></w:p>'
+            . '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>PERJANJIAN KINERJA TAHUN ' . $year . $revLabel . '</w:t></w:r></w:p>'
+            . '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>' . $esc($satkerName) . '</w:t></w:r></w:p>'
+            . '<w:tbl><w:tr>'
+            . '<w:tc><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>No</w:t></w:r></w:p></w:tc>'
+            . '<w:tc><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Kode</w:t></w:r></w:p></w:tc>'
+            . '<w:tc><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Indikator Kinerja</w:t></w:r></w:p></w:tc>'
+            . '<w:tc><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Target Tahunan</w:t></w:r></w:p></w:tc>'
+            . '<w:tc><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>PIC</w:t></w:r></w:p></w:tc>'
+            . '</w:tr>' . $rowsXml . '</w:tbl>'
+            . '<w:p><w:r><w:t xml:space="preserve">Ditetapkan: ' . $esc(date('d/m/Y')) . ' &bull; Atasan: ' . $esc($signatories['atasan_name'] !== '' ? $signatories['atasan_name'] : '—') . ' &bull; Pegawai: ' . $esc($signatories['pegawai_name'] !== '' ? $signatories['pegawai_name'] : '—') . '</w:t></w:r></w:p>'
+            . '<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr>'
+            . '</w:body></w:document>';
+
+        $zipPath = tempnam(sys_get_temp_dir(), 'sakip_docx_');
+        if ($zipPath === false) {
+            throw PageNotFoundException::forPageNotFound('Server gagal membuat berkas Word.');
+        }
+        $zip = new \ZipArchive();
+        $zip->open($zipPath, \ZipArchive::OVERWRITE);
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+        $zip->addFromString('_rels/.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+        $zip->addFromString('word/document.xml', $document);
+        $zip->close();
+        $bin = (string) file_get_contents($zipPath);
+        @unlink($zipPath);
+
+        return $bin;
+    }
+
+    /** HTML bersama untuk PDF (Dompdf) — tabel IKU + blok tanda tangan. */
+    private function buildIkuHtml(array $agreement, array $targets, array $institution, array $signatories): string
+    {
+        $satkerName = trim((string) ($institution['name'] ?? '')) !== ''
+            ? (string) $institution['name']
+            : app_name();
+        $year = (int) ($agreement['year'] ?? 0);
+        $rev  = (int) ($agreement['revision'] ?? 1);
+        $e    = static fn ($v): string => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES);
+        $svc  = new SakipService();
+
+        $rows = '';
+        $no = 1;
+        foreach ($targets as $t) {
+            $rows .= '<tr>'
+                . '<td>' . $no++ . '</td>'
+                . '<td><strong>' . $e($t['code_snapshot'] ?? '') . '</strong></td>'
+                . '<td>' . $e($t['name_snapshot'] ?? '') . '<div class="sub">' . $e($t['goal_code_snapshot'] ?? '') . ' ' . $e($t['goal_title_snapshot'] ?? '') . '</div></td>'
+                . '<td>' . $e($svc->fmt((float) ($t['target_year'] ?? 0))) . ' ' . $e($t['unit_snapshot'] ?? '') . '</td>'
+                . '<td>' . $e($t['pic_name_snapshot'] ?? '—') . '</td>'
+                . '<td>' . $e($t['verifier_name_snapshot'] ?? '—') . '</td>'
+                . '</tr>';
+        }
+
+        $revLabel = $rev > 1 ? ' (Revisi ' . $rev . ')' : '';
+
+        return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>IKU & Target PK ' . $year . '</title>'
+            . '<style>'
+            . 'body{font-family:"DejaVu Serif",serif;font-size:11pt;color:#000;}'
+            . 'h1{text-align:center;font-size:14pt;margin:0 0 4px;}h2{text-align:center;font-size:12pt;margin:0 0 4px;}'
+            . '.satker{text-align:center;font-weight:bold;margin:0 0 14px;}'
+            . 'table{width:100%;border-collapse:collapse;}th,td{border:1px solid #000;padding:5px 7px;vertical-align:top;font-size:10pt;}'
+            . 'th{background:#eee;text-align:center;}.sub{font-size:8.5pt;color:#444;}'
+            . '.ttd{margin-top:28px;width:100%;}.ttd td{border:0;width:50%;text-align:center;vertical-align:bottom;}'
+            . '.ttd .nm{font-weight:bold;text-decoration:underline;margin-top:4px;display:inline-block;}'
+            . '</style></head><body>'
+            . '<h1>DAFTAR INDIKATOR KINERA (IKU) DAN TARGET</h1>'
+            . '<h2>PERJANJIAN KINERJA TAHUN ' . $year . $revLabel . '</h2>'
+            . '<p class="satker">' . $e($satkerName) . '</p>'
+            . '<table><thead><tr><th style="width:4%;">No</th><th style="width:10%;">Kode</th><th>Indikator Kinerja / Sasaran</th><th style="width:14%;">Target Tahunan</th><th style="width:18%;">PIC</th><th style="width:18%;">Verifikator</th></tr></thead>'
+            . '<tbody>' . $rows . '</tbody></table>'
+            . '<table class="ttd"><tr>'
+            . '<td>Ditetapkan di ' . $e($institution['city'] !== '' ? $institution['city'] : '—') . ' pada ' . $e(date('d/m/Y')) . '<br><strong>PEGAWAI</strong><br><br><br><span class="nm">' . $e($signatories['pegawai_name'] !== '' ? $signatories['pegawai_name'] : '(____________________)') . '</span><br>NIP. ' . $e($signatories['pegawai_nip'] !== '' ? $signatories['pegawai_nip'] : '—') . '</td>'
+            . '<td>&nbsp;<br><strong>ATANASAN DIRECT</strong><br><br><br><span class="nm">' . $e($signatories['atasan_name'] !== '' ? $signatories['atasan_name'] : '(____________________)') . '</span><br>NIP. ' . $e($signatories['atasan_nip'] !== '' ? $signatories['atasan_nip'] : '—') . '</td>'
+            . '</tr></table>'
+            . '</body></html>';
     }
 
     private function findTarget(int $id): ?array

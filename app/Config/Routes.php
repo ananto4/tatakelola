@@ -426,6 +426,15 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('perjanjian-kerja/(:num)/aktifkan', 'SakipController::activateAgreement/$1');
         $routes->post('perjanjian-kerja/(:num)/tutup', 'SakipController::closeAgreement/$1');
         $routes->post('perjanjian-kerja/(:num)/revisi', 'SakipController::reviseAgreement/$1');
+        // Template cetak dokumen SAKIP (daftar IKU + target PK) — pola BMN/Travel.
+        $routes->get('templates', 'SakipTemplateController::index');
+        $routes->post('templates/unggah/(:segment)', 'SakipTemplateController::upload/$1');
+        $routes->post('templates/aktifkan/(:num)', 'SakipTemplateController::activate/$1');
+        $routes->post('templates/nonaktif/(:segment)', 'SakipTemplateController::deactivate/$1');
+        $routes->get('templates/unduh/(:num)', 'SakipTemplateController::download/$1');
+        // Cetak dokumen IKU + target PK (Word & PDF).
+        $routes->get('perjanjian-kerja/(:num)/cetak/word', 'SakipController::cetakIkuWord/$1');
+        $routes->get('perjanjian-kerja/(:num)/cetak/pdf', 'SakipController::cetakIkuPdf/$1');
         $routes->get('periode', 'SakipController::periods');
         $routes->post('periode/simpan', 'SakipController::storePeriod');
         $routes->post('periode/(:num)/toggle', 'SakipController::togglePeriod/$1');
