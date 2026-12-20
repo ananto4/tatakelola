@@ -16,7 +16,7 @@
         <div>
             <h2 style="margin: 0; font-size: 1.15rem;">Rekap Capaian SAKIP</h2>
             <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
-                Hanya realisasi <strong>terverifikasi</strong> yang masuk rekap; agregasi mengikuti metode tiap IKU (sum/average/latest).
+                Hanya realisasi <strong>terverifikasi</strong> yang masuk rekap; agregasi mengikuti metode tiap IKU (sum/average/latest/ratio).
                 <?php if (! empty($agreement)): ?>PK: <?= esc((string) $agreement['title']) ?> (<?= esc((string) $agreement['status']) ?>)<?php endif; ?>
             </p>
         </div>
@@ -67,8 +67,13 @@
                 <?php endif; ?>
                 <tr>
                     <td><strong><?= esc($r['code']) ?></strong> — <?= esc($r['name']) ?><div style="font-size:0.8rem;color:var(--text-muted);"><?= esc($r['unit']) ?> &bull; <?= esc((string) ($r['aggregation'] ?? '')) ?></div></td>
-                    <td><?= esc($svc->fmt((float) $r['target_period'])) ?></td>
-                    <td><?= $r['realization'] === null ? '—' : esc($svc->fmt((float) $r['realization'])) ?></td>
+                    <td><?= esc($svc->fmt((float) $r['target_period'])) ?><?php if (($r['aggregation'] ?? '') === 'ratio'): ?><div style="font-size:0.78rem;color:var(--text-muted);">ambang</div><?php endif; ?></td>
+                    <td>
+                        <?php if ($r['realization'] === null): ?>—<?php elseif (($r['aggregation'] ?? '') === 'ratio'): ?>
+                            <strong><?= esc($svc->fmt((float) ($r['numerator'] ?? 0))) ?> / <?= esc($svc->fmt((float) ($r['denominator'] ?? 0))) ?></strong>
+                            <div style="font-size:0.78rem;color:var(--text-muted);">pembilang / penyebut</div>
+                        <?php else: ?><?= esc($svc->fmt((float) $r['realization'])) ?><?php endif; ?>
+                    </td>
                     <td>
                         <?php if ($r['percentage'] === null): ?>—<?php else: ?>
                             <?php $pct = (float) $r['percentage']; $w = min(100, max(0, $pct)); ?>

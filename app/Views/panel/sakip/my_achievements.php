@@ -82,19 +82,34 @@ $statusMap = [
                                 <input type="hidden" name="target_id" value="<?= (int) $t['id'] ?>">
                                 <input type="hidden" name="period_year" value="<?= (int) $year ?>">
                                 <input type="hidden" name="period_month" value="<?= (int) $month ?>">
-                                <input class="form-control" name="realization_value" style="width:130px;" value="<?= esc((string) ($a['realization_value'] ?? ''), 'attr') ?>" placeholder="0">
+                                <?php if ((string) ($t['aggregation_snapshot'] ?? '') === 'ratio'): ?>
+                                    <input class="form-control" name="component_value" style="width:110px;" value="<?= esc((string) ($a['component_value'] ?? ''), 'attr') ?>" placeholder="pembilang" title="Komponen pembilang (rasio)"> /
+                                    <input class="form-control" name="realization_value" style="width:110px;" value="<?= esc((string) ($a['realization_value'] ?? ''), 'attr') ?>" placeholder="penyebut" title="Nilai penyebut">
+                                <?php else: ?>
+                                    <input class="form-control" name="realization_value" style="width:130px;" value="<?= esc((string) ($a['realization_value'] ?? ''), 'attr') ?>" placeholder="0">
+                                <?php endif; ?>
                                 <button class="btn btn-outline btn-sm" type="submit">Simpan</button>
                             </form>
                         <?php elseif ($a && ($a['realization_value'] ?? null) !== null && $a['realization_value'] !== ''): ?>
-                            <?= esc($svc->fmt((float) $a['realization_value'])) ?>
-                            <?php if ($row['month_target'] > 0): ?><div style="font-size:0.8rem;color:var(--text-muted);"><?= esc(number_format($svc->percentage((float) $a['realization_value'], (float) $row['month_target']) ?? 0, 1, ',', '.')) ?>% dari target</div><?php endif; ?>
+                            <?php if ((string) ($t['aggregation_snapshot'] ?? '') === 'ratio'): ?>
+                                <?= esc($svc->fmt((float) ($a['component_value'] ?? 0))) ?> / <?= esc($svc->fmt((float) $a['realization_value'])) ?>
+                                <div style="font-size:0.8rem;color:var(--text-muted);">rasio bulanan<?= (float) $a['realization_value'] > 0 ? ' = ' . esc(number_format((float) ($a['component_value'] ?? 0) / (float) $a['realization_value'] * 100, 1, ',', '.')) . '%' : '' ?></div>
+                            <?php else: ?>
+                                <?= esc($svc->fmt((float) $a['realization_value'])) ?>
+                                <?php if ($row['month_target'] > 0): ?><div style="font-size:0.8rem;color:var(--text-muted);"><?= esc(number_format($svc->percentage((float) $a['realization_value'], (float) $row['month_target']) ?? 0, 1, ',', '.')) ?>% dari target</div><?php endif; ?>
+                            <?php endif; ?>
                         <?php elseif (! empty($periodOpen) && ! $a): ?>
                             <form method="post" action="<?= site_url('panel/sakip/capaian-saya/simpan') ?>" class="flex gap-1" style="align-items:center;">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="target_id" value="<?= (int) $t['id'] ?>">
                                 <input type="hidden" name="period_year" value="<?= (int) $year ?>">
                                 <input type="hidden" name="period_month" value="<?= (int) $month ?>">
-                                <input class="form-control" name="realization_value" style="width:130px;" placeholder="0">
+                                <?php if ((string) ($t['aggregation_snapshot'] ?? '') === 'ratio'): ?>
+                                    <input class="form-control" name="component_value" style="width:110px;" placeholder="pembilang"> /
+                                    <input class="form-control" name="realization_value" style="width:110px;" placeholder="penyebut">
+                                <?php else: ?>
+                                    <input class="form-control" name="realization_value" style="width:130px;" placeholder="0">
+                                <?php endif; ?>
                                 <button class="btn btn-outline btn-sm" type="submit">Isi</button>
                             </form>
                         <?php else: ?>—<?php endif; ?>

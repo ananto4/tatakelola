@@ -935,7 +935,11 @@ class SakipController extends Controller
         }
 
         // Satu baris boleh sudah ada (draft/correction) -> perbarui.
-        $this->saveAchievementRow($target, $year, $month, false);
+        try {
+            $this->saveAchievementRow($target, $year, $month, false);
+        } catch (Throwable $e) {
+            return redirect()->to(site_url('panel/sakip/capaian-saya'))->with('error', $e->getMessage());
+        }
 
         $ach = Database::connect()->table('sakip_achievements')
             ->where('target_id', $targetId)->where('period_year', $year)->where('period_month', $month)
@@ -1074,7 +1078,7 @@ class SakipController extends Controller
 
         $db = Database::connect();
         $builder = $db->table('sakip_achievements a')
-            ->select('a.*, t.code_snapshot, t.name_snapshot, t.unit_snapshot, t.pic_name_snapshot, t.verifier_name_snapshot, a.period_year AS ach_year')
+            ->select('a.*, t.code_snapshot, t.name_snapshot, t.unit_snapshot, t.pic_name_snapshot, t.verifier_name_snapshot, t.aggregation_snapshot, a.period_year AS ach_year')
             ->join('sakip_indicator_targets t', 't.id = a.target_id', 'inner')
             ->where('a.status', 'submitted')
             ->where('a.period_year', $year)
@@ -1399,7 +1403,10 @@ class SakipController extends Controller
                 $r['pic_name'],
                 $r['verifier_name'],
                 $r['target_period'],
-                $r['realization'] ?? '',
+                // Rasio: tampilkan Σpembilang / Σpenyebut sebagai realisasi.
+                $r['aggregation'] === 'ratio' && $r['realization'] !== null
+                    ? ($r['numerator'] ?? 0) . ' / ' . ($r['denominator'] ?? 0)
+                    : ($r['realization'] ?? ''),
                 $r['reported'] . ' bulan',
                 $r['percentage'] === null ? '' : round((float) $r['percentage'], 2),
                 $r['realization'] === null ? 'Belum lapor' : 'Terlapor',
@@ -1825,6 +1832,15 @@ class SakipController extends Controller
         $note  = trim((string) ($this->request->getPost('realization_note') ?? ''));
         $link  = trim((string) ($this->request->getPost('evidence_link') ?? ''));
 
+        // IKU rasio: komponen kedua (pembilang) — wajib bila metode ratio.
+        $component = null;
+        if ((string) ($target['aggregation_snapshot'] ?? '') === 'ratio') {
+            $component = $this->parseDecimal((string) ($this->request->getPost('component_value') ?? ''));
+            if ($component === null) {
+                throw new \InvalidArgumentException('IKU rasio wajib mengisi nilai komponen (pembilang) selain nilai utama (penyebut).');
+            }
+        }
+
         $actor = $this->svc->employeeSnapshot($this->employeeId());
         $monthTarget = $this->svc->monthTarget((int) $target['id'], (float) $target['target_year'], $month);
 
@@ -1834,6 +1850,7 @@ class SakipController extends Controller
             'period_month'           => $month,
             'target_month_snapshot'  => $monthTarget,
             'realization_value'      => $value,
+            'component_value'        => $component,
             'realization_note'       => $note !== '' ? $note : null,
             'evidence_link'          => $link !== '' ? $link : null,
             'submitted_by_employee_id' => $this->employeeId(),

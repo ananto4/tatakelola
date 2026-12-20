@@ -14,7 +14,7 @@ class SakipAchievementModel extends Model
 
     protected $allowedFields = [
         'target_id', 'period_year', 'period_month', 'target_month_snapshot',
-        'realization_value', 'realization_note', 'evidence_link', 'status',
+        'realization_value', 'component_value', 'realization_note', 'evidence_link', 'status',
         'submitted_at', 'submitted_by_employee_id', 'submitted_by_name',
         'verified_at', 'verified_by_employee_id', 'verified_by_name',
         'verification_note', 'cancelled_at', 'cancelled_by_employee_id',

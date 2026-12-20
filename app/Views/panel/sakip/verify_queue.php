@@ -58,7 +58,14 @@ $curY = (int) date('Y');
                         <strong><?= esc((string) ($r['code_snapshot'] ?? '')) ?></strong> — <?= esc((string) ($r['name_snapshot'] ?? '')) ?>
                     </td>
                     <td><?= esc((string) ($r['pic_name_snapshot'] ?? ($r['submitted_by_name'] ?? '-'))) ?></td>
-                    <td><?= esc($svc->fmt(isset($r['target_month_snapshot']) ? (float) $r['target_month_snapshot'] : null)) ?> / <strong><?= esc($svc->fmt(isset($r['realization_value']) ? (float) $r['realization_value'] : null)) ?></strong> <?= esc((string) ($r['unit_snapshot'] ?? '')) ?></td>
+                    <td>
+                        <?php if (($r['aggregation_snapshot'] ?? '') === 'ratio'): ?>
+                            <strong><?= esc($svc->fmt(isset($r['component_value']) ? (float) $r['component_value'] : null)) ?> / <?= esc($svc->fmt(isset($r['realization_value']) ? (float) $r['realization_value'] : null)) ?></strong>
+                            <div style="font-size:0.78rem;color:var(--text-muted);">pembilang / penyebut</div>
+                        <?php else: ?>
+                            <?= esc($svc->fmt(isset($r['target_month_snapshot']) ? (float) $r['target_month_snapshot'] : null)) ?> / <strong><?= esc($svc->fmt(isset($r['realization_value']) ? (float) $r['realization_value'] : null)) ?></strong> <?= esc((string) ($r['unit_snapshot'] ?? '')) ?>
+                        <?php endif; ?>
+                    </td>
                     <td><?= esc((string) ($r['submitted_at'] ?? '-')) ?></td>
                     <td style="text-align:right;">
                         <a class="btn btn-primary btn-sm" href="<?= site_url('panel/sakip/capaian/' . (int) $r['id'] . '?from=approvals') ?>">Periksa &amp; Putuskan</a>

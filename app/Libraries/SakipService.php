@@ -19,12 +19,13 @@ use Config\Database;
  */
 class SakipService
 {
-    public const AGGREGATIONS = ['sum', 'average', 'latest'];
+    public const AGGREGATIONS = ['sum', 'average', 'latest', 'ratio'];
 
     public const AGGREGATION_LABELS = [
         'sum'     => 'Jumlah (sum)',
         'average' => 'Rata-rata (average)',
         'latest'  => 'Nilai terakhir (latest)',
+        'ratio'   => 'Rasio dua komponen (Σ komponen / Σ nilai × 100%)',
     ];
 
     public const MONTH_NAMES = [
@@ -153,7 +154,7 @@ class SakipService
     public function aggregate(int $targetId, string $method, int $year, array $months): array
     {
         $rows = Database::connect()->table('sakip_achievements')
-            ->select('period_month, realization_value')
+            ->select('period_month, realization_value, component_value')
             ->where('target_id', $targetId)
             ->where('period_year', $year)
             ->whereIn('period_month', $months)
@@ -162,17 +163,30 @@ class SakipService
             ->get()->getResultArray();
 
         $values = [];
+        $components = [];
         $seen   = [];
         foreach ($rows as $r) {
             if ($r['realization_value'] === null) {
                 continue;
             }
             $values[] = (float) $r['realization_value'];
+            $components[] = $r['component_value'] !== null ? (float) $r['component_value'] : 0.0;
             $seen[]   = (int) $r['period_month'];
         }
 
         if ($values === []) {
-            return ['value' => null, 'count' => 0, 'months' => []];
+            return ['value' => null, 'count' => 0, 'months' => [], 'numerator' => null, 'denominator' => null];
+        }
+
+        // Rasio: Σ komponen / Σ nilai × 100 (re-agregasi berbobot; bukan
+        // rata-rata persentase bulanan). Penyebut total 0 → null.
+        if ($method === 'ratio') {
+            $denominator = array_sum($values);
+            $numerator   = array_sum($components);
+            if ($denominator <= 0.0) {
+                return ['value' => null, 'count' => count($values), 'months' => $seen, 'numerator' => $numerator, 'denominator' => $denominator];
+            }
+            return ['value' => $numerator / $denominator * 100, 'count' => count($values), 'months' => $seen, 'numerator' => $numerator, 'denominator' => $denominator];
         }
 
         $value = match ($method) {
@@ -181,7 +195,7 @@ class SakipService
             default   => array_sum($values), // sum
         };
 
-        return ['value' => $value, 'count' => count($values), 'months' => $seen];
+        return ['value' => $value, 'count' => count($values), 'months' => $seen, 'numerator' => null, 'denominator' => null];
     }
 
     /**
@@ -266,7 +280,12 @@ class SakipService
                 ? $targetYr
                 : $this->periodTarget((int) $t['id'], $targetYr, $months);
 
-            $pct = $this->percentage($agg['value'], $periodTarget);
+            // Rasio: nilai agregat sudah persentase (Σkb/Σny×100) — tidak
+            // dibagi target lagi; target tahunannya berperan sebagai ambang
+            // pembanding (mis. target 95% vs capaian 97,3%).
+            $pct = $method === 'ratio'
+                ? $agg['value']
+                : $this->percentage($agg['value'], $periodTarget);
 
             $rows[] = [
                 'target'        => $t,
@@ -281,6 +300,8 @@ class SakipService
                 'target_year'   => $targetYr,
                 'target_period' => $periodTarget,
                 'realization'   => $agg['value'],
+                'numerator'     => $agg['numerator'] ?? null,
+                'denominator'   => $agg['denominator'] ?? null,
                 'reported'      => $agg['count'],
                 'months'        => $agg['months'],
                 'percentage'    => $pct,

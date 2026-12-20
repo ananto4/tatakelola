@@ -23,8 +23,14 @@ $statusMap = [
 $st = (string) ($a['status'] ?? 'draft');
 [$badgeCls, $badgeLbl] = $statusMap[$st] ?? ['badge-warning', $st];
 $editable = in_array($st, ['draft', 'correction'], true);
+$isRatio  = (string) ($t['aggregation_snapshot'] ?? '') === 'ratio';
 $pct = null;
-if (($a['target_month_snapshot'] ?? null) !== null && ($a['realization_value'] ?? null) !== null) {
+if ($isRatio) {
+    // Rasio bulanan: pembilang / penyebut × 100 (bukan % terhadap target).
+    if (($a['component_value'] ?? null) !== null && ($a['realization_value'] ?? null) !== null && (float) $a['realization_value'] > 0) {
+        $pct = (float) $a['component_value'] / (float) $a['realization_value'] * 100;
+    }
+} elseif (($a['target_month_snapshot'] ?? null) !== null && ($a['realization_value'] ?? null) !== null) {
     $pct = $svc->percentage((float) $a['realization_value'], (float) $a['target_month_snapshot']);
 }
 ?>
@@ -52,8 +58,8 @@ if (($a['target_month_snapshot'] ?? null) !== null && ($a['realization_value'] ?
     </div>
 
     <dl style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.75rem 1.5rem;margin:1rem 0 0;font-size:0.92rem;">
-        <div><dt style="color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;letter-spacing:.04em;">Target Bulan Ini</dt><dd style="margin:0.15rem 0 0;"><strong><?= esc($svc->fmt(isset($a['target_month_snapshot']) ? (float) $a['target_month_snapshot'] : null)) ?></strong> <?= esc((string) $t['unit_snapshot']) ?></dd></div>
-        <div><dt style="color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;letter-spacing:.04em;">Realisasi</dt><dd style="margin:0.15rem 0 0;"><strong><?= esc($svc->fmt(isset($a['realization_value']) ? (float) $a['realization_value'] : null)) ?></strong> <?= esc((string) $t['unit_snapshot']) ?><?php if ($pct !== null): ?> (<?= esc(number_format($pct, 1, ',', '.')) ?>%)<?php endif; ?></dd></div>
+        <div><dt style="color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;letter-spacing:.04em;"><?= $isRatio ? 'Ambang Tahunan' : 'Target Bulan Ini' ?></dt><dd style="margin:0.15rem 0 0;"><strong><?= $isRatio ? esc(number_format((float) ($t['target_year'] ?? 0), 1, ',', '.')) . '%' : esc($svc->fmt(isset($a['target_month_snapshot']) ? (float) $a['target_month_snapshot'] : null)) ?></strong><?= $isRatio ? '' : ' ' . esc((string) $t['unit_snapshot']) ?></dd></div>
+        <div><dt style="color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;letter-spacing:.04em;">Realisasi</dt><dd style="margin:0.15rem 0 0;"><?php if ($isRatio): ?><strong><?= esc($svc->fmt(isset($a['component_value']) ? (float) $a['component_value'] : null)) ?> / <?= esc($svc->fmt(isset($a['realization_value']) ? (float) $a['realization_value'] : null)) ?></strong><div style="font-size:0.82rem;color:var(--text-muted);">pembilang / penyebut<?= $pct !== null ? ' = ' . esc(number_format($pct, 1, ',', '.')) . '%' : '' ?></div><?php else: ?><strong><?= esc($svc->fmt(isset($a['realization_value']) ? (float) $a['realization_value'] : null)) ?></strong> <?= esc((string) $t['unit_snapshot']) ?><?php if ($pct !== null): ?> (<?= esc(number_format($pct, 1, ',', '.')) ?>%)<?php endif; ?><?php endif; ?></dd></div>
         <div><dt style="color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;letter-spacing:.04em;">Diisi oleh</dt><dd style="margin:0.15rem 0 0;"><?= esc((string) ($a['submitted_by_name'] ?? '-')) ?><?php if (! empty($a['submitted_at'])): ?><div style="font-size:0.82rem;color:var(--text-muted);"><?= esc((string) $a['submitted_at']) ?></div><?php endif; ?></dd></div>
         <div><dt style="color:var(--text-muted);font-size:0.78rem;text-transform:uppercase;letter-spacing:.04em;">Diverifikasi oleh</dt><dd style="margin:0.15rem 0 0;"><?= esc((string) ($a['verified_by_name'] ?? '-')) ?><?php if (! empty($a['verified_at'])): ?><div style="font-size:0.82rem;color:var(--text-muted);"><?= esc((string) $a['verified_at']) ?></div><?php endif; ?></dd></div>
     </dl>
@@ -83,9 +89,15 @@ if (($a['target_month_snapshot'] ?? null) !== null && ($a['realization_value'] ?
         <input type="hidden" name="period_month" value="<?= (int) $a['period_month'] ?>">
         <div class="flex wrap gap-2" style="align-items: end;">
             <div style="flex: 0 1 200px;">
-                <label class="form-label" style="display:block;margin-bottom:.3rem;">Nilai Realisasi (<?= esc((string) $t['unit_snapshot']) ?>)</label>
+                <label class="form-label" style="display:block;margin-bottom:.3rem;"><?= $isRatio ? 'Penyebut (nilai utama)' : 'Nilai Realisasi' ?> (<?= esc((string) $t['unit_snapshot']) ?>)</label>
                 <input class="form-control" name="realization_value" value="<?= esc((string) ($a['realization_value'] ?? ''), 'attr') ?>" required>
             </div>
+            <?php if ($isRatio): ?>
+            <div style="flex: 0 1 200px;">
+                <label class="form-label" style="display:block;margin-bottom:.3rem;">Pembilang (komponen)</label>
+                <input class="form-control" name="component_value" value="<?= esc((string) ($a['component_value'] ?? ''), 'attr') ?>" required>
+            </div>
+            <?php endif; ?>
             <div style="flex: 1 1 320px;">
                 <label class="form-label" style="display:block;margin-bottom:.3rem;">Penjelasan / Kendala</label>
                 <input class="form-control" name="realization_note" value="<?= esc((string) ($a['realization_note'] ?? ''), 'attr') ?>" placeholder="Wajib terutama bila di bawah target">
