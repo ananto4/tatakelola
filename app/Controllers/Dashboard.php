@@ -6,6 +6,7 @@ use App\Libraries\AttendanceService;
 use App\Libraries\CalendarEventService;
 use App\Libraries\VersionCheck;
 use App\Models\AnnualLeaveBalanceModel;
+use App\Models\TikItemModel;
 use CodeIgniter\Controller;
 use Config\Database;
 use Throwable;
@@ -349,6 +350,24 @@ class Dashboard extends Controller
                     'label' => 'Laporan wajib dekat tenggat / jatuh tempo',
                     'count' => $reportDue,
                     'url'   => site_url('panel/laporan'),
+                ];
+            }
+        }
+
+        // Lisensi/kontrak TI: item aktif dengan masa berlaku ≤30 hari atau
+        // lampau — semua pemegang tik.view/tik.manage (baca; feed pengingat).
+        if (can('tik.view', 'tik.manage')) {
+            $tikSoon = date('Y-m-d', strtotime('+' . TikItemModel::EXPIRY_WARN_DAYS . ' days'));
+            $tikDue  = (int) $db->table('tik_items')
+                ->where('valid_until IS NOT NULL', null, false)
+                ->where('valid_until <=', $tikSoon)
+                ->where('status', TikItemModel::STATUS_AKTIF)
+                ->countAllResults();
+            if ($tikDue > 0) {
+                $actionSources['tiks'] = [
+                    'label' => 'Lisensi/kontrak TI dekat kedaluwarsa / lampau',
+                    'count' => $tikDue,
+                    'url'   => site_url('panel/tik?expiry=dekat'),
                 ];
             }
         }
