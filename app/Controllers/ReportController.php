@@ -472,15 +472,18 @@ class ReportController extends Controller
 
     private function findShowable(int $id): array
     {
-        $register = (new ReportRegisterModel())
+        // Raw builder dengan alias eksplisit (pola index) — Model->join()+alias
+        // tidak resolves karena FROM model memakai nama tabel tanpa alias.
+        $row = Database::connect()->table('report_registers r')
             ->select('r.*, e.full_name AS assigned_name')
             ->join('employees e', 'e.id = r.assigned_employee_id', 'left')
-            ->find($id);
-        if (! $register) {
+            ->where('r.id', $id)
+            ->get()->getRowArray();
+        if ($row === null) {
             throw PageNotFoundException::forPageNotFound('Register laporan tidak ditemukan.');
         }
 
-        return $register;
+        return $row;
     }
 
     /** Nama penanggung jawab untuk tampilan (null → null, aman untuk model tanpajoin). */
