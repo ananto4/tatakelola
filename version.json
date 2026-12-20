@@ -1,7 +1,29 @@
 {
-    "build": 106,
-    "name": "1.0.105",
+    "build": 107,
+    "name": "1.0.106",
     "releases": [
+        {
+            "build": 107,
+            "name": "1.0.106",
+            "version": "2026-12-20",
+            "notes": "Update printout word modul bmn",
+            "files": [
+                "README.md",
+                "app/Config/Routes.php",
+                "app/Controllers/BmnController.php",
+                "app/Controllers/BmnTemplateController.php",
+                "app/Database/Migrations/2026-12-19-000074_CreateBmnDocTemplateTables.php",
+                "app/Libraries/BmnDocumentDocx.php",
+                "app/Libraries/BmnTemplateService.php",
+                "app/Libraries/DocumentTemplateDocxRenderer.php",
+                "app/Models/BmnAssignmentModel.php",
+                "app/Models/BmnDocTemplateModel.php",
+                "app/Models/BmnDocTemplateVersionModel.php",
+                "app/Views/panel/bmn/index.php",
+                "app/Views/panel/bmn/show.php",
+                "app/Views/panel/bmn/templates/index.php"
+            ]
+        },
         {
             "build": 106,
             "name": "1.0.105",
@@ -2420,5 +2442,5 @@
             ]
         }
     ],
-    "version": "2026-12-19"
+    "version": "2026-12-20"
 }
