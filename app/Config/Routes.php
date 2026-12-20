@@ -143,6 +143,18 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('templates/nonaktif/(:alpha)', 'RenjaTemplateController::deactivate/$1');
         $routes->get('templates/unduh/(:num)', 'RenjaTemplateController::download/$1');
     });
+    // Daftar Aplikasi & Infrastruktur TI — inventaris tanpa approval; baca untuk
+    // semua pegawai (tik.view), kelola khusus tik.manage (dicek ulang di controller).
+    $routes->group('tik', ['filter' => 'permission:tik.view,tik.manage'], static function ($routes) {
+        $routes->get('/', 'TikController::index');
+        $routes->get('tambah', 'TikController::create');
+        $routes->post('simpan', 'TikController::store');
+        // Ekspor statis sebelum (:num)/edit agar tidak tertukar.
+        $routes->get('ekspor/excel', 'TikController::exportExcel');
+        $routes->get('(:num)/edit', 'TikController::edit/$1');
+        $routes->post('(:num)/update', 'TikController::update/$1');
+        $routes->post('(:num)/hapus', 'TikController::delete/$1');
+    });
     // Penomoran Dokumen — fondasi pola/segmen/counter; tanpa approval.
     $routes->group('penomoran', ['filter' => 'permission:number.manage'], static function ($routes) {
         $routes->get('/', 'DocumentNumberController::index');
