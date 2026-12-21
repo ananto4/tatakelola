@@ -48,12 +48,12 @@ class BendaharaController extends Controller
         $activeLoans     = (int) $db->table('bendahara_loans')->where('status', 'aktif')->countAllResults();
         $incomeThisMonth = (float) ($db->table('bendahara_employee_incomes')
             ->where('period_year', $year)->where('period_month', $month)
-            ->selectSum('amount', 'total')->get()->getRow()['total'] ?? 0);
+            ->selectSum('amount', 'total')->get()->getRow()->total ?? 0);
         $dueThisMonth = (float) ($db->table('bendahara_loan_installments i')
             ->join('bendahara_loans l', 'l.id = i.loan_id', 'inner')
             ->where('i.due_year', $year)->where('i.due_month', $month)
             ->whereIn('i.status', BendaharaLoanInstallmentModel::UNPAID_STATUSES)
-            ->selectSum('i.amount', 'total')->get()->getRow()['total'] ?? 0);
+            ->selectSum('i.amount', 'total')->get()->getRow()->total ?? 0);
         $undueCount = (int) $db->table('bendahara_loan_installments')
             ->where('due_year', $year)->where('due_month', $month)
             ->where('status', 'jatuh_tempo')
