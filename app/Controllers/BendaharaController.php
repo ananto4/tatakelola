@@ -35,8 +35,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $db     = Database::connect();
@@ -99,7 +100,7 @@ class BendaharaController extends Controller
             $incomeByPeriod[$key]['year']  = (int) $r['period_year'];
             $incomeByPeriod[$key]['month'] = (int) $r['period_month'];
             $incomeByPeriod[$key]['items'][] = $r;
-            $incomeByPeriod[$key]['total'] += (float) $r['amount'];
+            $incomeByPeriod[$key]['total'] = ($incomeByPeriod[$key]['total'] ?? 0.0) + (float) $r['amount'];
         }
 
         // Pinjaman + jadwal + progres.
@@ -161,14 +162,15 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $db = Database::connect();
         $types = $db->table('bendahara_income_types')->orderBy('sort_order', 'ASC')->orderBy('name', 'ASC')->get()->getResultArray();
         $usage = [];
-        foreach ($db->table('bendahara_employee_incomes')->select('income_type_id')->selectCount('id AS cnt', 'cnt')->groupBy('income_type_id')->get()->getResultArray() as $u) {
+        foreach ($db->table('bendahara_employee_incomes')->select('income_type_id')->selectCount('*', 'cnt')->groupBy('income_type_id')->get()->getResultArray() as $u) {
             $usage[(int) $u['income_type_id']] = (int) $u['cnt'];
         }
 
@@ -185,8 +187,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $name  = trim((string) ($this->request->getPost('name') ?? ''));
@@ -218,8 +221,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $type = (new BendaharaIncomeTypeModel())->find($id);
@@ -251,8 +255,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $type = (new BendaharaIncomeTypeModel())->find($id);
@@ -272,8 +277,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $type = (new BendaharaIncomeTypeModel())->find($id);
@@ -301,8 +307,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $year  = (int) ($this->request->getGet('year') ?: (int) date('Y'));
@@ -346,8 +353,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $year  = (int) ($this->request->getPost('period_year') ?? 0);
@@ -422,8 +430,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $year  = (int) ($this->request->getPost('period_year') ?? 0);
@@ -482,8 +491,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $db     = Database::connect();
@@ -514,7 +524,7 @@ class BendaharaController extends Controller
             $ids = implode(',', array_map(static fn ($l) => (int) $l['id'], $loans));
             foreach ($db->table('bendahara_loan_installments')
                 ->select('loan_id')
-                ->selectCount('id', 'cnt')
+                ->selectCount('*', 'cnt')
                 ->selectSum('amount', 'total')
                 ->where("loan_id IN ({$ids})")
                 ->whereIn('status', ['terpotong', 'dilunasi'])
@@ -539,8 +549,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $employees = Database::connect()->table('employees')
@@ -564,8 +575,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $employeeId   = (int) ($this->request->getPost('employee_id') ?? 0);
@@ -595,7 +607,7 @@ class BendaharaController extends Controller
         if ($startYear < 2000 || $startYear > 2100 || $startMonth < 1 || $startMonth > 12) {
             return redirect()->to($back)->with('error', 'Bulan mulai cicilan tidak valid.');
         }
-        $employee = Database::connect()->table('employees')->where('id', $employeeId)->where('is_active', 1)->getRowArray();
+        $employee = Database::connect()->table('employees')->where('id', $employeeId)->where('is_active', 1)->get()->getRowArray();
         if (! $employee) {
             return redirect()->to($back)->with('error', 'Pegawai tidak ditemukan / tidak aktif.');
         }
@@ -675,8 +687,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $loan = $this->findLoan($id);
@@ -685,7 +698,7 @@ class BendaharaController extends Controller
         }
 
         $db = Database::connect();
-        $employee = $db->table('employees')->where('id', (int) $loan['employee_id'])->getRowArray();
+        $employee = $db->table('employees')->where('id', (int) $loan['employee_id'])->get()->getRowArray();
         $installments = $db->table('bendahara_loan_installments')
             ->where('loan_id', $id)
             ->orderBy('installment_number', 'ASC')
@@ -718,8 +731,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $loan = $this->findLoan($id);
@@ -771,8 +785,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $loan = $this->findLoan($id);
@@ -805,8 +820,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $ins = $this->findInstallment($installmentId);
@@ -843,8 +859,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $ins = $this->findInstallment($installmentId);
@@ -901,8 +918,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $ins = $this->findInstallment($installmentId);
@@ -934,8 +952,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $year  = (int) ($this->request->getGet('year') ?: (int) date('Y'));
@@ -965,7 +984,7 @@ class BendaharaController extends Controller
             ->whereIn('status', ['jatuh_tempo', 'terpotong'])
             ->select('loan_id')
             ->selectSum('amount', 'total')
-            ->selectCount('id', 'cnt')
+            ->selectCount('*', 'cnt')
             ->groupBy('loan_id')
             ->get()->getResultArray() as $r) {
             $due[(int) $r['loan_id']] = ['total' => (float) $r['total'], 'cnt' => (int) $r['cnt']];
@@ -1028,8 +1047,9 @@ class BendaharaController extends Controller
     {
         helper(['url']);
 
-        if (! $this->requireManage()) {
-            return null;
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
         }
 
         $year  = (int) ($this->request->getPost('period_year') ?? 0);
@@ -1038,7 +1058,20 @@ class BendaharaController extends Controller
             return redirect()->back()->with('error', 'Tahun/bulan tidak valid.');
         }
 
-        $count = (new BendaharaLoanInstallmentModel())
+        // Hitung dulu lewat builder (Model::update versi CI4 ini mengembalikan
+        // bool, bukan jumlah baris terdampak).
+        $count = (int) Database::connect()->table('bendahara_loan_installments')
+            ->where('due_year', $year)
+            ->where('due_month', $month)
+            ->where('status', 'jatuh_tempo')
+            ->countAllResults();
+
+        if ($count === 0) {
+            return redirect()->to(site_url('panel/bendahara/rekap?year=' . $year . '&month=' . $month))
+                ->with('error', 'Tidak ada angsuran jatuh tempo ' . $this->monthLabel($month) . ' ' . $year . ' yang belum terpotong.');
+        }
+
+        (new BendaharaLoanInstallmentModel())
             ->where('due_year', $year)
             ->where('due_month', $month)
             ->where('status', 'jatuh_tempo')
@@ -1061,13 +1094,13 @@ class BendaharaController extends Controller
      | Helper privat
      * ------------------------------------------------------------------ */
 
-    private function requireManage(): bool
+    /** Menolak non-bendahara: kembalikan respons redirect (null bila berhak). */
+    private function requireManage(): ?\CodeIgniter\HTTP\RedirectResponse
     {
-        if (! can('bendahara.manage')) {
-            redirect()->to(site_url('panel'))->with('error', 'Anda tidak berhak membuka halaman bendahara.');
-            return false;
+        if (can('bendahara.manage')) {
+            return null;
         }
-        return true;
+        return redirect()->to(site_url('panel'))->with('error', 'Anda tidak berhak membuka halaman bendahara.');
     }
 
     private function employeeId(): ?int
