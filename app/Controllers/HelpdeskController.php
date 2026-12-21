@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Libraries\AuditLog;
 use App\Libraries\Notifier;
+use App\Libraries\WaPushService;
 use App\Models\HelpdeskTicketModel;
 use App\Models\HelpdeskUpdateModel;
 use CodeIgniter\Controller;
@@ -260,6 +261,22 @@ class HelpdeskController extends Controller
                     $user > 0 ? $user : null,
                     ['helpdesk_ticket_id' => $id]
                 ));
+            }
+        }
+
+        // Push WhatsApp (Tahap 2): pemohon diberi tahu perubahan status
+        // tiket via WA bila nomornya terdaftar. WaPushService tidak
+        // melempar exception — kegagalan push tidak menggagalkan aktivitas.
+        $creatorUserId = (int) ($ticket['created_by'] ?? 0);
+        if ($creatorUserId > 0) {
+            $creatorRow   = Database::connect()->table('users')->select('employee_id')->where('id', $creatorUserId)->get()->getRowArray();
+            $creatorEmpId = (int) ($creatorRow['employee_id'] ?? 0);
+            if ($creatorEmpId > 0) {
+                WaPushService::sendToEmployee(
+                    $creatorEmpId,
+                    'Tiket ' . (string) $ticket['ticket_number'] . ' — ' . (string) $ticket['title']
+                        . ': status berubah ke ' . mb_strtolower((string) (HelpdeskTicketModel::STATUS_LABELS[$status] ?? $status)) . '.'
+                );
             }
         }
 

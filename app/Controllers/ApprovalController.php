@@ -6,6 +6,7 @@ use App\Libraries\AuditLog;
 use App\Libraries\Delegations;
 use App\Libraries\LeaveCalculator;
 use App\Libraries\Notifier;
+use App\Libraries\WaPushService;
 use App\Models\EmployeeModel;
 use App\Models\LeaveApprovalModel;
 use App\Models\LeaveRequestModel;
@@ -427,6 +428,10 @@ class ApprovalController extends Controller
                     $actorUserId,
                     $data
                 );
+
+                // Push WhatsApp (Tahap 2): pemohon via WA bila nomornya
+                // terdaftar (kanal tambahan; Notifier inbox/FCM tetap primer).
+                WaPushService::sendToEmployee($ownerEmpId, $body);
             }
         } catch (Throwable $e) {
             log_message('warning', 'Notifikasi approval gagal: ' . $e->getMessage());
