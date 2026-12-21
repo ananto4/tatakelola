@@ -1,7 +1,35 @@
 {
-    "build": 109,
-    "name": "1.0.108",
+    "build": 110,
+    "name": "1.0.109",
     "releases": [
+        {
+            "build": 110,
+            "name": "1.0.109",
+            "version": "2026-12-21",
+            "notes": "Penambahan modul potongan bendahara",
+            "files": [
+                "README.md",
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/BendaharaController.php",
+                "app/Controllers/Dashboard.php",
+                "app/Database/Migrations/2026-12-20-000085_CreateBendaharaTables.php",
+                "app/Models/BendaharaEmployeeIncomeModel.php",
+                "app/Models/BendaharaIncomeTypeModel.php",
+                "app/Models/BendaharaLoanInstallmentModel.php",
+                "app/Models/BendaharaLoanModel.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/bendahara/income_types.php",
+                "app/Views/panel/bendahara/incomes.php",
+                "app/Views/panel/bendahara/index.php",
+                "app/Views/panel/bendahara/loan_detail.php",
+                "app/Views/panel/bendahara/loan_form.php",
+                "app/Views/panel/bendahara/loans.php",
+                "app/Views/panel/bendahara/recap.php",
+                "app/Views/panel/bendahara/saya.php",
+                "app/Views/panel/dashboard.php"
+            ]
+        },
         {
             "build": 109,
             "name": "1.0.108",
@@ -2532,5 +2560,5 @@
             ]
         }
     ],
-    "version": "2026-12-20"
+    "version": "2026-12-21"
 }
