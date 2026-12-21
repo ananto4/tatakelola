@@ -1,7 +1,37 @@
 {
-    "build": 111,
-    "name": "1.0.110",
+    "build": 112,
+    "name": "1.0.111",
     "releases": [
+        {
+            "build": 112,
+            "name": "1.0.111",
+            "version": "2026-12-21",
+            "notes": "Penambahan modul whatsapp bot",
+            "files": [
+                "README.md",
+                "app/Config/Autoload.php",
+                "app/Config/Filters.php",
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/Api/Wa/WaApiController.php",
+                "app/Controllers/ApprovalController.php",
+                "app/Controllers/EmployeeController.php",
+                "app/Controllers/HelpdeskController.php",
+                "app/Controllers/WaSettingController.php",
+                "app/Database/Migrations/2026-12-21-000086_AddWhatsappNumberToEmployees.php",
+                "app/Database/Migrations/2026-12-21-000087_AddWaConversationTables.php",
+                "app/Database/Migrations/2026-12-21-000088_AddWaSettingsTable.php",
+                "app/Filters/WaAuth.php",
+                "app/Helpers/whatsapp_helper.php",
+                "app/Libraries/WaPushService.php",
+                "app/Libraries/WaSettingService.php",
+                "app/Models/EmployeeModel.php",
+                "app/Models/WaSettingModel.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/employees/form.php",
+                "app/Views/panel/whatsapp/settings.php"
+            ]
+        },
         {
             "build": 111,
             "name": "1.0.110",
