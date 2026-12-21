@@ -158,6 +158,16 @@ class EmployeeController extends Controller
                 ->with('errors', $this->validator->getErrors());
         }
 
+        $whatsappRaw    = trim((string) $this->request->getPost('whatsapp_number'));
+        $whatsappNumber = null;
+        if ($whatsappRaw !== '') {
+            $whatsappNumber = normalize_whatsapp_number($whatsappRaw);
+            if ($whatsappNumber === null) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'Nomor WhatsApp tidak valid. Gunakan format 08xx atau 628xx (10-15 digit).');
+            }
+        }
+
         $photoPath = $this->handlePhotoUpload();
         if ($photoPath === false) {
             return redirect()->back()->withInput()
@@ -194,6 +204,7 @@ class EmployeeController extends Controller
                 'photo_path'        => $photoPath,
                 'system_role'       => $systemRole,
                 'is_active'         => $this->request->getPost('is_active') ? 1 : 0,
+                'whatsapp_number'   => $whatsappNumber,
             ], true);
 
             if ($createAccount && $empId) {
@@ -292,6 +303,16 @@ class EmployeeController extends Controller
                 ->with('errors', $this->validator->getErrors());
         }
 
+        $whatsappRaw    = trim((string) $this->request->getPost('whatsapp_number'));
+        $whatsappNumber = null;
+        if ($whatsappRaw !== '') {
+            $whatsappNumber = normalize_whatsapp_number($whatsappRaw);
+            if ($whatsappNumber === null) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'Nomor WhatsApp tidak valid. Gunakan format 08xx atau 628xx (10-15 digit).');
+            }
+        }
+
         $newPhotoPath = $this->handlePhotoUpload($existing['photo_path'] ?? null);
         if ($newPhotoPath === false) {
             return redirect()->back()->withInput()
@@ -349,6 +370,7 @@ class EmployeeController extends Controller
                 'photo_path'        => $newPhotoPath,
                 'system_role'       => $systemRole,
                 'is_active'         => $isActive,
+                'whatsapp_number'   => $whatsappNumber,
             ]);
 
             if ($accountLocked) {

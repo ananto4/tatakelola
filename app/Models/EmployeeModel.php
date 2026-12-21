@@ -25,6 +25,7 @@ class EmployeeModel extends Model
         'photo_path',
         'system_role',
         'is_active',
+        'whatsapp_number',
     ];
 
     protected array $casts = [

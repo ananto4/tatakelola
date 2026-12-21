@@ -63,6 +63,12 @@ $val = static function (string $key, mixed $default = '') use ($emp): string {
                 <label class="form-label" for="rank_grade">Pangkat / Golongan Ruang</label>
                 <input class="form-control" id="rank_grade" name="rank_grade" type="text" value="<?= $val('rank_grade') ?>" placeholder="Contoh: Penata / III/c">
             </div>
+
+            <div class="form-group">
+                <label class="form-label" for="whatsapp_number">Nomor WhatsApp (terdaftar bot)</label>
+                <input class="form-control" id="whatsapp_number" name="whatsapp_number" type="text" value="<?= $val('whatsapp_number') ?>" placeholder="Contoh: 081234567890" inputmode="numeric" autocomplete="tel">
+                <small style="color:var(--text-muted);font-size:0.75rem;">Dinormalisasi otomatis ke 628xxxx. Kosong = belum terdaftar di bot WhatsApp.</small>
+            </div>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem;">
