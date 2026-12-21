@@ -39,6 +39,7 @@ class Filters extends BaseFilters
         'role'          => \App\Filters\RoleFilter::class,
         'permission'    => \App\Filters\PermissionFilter::class,
         'agentauth'     => \App\Filters\AgentAuth::class,
+        'waauth'        => \App\Filters\WaAuth::class,
         'csrfheader'    => \App\Filters\CsrfTokenHeaderFilter::class,
     ];
 
@@ -81,7 +82,7 @@ class Filters extends BaseFilters
             'installgate',
             // 'honeypot',
             // API internal agent: autentikasi Bearer token, tanpa CSRF/sesi browser.
-            'csrf' => ['except' => ['api/v1/agent', 'api/v1/agent/*']],
+            'csrf' => ['except' => ['api/v1/agent', 'api/v1/agent/*', 'api/v1/wa', 'api/v1/wa/*']],
             // 'invalidchars',
         ],
         'after' => [

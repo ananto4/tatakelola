@@ -728,6 +728,15 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
 });
 
 // --------------------------------------------------------------------
+// API WhatsApp bot (whatsapp-client-2) — identifikasi + menu + cek data.
+// Auth: Bearer Token via filter 'waauth' (bukan session/CSRF browser).
+// Token diatur di .env: wa.api.token. Stateless: 1 pesan = 1 request.
+// --------------------------------------------------------------------
+$routes->group('api/v1/wa', ['filter' => 'waauth'], static function ($routes) {
+    $routes->post('message', 'Api\Wa\WaApiController::message');
+});
+
+// --------------------------------------------------------------------
 // API Internal untuk Hermes Agent (jaringan internal Docker)
 // Auth: Bearer Token via filter 'agentauth' (bukan session/CSRF browser).
 // Token diatur di .env: agent.api.token.
