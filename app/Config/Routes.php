@@ -456,6 +456,36 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->get('rekap.csv', 'SakipController::recapCsv');
     });
 
+    // Potongan Bendahara — penghasilan & cicilan/pinjaman pegawai.
+    // Filter permission:bendahara.manage,bendahara.view (OR); halaman
+    // "saya" & aksi.manage dicek ulang kepemilikan/wewenang di controller.
+    $routes->group('bendahara', ['filter' => 'permission:bendahara.manage,bendahara.view'], static function ($routes) {
+        $routes->get('/', 'BendaharaController::index');
+        $routes->get('saya', 'BendaharaController::saya');
+        // Katalog tipe penghasilan custom + isian bulanan (bendahara.manage).
+        $routes->get('tipe-penghasilan', 'BendaharaController::incomeTypes');
+        $routes->post('tipe-penghasilan/simpan', 'BendaharaController::storeIncomeType');
+        $routes->post('tipe-penghasilan/(:num)/update', 'BendaharaController::updateIncomeType/$1');
+        $routes->post('tipe-penghasilan/(:num)/toggle', 'BendaharaController::toggleIncomeType/$1');
+        $routes->post('tipe-penghasilan/(:num)/hapus', 'BendaharaController::deleteIncomeType/$1');
+        $routes->get('penghasilan', 'BendaharaController::incomes');
+        $routes->post('penghasilan/simpan', 'BendaharaController::storeIncomes');
+        $routes->post('penghasilan/salin', 'BendaharaController::copyIncomes');
+        // Pinjaman & angsuran (literal 'buat' sebelum wildcard (:num)).
+        $routes->get('cicilan', 'BendaharaController::loans');
+        $routes->get('cicilan/buat', 'BendaharaController::loanForm');
+        $routes->post('cicilan/simpan', 'BendaharaController::storeLoan');
+        $routes->get('cicilan/(:num)', 'BendaharaController::loanShow/$1');
+        $routes->post('cicilan/(:num)/lunasi', 'BendaharaController::payOffLoan/$1');
+        $routes->post('cicilan/(:num)/hapus', 'BendaharaController::deleteLoan/$1');
+        $routes->post('angsuran/(:num)/potong', 'BendaharaController::markDeducted/$1');
+        $routes->post('angsuran/(:num)/tangguh', 'BendaharaController::postponeInstallment/$1');
+        $routes->post('angsuran/(:num)/batal-tangguh', 'BendaharaController::undoPostpone/$1');
+        // Rekap bulanan (penghasilan − angsuran jatuh tempo = net).
+        $routes->get('rekap', 'BendaharaController::recap');
+        $routes->post('rekap/potong-semua', 'BendaharaController::recapDeductAll');
+    });
+
     // Buku Tamu — petugas (guestbook.manage) + pegawai (guestbook.view).
     // Antrean/proses/aktivasi/QR/tujuan/pengaturan khusus petugas
     // (dicek ulang di controller); konfirmasi khusus pegawai yang ditemui.

@@ -413,6 +413,31 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                 </div>
             <?php endif; ?>
             
+            <?php if (can('bendahara.manage', 'bendahara.view')): ?>
+                <?php
+                $bendaharaKeys = ['bendahara', 'bendahara_saya', 'bendahara_types', 'bendahara_incomes', 'bendahara_loans', 'bendahara_recap'];
+                $bendaharaOpen = $hasActiveChild($bendaharaKeys);
+                ?>
+                <div class="nav-dropdown <?= $bendaharaOpen ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $bendaharaOpen ? 'true' : 'false' ?>">
+                        <span class="sidebar-group" style="margin:0; padding:0;">Bendahara</span>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu Bendahara">
+                            <?= $menuLink('bendahara_saya', site_url('panel/bendahara/saya'), 'Potongan Saya') ?>
+                            <?php if (can('bendahara.manage')): ?>
+                                <?= $menuLink('bendahara', site_url('panel/bendahara'), 'Ringkasan Bendahara') ?>
+                                <?= $menuLink('bendahara_types', site_url('panel/bendahara/tipe-penghasilan'), 'Tipe Penghasilan') ?>
+                                <?= $menuLink('bendahara_incomes', site_url('panel/bendahara/penghasilan'), 'Isian Penghasilan') ?>
+                                <?= $menuLink('bendahara_loans', site_url('panel/bendahara/cicilan'), 'Cicilan & Pinjaman') ?>
+                                <?= $menuLink('bendahara_recap', site_url('panel/bendahara/rekap'), 'Rekap Bulanan') ?>
+                            <?php endif; ?>
+                        </nav>
+                    </div>
+                </div>
+            <?php endif; ?>
+            
             <?php if (can('analisis.jabatan', 'beban_kerja')): ?>
                 <?php
                 $anjabKeys = ['anjab', 'abk'];
