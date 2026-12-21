@@ -438,6 +438,24 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                 </div>
             <?php endif; ?>
             
+            <?php if (can('wa.manage')): ?>
+                <?php
+                $waKeys = ['whatsapp'];
+                $waOpen = $hasActiveChild($waKeys);
+                ?>
+                <div class="nav-dropdown <?= $waOpen ? 'is-open has-active' : '' ?>">
+                    <button class="nav-dropdown-toggle" type="button" aria-expanded="<?= $waOpen ? 'true' : 'false' ?>">
+                        <span class="sidebar-group" style="margin:0; padding:0;">WhatsApp</span>
+                        <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <div class="nav-dropdown-panel">
+                        <nav class="sidebar-nav" aria-label="Menu WhatsApp">
+                            <?= $menuLink('whatsapp', site_url('panel/whatsapp'), 'Pengaturan WhatsApp') ?>
+                        </nav>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <?php if (can('analisis.jabatan', 'beban_kerja')): ?>
                 <?php
                 $anjabKeys = ['anjab', 'abk'];

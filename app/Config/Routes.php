@@ -486,6 +486,14 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('rekap/potong-semua', 'BendaharaController::recapDeductAll');
     });
 
+    // Pengaturan Integrasi WhatsApp — admin saja (wa.manage): toggle master,
+    // URL API kustom, provider, nomor uji, dan riwayat push keluar.
+    $routes->group('whatsapp', ['filter' => 'permission:wa.manage'], static function ($routes) {
+        $routes->get('/', 'WaSettingController::index');
+        $routes->post('simpan', 'WaSettingController::update');
+        $routes->post('uji', 'WaSettingController::test');
+    });
+
     // Buku Tamu — petugas (guestbook.manage) + pegawai (guestbook.view).
     // Antrean/proses/aktivasi/QR/tujuan/pengaturan khusus petugas
     // (dicek ulang di controller); konfirmasi khusus pegawai yang ditemui.

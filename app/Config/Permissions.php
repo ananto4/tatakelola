@@ -81,6 +81,7 @@ class Permissions extends BaseConfig
         'helpdesk.request'           => ['module' => 'Helpdesk TI', 'label' => 'Membuat tiket helpdesk/insiden TI dan melihat tiket miliknya sendiri', 'roles' => ['employee', 'hr_verifier', 'approver']],
         'bendahara.manage'           => ['module' => 'Bendahara', 'label' => 'Mengelola penghasilan & cicilan/pinjaman pegawai: tipe penghasilan, isian bulanan, pinjaman, penangguhan angsuran, dan pelunasan (tanpa approval berjenjang)', 'roles' => ['hr_verifier']],
         'bendahara.view'             => ['module' => 'Bendahara', 'label' => 'Melihat penghasilan dan cicilan/pinjaman miliknya sendiri', 'roles' => ['employee', 'hr_verifier', 'approver']],
+        'wa.manage'                  => ['module' => 'WhatsApp', 'label' => 'Mengelola integrasi WhatsApp: mengaktifkan/nonaktifkan modul, URL API kustom, provider, nomor uji, dan riwayat push keluar (admin saja)', 'roles' => []],
 
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],

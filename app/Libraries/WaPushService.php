@@ -8,9 +8,11 @@ use Throwable;
 /**
  * Push WhatsApp keluar — aplikasi -> bot wa-client (whatsapp-client-2).
  *
- * Mengirim pesan lewat endpoint bot POST /api/whatsapp/send1
- * {number, message} dengan Bearer token (env wa.bot.token; URL base
- * env wa.bot.url). Setiap upaya dicatat ke wa_push_log.
+ * Mengirim pesan lewat endpoint bot POST /api/whatsapp/send1 {number, message}
+ * dengan Bearer token. Master toggle & URL API dibaca dari panel
+ * (WaSettingService, tabel wa_settings); token Bearer SELALU dari env
+ * wa.bot.token (kredensial tidak disimpan di DB). Setiap upaya dicatat ke
+ * wa_push_log.
  *
  * Pustaka ini TIDAK melempar exception: kegagalan push tidak boleh
  * menggagalkan aktivitas utama (Notifier inbox/FCM tetap kanal primer;
@@ -19,7 +21,7 @@ use Throwable;
 class WaPushService
 {
     /**
-     * Kirim pesan WA ke pegawai — hanya bila nomor WhatsApp-nya terdaftar
+     * Kirim pesan WA ke pegawai — hanya bila modul aktif, nomornya terdaftar,
      * dan pegawai aktif.
      *
      * @return array{ok: bool, status: string, detail: string}
@@ -46,18 +48,57 @@ class WaPushService
     }
 
     /**
+     * Kirim pesan WA ke nomor polos — mis. tombol "Kirim Pesan Uji" di panel.
+     * Nomor dinormalisasi; tetap menghormati master toggle + konfigurasi.
+     *
+     * @return array{ok: bool, status: string, detail: string}
+     */
+    public static function sendToPhone(string $phone, string $message): array
+    {
+        helper('whatsapp');
+
+        $normalized = normalize_whatsapp_number($phone);
+        if ($normalized === null || trim($message) === '') {
+            return ['ok' => false, 'status' => 'skipped', 'detail' => 'nomor/pesan tidak valid'];
+        }
+
+        return self::dispatch($normalized, $message, null);
+    }
+
+    /**
      * @return array{ok: bool, status: string, detail: string}
      */
     private static function dispatch(string $phone, string $message, ?int $employeeId): array
     {
-        $url   = rtrim((string) env('wa.bot.url', ''), '/');
+        // Master toggle modul (panel) — mati = push dilewati. Toggle ini
+        // mengontrol push keluar maupun endpoint chat masuk (WaApiController).
+        if (! WaSettingService::isEnabled()) {
+            self::log($employeeId, $phone, $message, false, null, 'modul whatsapp nonaktif');
+
+            return ['ok' => false, 'status' => 'skipped', 'detail' => 'modul whatsapp nonaktif'];
+        }
+
+        // Provider: saat ini hanya 'bot' (wa-client send1) yang diimplementasi.
+        $provider = WaSettingService::provider();
+        if ($provider !== 'bot') {
+            self::log($employeeId, $phone, $message, false, null, 'provider belum didukung: ' . $provider);
+
+            return ['ok' => false, 'status' => 'skipped', 'detail' => 'provider ' . $provider . ' belum didukung'];
+        }
+
+        // URL: DB (panel) bila terisi, jika tidak fallback env wa.bot.url.
+        $url   = WaSettingService::apiUrl();
         $token = trim((string) env('wa.bot.token', ''));
 
         if ($url === '' || $token === '') {
-            self::log($employeeId, $phone, $message, false, null, 'wa.bot.url/wa.bot.token belum dikonfigurasi');
+            self::log($employeeId, $phone, $message, false, null, 'konfigurasi url/token WA belum lengkap');
 
-            return ['ok' => false, 'status' => 'skipped', 'detail' => 'konfigurasi wa.bot belum lengkap'];
+            return ['ok' => false, 'status' => 'skipped', 'detail' => 'konfigurasi url/token WA belum lengkap'];
         }
+
+        // Skema auth dipisah ke variabel: spasi wajib antara "Bearer" dan token
+        // (format standar), dan perakitan ini aman terhadap edit file afterward.
+        $scheme = 'Bearer';
 
         try {
             $ch = curl_init($url . '/api/whatsapp/send1');
@@ -66,7 +107,7 @@ class WaPushService
                 CURLOPT_POSTFIELDS     => json_encode(['number' => $phone, 'message' => $message], JSON_UNESCAPED_UNICODE),
                 CURLOPT_HTTPHEADER     => [
                     'Content-Type: application/json',
-                    'Authorization: Bearer' . $token,
+                    'Authorization: ' . $scheme . ' ' . $token,
                 ],
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT        => 8,

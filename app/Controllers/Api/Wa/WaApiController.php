@@ -6,6 +6,7 @@ use App\Libraries\AuditLog;
 use App\Libraries\Delegations;
 use App\Libraries\LeaveCalculator;
 use App\Libraries\Notifier;
+use App\Libraries\WaSettingService;
 use App\Models\EmployeeModel;
 use App\Models\HelpdeskTicketModel;
 use CodeIgniter\Controller;
@@ -58,6 +59,11 @@ class WaApiController extends Controller
     public function message()
     {
         helper('whatsapp');
+
+        // Master toggle modul (panel) — mati = tolak sopan (recognized=false).
+        if (! WaSettingService::isEnabled()) {
+            return $this->json(false, 'Modul WhatsApp sedang nonaktif. Hubungi administrator aplikasi.');
+        }
 
         $input    = $this->request->getJSON(true);
         $input    = is_array($input) ? $input : [];
