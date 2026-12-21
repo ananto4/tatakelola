@@ -447,6 +447,23 @@ class Dashboard extends Controller
             }
         }
 
+        // Bendahara: angsuran jatuh tempo bulan berjalan yang belum terpotong
+        // — khusus bendahara (bendahara.manage); feed pengingat rekap bulanan.
+        if (can('bendahara.manage')) {
+            $bdUndue = (int) $db->table('bendahara_loan_installments')
+                ->where('due_year', (int) date('Y'))
+                ->where('due_month', (int) date('n'))
+                ->where('status', 'jatuh_tempo')
+                ->countAllResults();
+            if ($bdUndue > 0) {
+                $actionSources['bendahara'] = [
+                    'label' => 'Angsuran jatuh tempo bulan ini belum terpotong',
+                    'count' => $bdUndue,
+                    'url'   => site_url('panel/bendahara/rekap'),
+                ];
+            }
+        }
+
         // Notifikasi belum dibaca milik pengguna ini.
         $notifUnread = unread_notifications_count();
         if ($notifUnread > 0) {
@@ -459,6 +476,58 @@ class Dashboard extends Controller
 
         foreach ($actionSources as $src) {
             $actionItems[] = $src;
+        }
+
+        // Widget "Cicilan & Potongan Saya" — pegawai dengan pinjaman aktif
+        // (kreditur, progres angsuran, potongan bulan ini, sisa). Tanpa
+        // pinjaman aktif widget tidak tampil.
+        $bendaharaSummary = ['has_loans' => false, 'loans' => []];
+        if ($employeeId) {
+            $bdLoans = $db->table('bendahara_loans')
+                ->where('employee_id', (int) $employeeId)
+                ->where('status', 'aktif')
+                ->orderBy('start_year', 'DESC')
+                ->orderBy('start_month', 'DESC')
+                ->get()->getResultArray();
+            if ($bdLoans !== []) {
+                $bdLoanIds = implode(',', array_map(static fn ($l) => (int) $l['id'], $bdLoans));
+                $bdIns = $db->table('bendahara_loan_installments')
+                    ->where("loan_id IN ({$bdLoanIds})")
+                    ->get()->getResultArray();
+                $byLoan = [];
+                foreach ($bdIns as $i) {
+                    $byLoan[(int) $i['loan_id']][] = $i;
+                }
+                $nowY = (int) date('Y');
+                $nowM = (int) date('n');
+                $loansOut = [];
+                foreach ($bdLoans as $l) {
+                    $lid = (int) $l['id'];
+                    $paid = 0; $deduct = 0.0; $remaining = 0.0;
+                    foreach ($byLoan[$lid] ?? [] as $i) {
+                        $st = (string) $i['status'];
+                        if (in_array($st, ['terpotong', 'dilunasi'], true)) {
+                            $paid++;
+                        }
+                        if (in_array($st, ['jatuh_tempo', 'ditangguh'], true)) {
+                            $remaining += (float) $i['amount'];
+                        }
+                        if ((int) $i['due_year'] === $nowY && (int) $i['due_month'] === $nowM
+                            && in_array($st, ['jatuh_tempo', 'terpotong'], true)) {
+                            $deduct += (float) $i['amount'];
+                        }
+                    }
+                    $loansOut[] = [
+                        'loan_number'       => (string) $l['loan_number'],
+                        'creditor_name'     => (string) $l['creditor_name'],
+                        'installment_count' => (int) $l['installment_count'],
+                        'paid_count'        => $paid,
+                        'deduct_this_month' => $deduct,
+                        'remaining'         => $remaining,
+                    ];
+                }
+                $bendaharaSummary = ['has_loans' => true, 'loans' => $loansOut];
+            }
         }
 
         return view('panel/dashboard', [
@@ -477,6 +546,7 @@ class Dashboard extends Controller
             'exitToday'            => $exitToday,
             'meetingSummary'       => $meetingSummary,
             'guestbookSummary'     => $guestbookSummary,
+            'bendaharaSummary'     => $bendaharaSummary,
             'actionItems'          => $actionItems,
             'versionInfo'          => $versionInfo,
             'updateInfo'           => $updateInfo,

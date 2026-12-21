@@ -254,6 +254,37 @@ $allActionItems = $actionItems ?? [];
     <?php endif; ?>
 </section>
 
+<?php if (! empty($bendaharaSummary['has_loans'])): ?>
+<?php $fmtB = static fn (?float $v): string => $v === null ? '-' : number_format($v, 0, ',', '.'); ?>
+<section class="card" style="margin-bottom: 1.25rem;" aria-label="Cicilan &amp; Potongan Saya">
+    <div class="flex-between wrap gap-2">
+        <div>
+            <h2 style="margin: 0; font-size: 1.1rem;">Cicilan &amp; Potongan Saya</h2>
+            <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
+                Pinjaman aktif beserta potongan bulan ini. Detail lengkap di menu <strong>Bendahara → Potongan Saya</strong>.
+            </p>
+        </div>
+        <a class="btn btn-outline btn-sm" href="<?= site_url('panel/bendahara/saya') ?>">Detail</a>
+    </div>
+    <div class="table-wrap" style="margin-top: 0.9rem;">
+        <table class="data-table">
+            <thead><tr><th>Pinjaman</th><th>Kreditur</th><th>Progres</th><th style="text-align:right;">Terpotong Bulan Ini</th><th style="text-align:right;">Sisa</th></tr></thead>
+            <tbody>
+            <?php foreach ($bendaharaSummary['loans'] as $lw): ?>
+                <tr>
+                    <td><strong><?= esc((string) $lw['loan_number']) ?></strong></td>
+                    <td><?= esc((string) $lw['creditor_name']) ?></td>
+                    <td><strong><?= esc((string) $lw['paid_count']) ?>/<?= esc((string) $lw['installment_count']) ?></strong> angsuran</td>
+                    <td style="text-align:right;">Rp <?= esc($fmtB($lw['deduct_this_month'])) ?></td>
+                    <td style="text-align:right;">Rp <?= esc($fmtB($lw['remaining'])) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+<?php endif; ?>
+
 <h2 class="dash-zone-head">Kalender &amp; Agenda</h2>
 
 <div class="dash-two-col">
