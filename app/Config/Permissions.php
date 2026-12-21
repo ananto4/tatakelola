@@ -79,6 +79,8 @@ class Permissions extends BaseConfig
         'tik.view'                   => ['module' => 'TIK', 'label' => 'Melihat daftar aplikasi & infrastruktur TI beserta status, lisensi, dan masa berlakunya', 'roles' => ['employee', 'hr_verifier', 'approver']],
         'helpdesk.manage'            => ['module' => 'Helpdesk TI', 'label' => 'Mengelola antrean helpdesk/insiden TI: status, penugasan PIC, resolusi, dan balasan diskusi (tanpa approval berjenjang)', 'roles' => ['hr_verifier']],
         'helpdesk.request'           => ['module' => 'Helpdesk TI', 'label' => 'Membuat tiket helpdesk/insiden TI dan melihat tiket miliknya sendiri', 'roles' => ['employee', 'hr_verifier', 'approver']],
+        'bendahara.manage'           => ['module' => 'Bendahara', 'label' => 'Mengelola penghasilan & cicilan/pinjaman pegawai: tipe penghasilan, isian bulanan, pinjaman, penangguhan angsuran, dan pelunasan (tanpa approval berjenjang)', 'roles' => ['hr_verifier']],
+        'bendahara.view'             => ['module' => 'Bendahara', 'label' => 'Melihat penghasilan dan cicilan/pinjaman miliknya sendiri', 'roles' => ['employee', 'hr_verifier', 'approver']],
 
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],
