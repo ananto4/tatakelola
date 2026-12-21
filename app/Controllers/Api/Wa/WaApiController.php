@@ -2,28 +2,58 @@
 
 namespace App\Controllers\Api\Wa;
 
+use App\Libraries\AuditLog;
+use App\Libraries\Delegations;
 use App\Libraries\LeaveCalculator;
+use App\Libraries\Notifier;
+use App\Models\EmployeeModel;
+use App\Models\HelpdeskTicketModel;
 use CodeIgniter\Controller;
 use Config\Database;
+use RuntimeException;
+use Throwable;
 
 /**
  * API WhatsApp bot — integrasi wa-client (whatsapp-client-2) dengan aplikasi.
  *
- * Stateless: setiap pesan masuk dari bot = satu request JSON {phone, text}.
+ * Tahap 1: identifikasi + menu + cek data (read-only).
+ * Tahap 2: transaksi via chat — buat tiket helpdesk & pengajuan cuti lewat
+ *   state machine percakapan di tabel wa_conversations (kunci nomor WA,
+ *   kedaluwarsa 30 menit). Bot tetap pipa tipis: 1 pesan = 1 request
+ *   {phone, text} -> {recognized, reply}.
+ *
  * Auth Bearer token via filter 'waauth' (env wa.api.token), bukan sesi/CSRF.
- * Balasan selalu JSON {recognized: bool, reply: string} — bot tinggal meneruskan
- * `reply` ke pengirim via wa.send(). Tidak ada transaksi/tulis di Tahap 1
- * (hanya identifikasi + menu + cek data read-only).
+ * Push keluar (status tiket, keputusan cuti) lewat WaPushService (env
+ * wa.bot.url + wa.bot.token) — dipasang di hook controller panel, bukan di
+ * sini.
+ *
+ * Validasi transaksi meniru alur panel (HelpdeskController::store dan
+ * LeaveController::store) — sumber kebenaran tetap kedua controller itu.
  */
 class WaApiController extends Controller
 {
-    /** Angka menu → layanan (pemetaan deterministik tanpa state percakapan). */
+    /** Angka menu -> layanan. */
     private const MENU = [
         '1' => 'cuti',
         '2' => 'helpdesk',
         '3' => 'keluar',
         '4' => 'data',
     ];
+
+    /** Langkah percakapan. */
+    private const STEP_HD_TITLE    = 'hd_title';
+    private const STEP_HD_CATEGORY = 'hd_category';
+    private const STEP_HD_DESC     = 'hd_desc';
+    private const STEP_CT_TYPE     = 'ct_type';
+    private const STEP_CT_DATES    = 'ct_dates';
+    private const STEP_CT_REASON   = 'ct_reason';
+    private const STEP_CT_ADDRESS  = 'ct_address';
+
+    /** Umur percakapan (menit) — setelah itu diabaikan (lazy cleanup). */
+    private const CONV_TTL_MIN = 30;
+
+    /** Kata escape universal di tengah alur -> bersihkan percakapan, kembali ke menu. */
+    private const ESCAPE_WORDS = ['batal', 'menu', 'bantuan', 'help', 'cancel'];
 
     public function message()
     {
@@ -32,7 +62,8 @@ class WaApiController extends Controller
         $input    = $this->request->getJSON(true);
         $input    = is_array($input) ? $input : [];
         $phoneRaw = (string) ($input['phone'] ?? '');
-        $text     = mb_strtolower(trim((string) ($input['text'] ?? '')));
+        $textRaw  = trim((string) ($input['text'] ?? ''));
+        $text     = mb_strtolower($textRaw);
 
         $phone = normalize_whatsapp_number($phoneRaw);
         if ($phone === null) {
@@ -52,28 +83,676 @@ class WaApiController extends Controller
             return $this->json(false, 'Nomor WhatsApp ini belum terdaftar sebagai pegawai. Hubungi administrator untuk mendaftarkan nomor Anda.');
         }
 
+        $empId = (int) $employee['id'];
+
+        // Percakapan aktif? (baris kedaluwarsa dibersihkan malas saat lookup)
+        $conv = $this->activeConversation($phone);
+
+        if ($conv !== null && in_array($text, self::ESCAPE_WORDS, true)) {
+            $this->clearConversation($phone);
+
+            return $this->json(true, $this->menuReply($employee));
+        }
+
+        if ($conv !== null) {
+            return $this->handleStep($conv, $employee, $textRaw, $text);
+        }
+
+        // Pemicu transaksi (tanpa percakapan aktif) — dicek sebelum kata kunci
+        // layanan agar 'ajukan cuti' tidak tersedot ke ringkasan cuti.
+        if (preg_match('/buat\s+tiket|tiket\s+baru|\bbuat\b|lapor\s+kendala|aduan|keluh\s+kesah/', $text)) {
+            return $this->startHelpdeskFlow($employee, $phone);
+        }
+        if (preg_match('/ajukan.*cuti|cuti.*baru|ajuan\s+cuti|pengajuan\s+cuti|mau\s+cuti|izin\s+cuti|pengin\s+cuti/', $text)) {
+            return $this->startLeaveFlow($employee, $phone);
+        }
+
         $service = $this->resolveService($text);
 
         return match ($service) {
-            'cuti'     => $this->json(true, $this->cutiReply((int) $employee['id'])),
-            'helpdesk' => $this->json(true, $this->helpdeskReply((int) $employee['id'])),
-            'keluar'   => $this->json(true, $this->exitPermitReply((int) $employee['id'])),
+            'cuti'     => $this->json(true, $this->cutiReply($empId)),
+            'helpdesk' => $this->json(true, $this->helpdeskReply($empId)),
+            'keluar'   => $this->json(true, $this->exitPermitReply($empId)),
             'data'     => $this->json(true, $this->dataReply($employee)),
             default    => $this->json(true, $this->menuReply($employee)),
         };
     }
+
+    // ==================================================================
+    // State machine percakapan
+    // ==================================================================
+
+    private function handleStep(array $conv, array $employee, string $textRaw, string $text): mixed
+    {
+        $step    = (string) $conv['step'];
+        $payload = json_decode((string) ($conv['payload'] ?? ''), true);
+        $payload = is_array($payload) ? $payload : [];
+        $phone   = (string) $conv['phone'];
+
+        if ($text === '') {
+            return $this->json(true, "Pesanan kosong. Lanjutkan jawaban Anda, atau kirim *batal* untuk membatalkan alur.");
+        }
+
+        return match ($step) {
+            self::STEP_HD_TITLE    => $this->stepHdTitle($phone, $payload, $textRaw),
+            self::STEP_HD_CATEGORY => $this->stepHdCategory($phone, $payload, $text),
+            self::STEP_HD_DESC     => $this->stepHdDesc($phone, $payload, $textRaw, $employee),
+            self::STEP_CT_TYPE     => $this->stepCtType($phone, $payload, $text),
+            self::STEP_CT_DATES    => $this->stepCtDates($phone, $payload, $text),
+            self::STEP_CT_REASON   => $this->stepCtReason($phone, $payload, $textRaw),
+            self::STEP_CT_ADDRESS  => $this->stepCtAddress($phone, $payload, $textRaw, $employee),
+            default                => $this->json(true, $this->menuReply($employee)),
+        };
+    }
+
+    // ------------------------------------------------------------------ helpdesk
+
+    private function startHelpdeskFlow(array $employee, string $phone): mixed
+    {
+        // Tiket tertaut ke akun sistem (created_by = users.id) — wajib ada.
+        $user = Database::connect()->table('users')
+            ->select('id')
+            ->where('employee_id', (int) $employee['id'])
+            ->where('is_active', 1)
+            ->get()
+            ->getRowArray();
+
+        if (! $user) {
+            return $this->json(true, "Pengajuan tiket via chat memerlukan akun sistem aktif. Hubungi administrator/TIK untuk aktivasi akun, atau buat tiket melalui panel menu Helpdesk TI.");
+        }
+
+        $this->saveConversation($phone, self::STEP_HD_TITLE, ['emp_id' => (int) $employee['id']]);
+
+        return $this->json(true, "Baik, kita buat tiket helpdesk baru.\n"
+            . "Tulis *judul tiket* Anda (ringkas, maks 255 karakter).\n"
+            . "(Kirim *batal* kapan saja untuk membatalkan.)");
+    }
+
+    private function stepHdTitle(string $phone, array $payload, string $textRaw): mixed
+    {
+        $title = trim($textRaw);
+        if (mb_strlen($title) < 5) {
+            return $this->json(true, "Judul terlalu pendek (minimal 5 karakter). Tulis ulang judul tiket.\n(Kirim *batal* untuk membatalkan.)");
+        }
+        if (mb_strlen($title) > 255) {
+            $title = mb_substr($title, 0, 255);
+        }
+
+        $payload['title'] = $title;
+        $this->saveConversation($phone, self::STEP_HD_CATEGORY, $payload);
+
+        $lines = ['Judul tercatat: ' . $title, '', 'Pilih kategori — balas angka:'];
+        foreach (array_keys(HelpdeskTicketModel::KATEGORI) as $i => $key) {
+            $lines[] = ($i + 1) . '. ' . HelpdeskTicketModel::KATEGORI[$key];
+        }
+        $lines[] = "(Kirim *batal* untuk membatalkan.)";
+
+        return $this->json(true, implode("\n", $lines));
+    }
+
+    private function stepHdCategory(string $phone, array $payload, string $text): mixed
+    {
+        $compact = preg_replace('/\s+/', '', $text) ?? '';
+        $keys    = array_keys(HelpdeskTicketModel::KATEGORI);
+        $cat     = null;
+
+        if (ctype_digit($compact) && isset($keys[(int) $compact - 1])) {
+            $cat = $keys[(int) $compact - 1];
+        } else {
+            foreach (HelpdeskTicketModel::KATEGORI as $key => $label) {
+                if (str_contains($text, $key) || str_contains($text, mb_strtolower($label))) {
+                    $cat = $key;
+                    break;
+                }
+            }
+        }
+
+        if ($cat === null) {
+            return $this->json(true, 'Kategori tidak dikenali. Balas angka 1-' . count($keys) . ' atau tulis nama kategori.\n(Kirim *batal* untuk membatalkan.)');
+        }
+
+        $payload['category'] = $cat;
+        $this->saveConversation($phone, self::STEP_HD_DESC, $payload);
+
+        return $this->json(true, "Kategori: " . HelpdeskTicketModel::KATEGORI[$cat] . ".\n"
+            . "Tulis *deskripsi kendala* (maks 5000 karakter), atau kirim *lewati* jika tanpa deskripsi.\n"
+            . "(Kirim *batal* untuk membatalkan.)");
+    }
+
+    private function stepHdDesc(string $phone, array $payload, string $textRaw, array $employee): mixed
+    {
+        $skip = ['lewati', 'lewat', '-', '--', 'tidak ada', 'nggak ada', 'kosong', 'none'];
+        $desc = null;
+        if (! in_array(trim($textRaw), $skip, true)) {
+            $desc = mb_substr(trim($textRaw), 0, 5000);
+            if ($desc === '') {
+                $desc = null;
+            }
+        }
+
+        $db     = Database::connect();
+        $userId = (int) $db->table('users')
+            ->select('id')
+            ->where('employee_id', (int) $payload['emp_id'])
+            ->where('is_active', 1)
+            ->get()
+            ->getRowArray()['id'] ?? 0;
+
+        if ($userId <= 0) {
+            $this->clearConversation($phone);
+
+            return $this->json(true, 'Akun sistem Anda tidak ditemukan/tidak aktif — tiket tidak dapat dibuat. Hubungi administrator/TIK.');
+        }
+
+        try {
+            $number = $this->nextTicketNumber();
+        } catch (RuntimeException $e) {
+            return $this->json(true, 'Gagal membuat nomor tiket — coba lagi sebentar atau kirim *batal*.');
+        }
+
+        $db->table('helpdesk_tickets')->insert([
+            'ticket_number' => $number,
+            'category'      => (string) $payload['category'],
+            'title'         => (string) $payload['title'],
+            'description'   => $desc,
+            'priority'      => 'sedang',
+            'status'        => HelpdeskTicketModel::STATUS_TERBUKA,
+            'created_by'    => $userId,
+            'updated_by'    => $userId,
+        ]);
+        $ticketId = (int) $db->insertID();
+
+        AuditLog::record('helpdesk.create', 'helpdesk_ticket', $ticketId, [
+            'ticket_number' => $number,
+            'title'         => (string) $payload['title'],
+            'priority'      => 'sedang',
+            'via'           => 'whatsapp',
+        ]);
+
+        // Notifikasi inbox Pengelola TI (sama seperti alur panel).
+        try {
+            Notifier::notifyPermissionHolders(
+                'helpdesk.manage',
+                'helpdesk.new',
+                'Tiket helpdesk baru: ' . $number,
+                (string) $payload['title'] . ' — prioritas sedang oleh ' . $this->displayName($employee) . ' (via WhatsApp)',
+                Notifier::relativePath(site_url('panel/helpdesk/' . $ticketId)),
+                null,
+                ['helpdesk_ticket_id' => $ticketId]
+            );
+        } catch (Throwable $e) {
+            log_message('warning', 'WA helpdesk: notifikasi pengelola gagal: ' . $e->getMessage());
+        }
+
+        $this->clearConversation($phone);
+
+        return $this->json(true, "Tiket *" . $number . "* berhasil dibuat.\n"
+            . "Kategori: " . HelpdeskTicketModel::KATEGORI[(string) $payload['category']] . ".\n"
+            . "Pengelola TI akan menindaklanjuti. Pantau lewat chat *helpdesk* atau panel Helpdesk TI.");
+    }
+
+    // ------------------------------------------------------------------ cuti
+
+    private function startLeaveFlow(array $employee, string $phone): mixed
+    {
+        $types = $this->activeLeaveTypes();
+
+        if ($types === []) {
+            return $this->json(true, 'Belum ada jenis cuti aktif yang dapat diajukan via chat. Hubungi bagian umum/kepegawaian.');
+        }
+
+        $this->saveConversation($phone, self::STEP_CT_TYPE, ['emp_id' => (int) $employee['id']]);
+
+        $lines = ['Pengajuan cuti — pilih jenis cuti (balas angka atau nama):'];
+        foreach ($types as $i => $t) {
+            $lines[] = ($i + 1) . '. ' . $t['name'] . (($t['code'] ?? '') !== '' ? ' (' . $t['code'] . ')' : '');
+        }
+        $lines[] = '';
+        $lines[] = 'Catatan: jenis cuti yang mewajibkan lampiran dokumen diajukan melalui panel.';
+        $lines[] = "(Kirim *batal* untuk membatalkan.)";
+
+        return $this->json(true, implode("\n", $lines));
+    }
+
+    private function stepCtType(string $phone, array $payload, string $text): mixed
+    {
+        $types   = $this->activeLeaveTypes();
+        $compact = preg_replace('/\s+/', '', $text) ?? '';
+        $type    = null;
+
+        if (ctype_digit($compact) && isset($types[(int) $compact - 1])) {
+            $type = $types[(int) $compact - 1];
+        } else {
+            foreach ($types as $t) {
+                $code = mb_strtolower((string) ($t['code'] ?? ''));
+                if ($code !== '' && str_contains($text, $code)) {
+                    $type = $t;
+                    break;
+                }
+                if (str_contains($text, mb_strtolower((string) $t['name']))) {
+                    $type = $t;
+                    break;
+                }
+            }
+        }
+
+        if ($type === null) {
+            return $this->json(true, "Jenis cuti tidak dikenali. Balas angka/nama jenis yang terdaftar.\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        $payload['type_id'] = (int) $type['id'];
+        $this->saveConversation($phone, self::STEP_CT_DATES, $payload);
+
+        return $this->json(true, "Jenis: " . $type['name'] . ".\n"
+            . "Tulis rentang tanggal: *mulai s.d. selesai* (format YYYY-MM-DD).\n"
+            . "Contoh: 2027-01-04 s.d. 2027-01-05\n"
+            . "(Kirim *batal* untuk membatalkan.)");
+    }
+
+    private function stepCtDates(string $phone, array $payload, string $text): mixed
+    {
+        // kumpul tanggal: ISO dulu (ambil 2 pertama — tanggal sama untuk
+        // cuti 1 hari VALID, jangan di-unique); fallback dd-mm/yyyy dll.
+        $dates = [];
+        if (preg_match_all('/\d{4}-\d{2}-\d{2}/', $text, $m) && count($m[0]) >= 2) {
+            $dates = [$m[0][0], $m[0][1]];
+        } elseif (preg_match_all('/\b\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4}\b/', $text, $m2) && count($m2[0]) >= 2) {
+            foreach ($m2[0] as $d) {
+                $p      = preg_split('/[-\/.]/', $d) ?: [];
+                if (count($p) === 3) {
+                    $dates[] = $p[2] . '-' . str_pad($p[1], 2, '0', STR_PAD_LEFT) . '-' . str_pad($p[0], 2, '0', STR_PAD_LEFT);
+                }
+            }
+        }
+
+        if (count($dates) < 2) {
+            return $this->json(true, "Format tanggal belum tepat. Tulis *tanggal mulai s.d. tanggal selesai* (YYYY-MM-DD).\nContoh: 2027-01-04 s.d. 2027-01-05\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        [$start, $end] = [$dates[0], $dates[1]];
+        foreach ([$start, $end] as $d) {
+            $dt = \DateTimeImmutable::createFromFormat('Y-m-d', $d);
+            if ($dt === false || $dt->format('Y-m-d') !== $d) {
+                return $this->json(true, "Tanggal tidak valid: {$d}. Gunakan format YYYY-MM-DD.\n(Kirim *batal* untuk membatalkan.)");
+            }
+        }
+        if ($end < $start) {
+            return $this->json(true, "Tanggal selesai tidak boleh lebih awal dari tanggal mulai. Tulis ulang rentang tanggal.\n(Kirim *batal* untuk membatalkan.)");
+        }
+        if ($start < date('Y-m-d')) {
+            return $this->json(true, "Tanggal mulai tidak boleh di masa lalu. Mulai dari hari ini atau setelahnya.\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        $db   = Database::connect();
+        $type = $db->table('leave_types')->where('id', (int) $payload['type_id'])->get()->getRowArray();
+        if (! $type || ! (bool) $type['is_active']) {
+            $this->clearConversation($phone);
+
+            return $this->json(true, 'Jenis cuti tidak valid/tidak aktif. Ulangi dengan *ajukan cuti*.');
+        }
+
+        $calc = new LeaveCalculator();
+        $days = ((bool) ($type['counts_working_days'] ?? true))
+            ? $calc->countWorkingDays($start, $end)
+            : $calc->countCalendarDays($start, $end);
+
+        if ($days <= 0) {
+            return $this->json(true, "Rentang tanggal itu tidak mengandung hari kerja efektif. Tulis rentang lain.\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        $maxDays = (int) ($type['max_duration_days'] ?? 0);
+        if ($maxDays > 0 && $days > $maxDays) {
+            return $this->json(true, "Jumlah hari ({$days}) melebihi batas maksimal {$type['name']} ({$maxDays} hari). Tulis rentang lebih pendek.\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        $isAnnual = (($type['code'] ?? '') === 'CT') || (bool) ($type['deducts_annual_quota'] ?? false);
+        if ($isAnnual) {
+            $year     = (int) substr($start, 0, 4);
+            $holidays = $calc->getHolidayDates($year, (int) substr($end, 0, 4));
+            foreach (['mulai' => $start, 'selesai' => $end] as $label => $d) {
+                if ((int) date('N', strtotime($d)) >= 6 || isset($holidays[$d])) {
+                    return $this->json(true, "Tanggal {$label} cuti tahunan tidak boleh jatuh pada Sabtu/Minggu/hari libur nasional. Tulis rentang lain.\n(Kirim *batal* untuk membatalkan.)");
+                }
+            }
+
+            $avail = $calc->getAvailableAnnualBalance((int) $payload['emp_id'], $year, false);
+            $sisa = (int) ($avail['total_rem'] ?? 0);
+            if ($days > $sisa) {
+                return $this->json(true, "Jumlah cuti ({$days} hari) melebihi sisa kuota tahunan Anda ({$sisa} hari). Tulis rentang lebih pendek.\n(Kirim *batal* untuk membatalkan.)");
+            }
+        }
+
+        $payload['start']    = $start;
+        $payload['end']      = $end;
+        $payload['days']     = $days;
+        $payload['is_annual'] = $isAnnual;
+        $this->saveConversation($phone, self::STEP_CT_REASON, $payload);
+
+        return $this->json(true, "Tanggal tercatat: {$start} s.d. {$end} ({$days} hari kerja).\n"
+            . "Tulis *alasan cuti* (minimal 5 karakter).\n"
+            . "(Kirim *batal* untuk membatalkan.)");
+    }
+
+    private function stepCtReason(string $phone, array $payload, string $textRaw): mixed
+    {
+        $reason = trim($textRaw);
+        if (mb_strlen($reason) < 5 || mb_strlen($reason) > 1000) {
+            return $this->json(true, "Alasan harus 5-1000 karakter. Tulis ulang alasan cuti.\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        $payload['reason'] = $reason;
+        $this->saveConversation($phone, self::STEP_CT_ADDRESS, $payload);
+
+        return $this->json(true, "Alasan tercatat.\n"
+            . "Tulis *alamat selama cuti* (tempat Anda berada; minimal 3 karakter).\n"
+            . "(Kirim *batal* untuk membatalkan.)");
+    }
+
+    private function stepCtAddress(string $phone, array $payload, string $textRaw, array $employee): mixed
+    {
+        $address = trim($textRaw);
+        if (mb_strlen($address) < 3 || mb_strlen($address) > 500) {
+            return $this->json(true, "Alamat selama cuti harus 3-500 karakter. Tulis ulang alamat.\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        $payload['address'] = $address;
+        $result             = $this->createLeaveRequest($payload, $employee);
+
+        if (! $result['ok']) {
+            return $this->json(true, "Gagal menyimpan pengajuan: {$result['error']}\n"
+                . "Data percakapan masih tersimpan — coba ulangi jawaban terakhir, atau kirim *batal*.");
+        }
+
+        $this->clearConversation($phone);
+
+        return $this->json(true, "Pengajuan cuti *" . $result['number'] . "* berhasil dikirim.\n"
+            . $result['summary'] . "\n"
+            . "Status: menunggu persetujuan atasan.\n"
+            . "Pantau melalui panel menu Cuti — notifikasi juga dikirim ke atasan Anda.");
+    }
+
+    /**
+     * Buat pengajuan cuti — meniru LeaveController::store (submit): validasi
+     * akhir, potong kuota tahunan (FIFO) dalam transaksi, nomor CT-{tahun}-
+     * {hex6}, snapshot jabatan/atasan, insert, notifikasi atasan/SDM.
+     *
+     * @return array{ok: bool, number?: string, summary?: string, error?: string}
+     */
+    private function createLeaveRequest(array $payload, array $employee): array
+    {
+        $db   = Database::connect();
+        $calc = new LeaveCalculator();
+
+        $empId    = (int) $payload['emp_id'];
+        $start    = (string) $payload['start'];
+        $end      = (string) $payload['end'];
+        $days     = (int) $payload['days'];
+        $year     = (int) substr($start, 0, 4);
+        $isAnnual = (bool) $payload['is_annual'];
+
+        $type = $db->table('leave_types')->where('id', (int) $payload['type_id'])->get()->getRowArray();
+        if (! $type) {
+            return ['ok' => false, 'error' => 'jenis cuti tidak ditemukan'];
+        }
+
+        $db->transStart();
+
+        try {
+            $deductions = ['n2' => 0, 'n1' => 0, 'n' => 0];
+
+            if ($isAnnual) {
+                $deduct = $calc->deductAnnualBalanceFifo($empId, $year, $days);
+                if (! $deduct['ok']) {
+                    $db->transRollback();
+
+                    return ['ok' => false, 'error' => (string) ($deduct['message'] ?? 'saldo cuti tidak mencukupi')];
+                }
+                $deductions = $deduct['deductions'];
+            }
+
+            // Nomor pengajuan CT-{tahun}-{hex6} — meniru LeaveController::generateRequestNumber.
+            $number = '';
+            for ($i = 0; $i < 5; $i++) {
+                $candidate = 'CT-' . $year . '-' . strtoupper(bin2hex(random_bytes(3)));
+                if ($db->table('leave_requests')->where('request_number', $candidate)->countAllResults() === 0) {
+                    $number = $candidate;
+                    break;
+                }
+            }
+            if ($number === '') {
+                $db->transRollback();
+
+                return ['ok' => false, 'error' => 'gagal membuat nomor pengajuan unik'];
+            }
+
+            $snap = $this->buildLeaveSnapshots($empId);
+
+            $db->table('leave_requests')->insert([
+                'request_number'                  => $number,
+                'employee_id'                     => $empId,
+                'leave_type_id'                   => (int) $type['id'],
+                'leave_year'                      => $year,
+                'deducted_two_years_ago'          => $deductions['n2'],
+                'deducted_previous_year'          => $deductions['n1'],
+                'deducted_current_year'           => $deductions['n'],
+                'start_date'                      => $start,
+                'end_date'                        => $end,
+                'working_days_count'              => $days,
+                'reason'                          => (string) $payload['reason'],
+                'leave_address'                   => (string) $payload['address'],
+                'phone_number'                    => null,
+                'status'                          => 'pending_supervisor',
+                'snapshot_position_name'          => $snap['position_name'],
+                'snapshot_work_unit_name'         => $snap['work_unit_name'],
+                'snapshot_rank_grade'             => $snap['rank_grade'],
+                'snapshot_supervisor_employee_id' => $snap['supervisor_employee_id'],
+                'snapshot_supervisor_name'        => $snap['supervisor_name'],
+                'snapshot_supervisor_nip'         => $snap['supervisor_nip'],
+                'snapshot_approver_employee_id'   => $snap['approver_employee_id'],
+                'snapshot_approver_name'          => $snap['approver_name'],
+                'snapshot_approver_nip'           => $snap['approver_nip'],
+                'snapshot_approver_role_label'    => $snap['approver_role_label'],
+                'submitted_at'                    => date('Y-m-d H:i:s'),
+            ]);
+            $reqId = (int) $db->insertID();
+
+            $db->transComplete();
+
+            if (! $db->transStatus()) {
+                return ['ok' => false, 'error' => 'transaksi pengajuan gagal'];
+            }
+
+            // Notifikasi inbox (sama seperti panel): atasan langsung, jika
+            // tidak ada fallback ke pemegang leave.verify. Kegagalan tidak
+            // menggagalkan pengajuan.
+            try {
+                $url   = Notifier::relativePath(site_url('panel/persetujuan/' . $reqId));
+                $nama  = $this->displayName($employee);
+                $body  = $nama . ' mengajukan cuti (' . $type['name'] . ', ' . $days . ' hari kerja) via WhatsApp.';
+
+                if (! empty($snap['supervisor_employee_id'])) {
+                    Notifier::notifyEmployees(
+                        [(int) $snap['supervisor_employee_id']],
+                        'leave.submitted',
+                        'Pengajuan cuti baru menunggu pertimbangan',
+                        $body . ' Mohon pertimbangan Anda.',
+                        $url,
+                        null,
+                        ['leave_request_id' => $reqId]
+                    );
+                } else {
+                    Notifier::notifyPermissionHolders(
+                        'leave.verify',
+                        'leave.submitted',
+                        'Pengajuan cuti baru menunggu verifikasi',
+                        $body,
+                        $url,
+                        null,
+                        ['leave_request_id' => $reqId]
+                    );
+                }
+            } catch (Throwable $e) {
+                log_message('warning', 'WA cuti: notifikasi submitted gagal: ' . $e->getMessage());
+            }
+
+            return [
+                'ok'      => true,
+                'number'  => $number,
+                'summary' => $type['name'] . ', ' . $days . ' hari kerja, ' . $start . ' s.d. ' . $end . '.',
+            ];
+        } catch (Throwable $e) {
+            log_message('error', 'WA cuti: createLeaveRequest gagal: ' . $e->getMessage());
+
+            return ['ok' => false, 'error' => 'terjadi kesalahan — coba lagi sebentar'];
+        }
+    }
+
+    /**
+     * Snapshot pegawai/atasan — meniru LeaveController::buildSnapshots tanpa
+     * pilihan manual (atasan diturunkan dari jabatan induk via Delegations;
+     * approver null — diselesaikan alur persetujuan).
+     */
+    private function buildLeaveSnapshots(int $employeeId): array
+    {
+        $db     = Database::connect();
+        $empRow = $db->table('employees e')
+            ->select('e.*, p.name AS position_name, p.parent_position_id, wu.name AS work_unit_name')
+            ->join('positions p', 'p.id = e.position_id', 'left')
+            ->join('work_units wu', 'wu.id = p.work_unit_id', 'left')
+            ->where('e.id', $employeeId)
+            ->get()
+            ->getRowArray();
+
+        $supervisorRow = null;
+        if (! empty($empRow['parent_position_id'])) {
+            $supervisorRow = Delegations::holderOfPosition((int) $empRow['parent_position_id']);
+        }
+
+        $empModel = new EmployeeModel();
+
+        return [
+            'position_name'          => $empRow['position_name'] ?? 'Pegawai',
+            'work_unit_name'         => $empRow['work_unit_name'] ?? 'Unit Kerja',
+            'rank_grade'             => $empRow['rank_grade'] ?? null,
+            'supervisor_employee_id' => $supervisorRow ? (int) $supervisorRow['id'] : null,
+            'supervisor_name'        => $supervisorRow ? $empModel->formatDisplayName($supervisorRow) : null,
+            'supervisor_nip'         => $supervisorRow['nip'] ?? null,
+            'approver_employee_id'   => null,
+            'approver_name'          => null,
+            'approver_nip'           => null,
+            'approver_role_label'    => null,
+        ];
+    }
+
+    /** Jenis cuti aktif yang dapat diajukan via chat (yang butuh lampiran dikecualikan). */
+    private function activeLeaveTypes(): array
+    {
+        $rows = Database::connect()->table('leave_types')
+            ->select('id, code, name, counts_working_days, max_duration_days, requires_attachment, deducts_annual_quota')
+            ->where('is_active', 1)
+            ->orderBy('code', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return array_values(array_filter(
+            $rows,
+            static fn (array $t): bool => ! ((bool) ($t['requires_attachment'] ?? false))
+        ));
+    }
+
+    /**
+     * Nomor tiket HK-{tahun}-{urut4} — meniru HelpdeskController::nextTicketNumber
+     * (counter per tahun; UNIQUE key sebagai jaring pengaman tabrakan).
+     */
+    private function nextTicketNumber(): string
+    {
+        $prefix = 'HK-' . date('Y') . '-';
+        $db     = Database::connect();
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $row = $db->query(
+                "SELECT COALESCE(MAX(CAST(SUBSTRING(ticket_number, ?) AS UNSIGNED)), 0) AS mx
+                   FROM helpdesk_tickets WHERE ticket_number LIKE ?",
+                [(string) (strlen($prefix) + 1), $prefix . '%']
+            )->getRowArray();
+            $next   = (int) ($row['mx'] ?? 0) + 1;
+            $number = $prefix . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
+
+            $taken = $db->table('helpdesk_tickets')->where('ticket_number', $number)->countAllResults();
+            if ($taken === 0) {
+                return $number;
+            }
+            usleep(50000);
+        }
+
+        throw new RuntimeException('Gagal membentuk nomor tiket.');
+    }
+
+    // ==================================================================
+    // Percakapan: simpan/lookup/bersihkan
+    // ==================================================================
+
+    private function activeConversation(string $phone): ?array
+    {
+        $db = Database::connect();
+
+        // Lazy cleanup: baris kedaluwarsa dihapus saat lookup.
+        $db->table('wa_conversations')
+            ->where('phone', $phone)
+            ->where('expires_at <', date('Y-m-d H:i:s'))
+            ->delete();
+
+        $row = $db->table('wa_conversations')
+            ->where('phone', $phone)
+            ->orderBy('id', 'DESC')
+            ->get()
+            ->getRowArray();
+
+        return $row ?: null;
+    }
+
+    private function saveConversation(string $phone, string $step, array $payload): void
+    {
+        $db    = Database::connect();
+        $now   = date('Y-m-d H:i:s');
+        $exp   = date('Y-m-d H:i:s', time() + self::CONV_TTL_MIN * 60);
+        $data  = [
+            'step'       => $step,
+            'payload'    => json_encode($payload, JSON_UNESCAPED_UNICODE),
+            'expires_at' => $exp,
+            'updated_at' => $now,
+        ];
+
+        $existing = $db->table('wa_conversations')->where('phone', $phone)->get()->getRowArray();
+        if ($existing) {
+            $db->table('wa_conversations')->where('id', (int) $existing['id'])->update($data);
+
+            return;
+        }
+
+        $data['phone']      = $phone;
+        $data['created_at'] = $now;
+        $db->table('wa_conversations')->insert($data);
+    }
+
+    private function clearConversation(string $phone): void
+    {
+        Database::connect()->table('wa_conversations')->where('phone', $phone)->delete();
+    }
+
+    // ==================================================================
+    // Kata kunci layanan (Tahap 1) + balasan
+    // ==================================================================
 
     /** Petakan teks bebas/angka ke nama layanan; null = menu. */
     private function resolveService(string $text): ?string
     {
         $compact = preg_replace('/\s+/', '', $text) ?? '';
 
-        // Angka menu (1-4) — pemetaan deterministik tanpa state.
         if (isset(self::MENU[$compact])) {
             return self::MENU[$compact];
         }
 
-        // Kata kunci (teks sudah di-lowercase).
         if (preg_match('/\bcuti\b|\blibur\b|annual|sisa cuti/', $text)) {
             return 'cuti';
         }
@@ -110,7 +789,8 @@ class WaApiController extends Controller
         if ((int) $bal['rem_n2'] > 0) {
             $lines[] = '- Dua tahun lalu (N-2): ' . (int) $bal['rem_n2'] . ' hari';
         }
-        $lines[] = 'Pengajuan cuti melalui panel (menu Cuti).';
+        $lines[] = '';
+        $lines[] = 'Untuk mengajukan cuti, balas: *ajukan cuti*.';
 
         return implode("\n", $lines);
     }
@@ -135,15 +815,16 @@ class WaApiController extends Controller
             ->getResultArray();
 
         if ($tickets === []) {
-            return "Tidak ada tiket helpdesk yang sedang berjalan untuk Anda. "
-                . 'Buat tiket baru melalui panel menu Helpdesk TI.';
+            return "Tidak ada tiket helpdesk yang sedang berjalan untuk Anda.\n"
+                . 'Untuk membuat tiket baru, balas: *buat tiket*.';
         }
 
         $lines = ['Tiket helpdesk Anda yang sedang berjalan:'];
         foreach ($tickets as $t) {
             $lines[] = '- ' . $t['ticket_number'] . ' — ' . $t['title'] . ' [' . $this->helpdeskStatusLabel((string) $t['status']) . ']';
         }
-        $lines[] = 'Pantau status melalui panel Helpdesk TI.';
+        $lines[] = '';
+        $lines[] = 'Untuk membuat tiket baru, balas: *buat tiket*.';
 
         return implode("\n", $lines);
     }
@@ -179,8 +860,8 @@ class WaApiController extends Controller
 
         $lines = ['Riwayat izin keluar (SILK) Anda:'];
         foreach ($permits as $p) {
-            $waktu    = trim((string) $p['exit_date'] . ' ' . (string) ($p['exit_time'] ?? ''));
-            $lines[]  = '- ' . $waktu . ' — ' . $this->exitPermitStatusLabel((string) $p['status'])
+            $waktu   = trim((string) $p['exit_date'] . ' ' . (string) ($p['exit_time'] ?? ''));
+            $lines[] = '- ' . $waktu . ' — ' . $this->exitPermitStatusLabel((string) $p['status'])
                 . ' (' . (($p['category'] ?? '') !== '' ? $p['category'] : '-') . ')';
         }
 
@@ -227,7 +908,17 @@ class WaApiController extends Controller
             . "2. helpdesk — status tiket TI Anda\n"
             . "3. keluar — status izin keluar (SILK)\n"
             . "4. data — data profil pegawai\n\n"
-            . 'Ketik salah satu angka atau kata kunci di atas.';
+            . "Transaksi: ketik *buat tiket* (helpdesk) atau *ajukan cuti*.\n"
+            . 'Ketik salah satu angka/kata kunci di atas.';
+    }
+
+    private function displayName(array $employee): string
+    {
+        $name = trim(
+            (string) (($employee['front_title'] ?? '') . ' ' . ($employee['full_name'] ?? '') . ' ' . ($employee['back_title'] ?? ''))
+        );
+
+        return $name !== '' ? $name : 'Pegawai';
     }
 
     private function json(bool $recognized, string $reply)
