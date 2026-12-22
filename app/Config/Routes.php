@@ -170,6 +170,18 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('(:num)/batal', 'HelpdeskController::cancel/$1');
         $routes->get('(:num)', 'HelpdeskController::show/$1');
     });
+
+    // Monitor Backup — log hasil cron sinkronisasi eksternal + laporan
+    // bulanan/triwulanan/tahunan. Filter OR: backup.view ATAU backup.manage;
+    // aksi kelola job (POST job/simpan) dicek ulang di controller.
+    $routes->group('monitor-backup', ['filter' => 'permission:backup.view,backup.manage'], static function ($routes) {
+        $routes->get('/', 'MonitorBackupController::index');
+        $routes->post('job/simpan', 'MonitorBackupController::saveJob');
+        // Segmen literal sebelum placeholder (:num).
+        $routes->get('laporan', 'MonitorBackupController::report');
+        $routes->get('laporan/pdf', 'MonitorBackupController::reportPdf');
+        $routes->get('(:num)', 'MonitorBackupController::show/$1');
+    });
     // Penomoran Dokumen — fondasi pola/segmen/counter; tanpa approval.
     $routes->group('penomoran', ['filter' => 'permission:number.manage'], static function ($routes) {
         $routes->get('/', 'DocumentNumberController::index');

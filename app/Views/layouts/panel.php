@@ -797,9 +797,9 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                 </div>
             <?php endif; ?>
 
-            <?php if (can('user.manage', 'role.manage', 'audit.view', 'system.update', 'system.backup', 'institution.manage')): ?>
+            <?php if (can('user.manage', 'role.manage', 'audit.view', 'system.update', 'system.backup', 'backup.view', 'backup.manage', 'institution.manage')): ?>
                 <?php
-                $sysKeys = ['users', 'roles', 'audit', 'updater', 'backup', 'institution'];
+                $sysKeys = ['users', 'roles', 'audit', 'updater', 'backup', 'monitor-backup', 'institution'];
                 $sysOpen = $hasActiveChild($sysKeys);
                 ?>
                 <div class="nav-dropdown <?= $sysOpen ? 'is-open has-active' : '' ?>">
@@ -823,6 +823,9 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                             <?php endif; ?>
                             <?php if (can('system.backup')): ?>
                                 <?= $menuLink('backup', site_url('panel/backup'), 'Backup Database') ?>
+                            <?php endif; ?>
+                            <?php if (can('backup.view', 'backup.manage')): ?>
+                                <?= $menuLink('monitor-backup', site_url('panel/monitor-backup'), 'Monitor Backup') ?>
                             <?php endif; ?>
                             <?php if (can('institution.manage')): ?>
                                 <?= $menuLink('institution', site_url('panel/pengaturan'), 'Pengaturan Satker') ?>
