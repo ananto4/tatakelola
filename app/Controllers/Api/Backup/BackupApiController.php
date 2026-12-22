@@ -53,6 +53,7 @@ class BackupApiController extends Controller
             'fail_count'   => $summary['fail_count'],
             'target_total' => $summary['target_total'],
             'pruned'       => $summary['pruned'],
+            'notified'     => $summary['notified'] ?? false,
             'received_at'  => date('c'),
         ]);
     }

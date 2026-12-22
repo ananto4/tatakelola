@@ -2,6 +2,7 @@
 
 namespace App\Commands;
 
+use App\Libraries\BackupMonitorService;
 use App\Libraries\CronHeartbeat;
 use App\Libraries\ReminderService;
 use CodeIgniter\CLI\BaseCommand;
@@ -36,6 +37,16 @@ class ReminderDispatch extends BaseCommand
 
   if ($isCron) {
    CronHeartbeat::touch('reminder:dispatch',60,true);
+  }
+
+  // Watchdog Monitor Backup (piggyback cron ini — tanpa entri cron baru):
+  // cek job eksternal yang telat/belum lapor; cap notif 1x/24jam per job
+  // ditangani service. Galat ditelan agar dispatch pengingat tidak ikut gagal.
+  try {
+   $wb=BackupMonitorService::watchdogCheck($dryRun);
+   CLI::write('Watchdog backup  : '.$wb['checked'].' job dicek, '.$wb['notified'].' notif stale'.($dryRun?' (kandidat: '.$wb['candidates'].')':''));
+  } catch (Throwable $e) {
+   log_message('error','watchdog monitor backup gagal: '.$e->getMessage());
   }
 
   CLI::write('Memproses due pengingat custom (dry-run='.var_export($dryRun,true).', limit='.$limit.')...');

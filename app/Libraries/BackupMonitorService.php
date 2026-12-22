@@ -4,6 +4,7 @@ namespace App\Libraries;
 
 use Config\Database;
 use RuntimeException;
+use Throwable;
 
 /**
  * Service Monitor Backup — penerima laporan hasil cron sinkronisasi eksternal
@@ -191,6 +192,16 @@ class BackupMonitorService
             throw new RuntimeException('Gagal menyimpan report backup (transaksi database di-rollback).');
         }
 
+        // ---- Lapisan notifikasi (commit sudah aman): masalah run dikirim ke
+        // pemegang backup.manage (+admin built-in Notifier). Ingest tidak boleh
+        // gagalkan simpan gara-gara notifikasi — galat ditahan & di-log.
+        $notified = false;
+        try {
+            $notified = self::maybeNotifyProblem($jobId, $runId, $status, $targets, $note);
+        } catch (Throwable $e) {
+            log_message('error', 'BackupMonitor notify gagal: ' . $e->getMessage());
+        }
+
         return [
             'run_id'       => $runId,
             'job_id'       => $jobId,
@@ -201,6 +212,7 @@ class BackupMonitorService
             'fail_count'   => $failCount,
             'target_total' => $targetTotal,
             'pruned'       => $pruned,
+            'notified'     => $notified,
         ];
     }
 
@@ -304,5 +316,180 @@ class BackupMonitorService
         }
 
         return $out;
+    }
+
+    /**
+     * Notifikasi masalah satu run (dipanggil tepat setelah commit ingest).
+     *
+     * Aturan (desain v3.1):
+     * - Job nonaktif (is_active=0)  -> diam total (run tetap tercatat).
+     * - Status failed/error         -> kirim.
+     * - Status skipped              -> HANYA bila run sebelumnya (job sama)
+     *   juga skipped (skip berurutan); skip tunggal = overlap wajar, diam.
+     * - Flag run.notified           -> maks satu upaya notifikasi per run
+     *   (replay/report ulang tidak dobel).
+     *
+     * Penerima: pemegang permission backup.manage + admin (built-in query
+     * Notifier::userIdsWithPermission) via notifyPermissionHolders — inbox +
+     * push FCM otomatis.
+     *
+     * @param list<array<string,mixed>> $targets target ternormalisasi run ini
+     */
+    public static function maybeNotifyProblem(int $jobId, int $runId, string $status, array $targets, ?string $note): bool
+    {
+        helper(['url']);
+        $db = Database::connect();
+
+        $job = $db->table('backup_jobs')->where('id', $jobId)->get()->getRowArray();
+        if ($job === null || (int) ($job['is_active'] ?? 0) !== 1) {
+            return false;
+        }
+
+        $run = $db->table('backup_runs')->where('id', $runId)->get()->getRowArray();
+        if ($run === null || (int) ($run['notified'] ?? 0) === 1) {
+            return false; // belum ada / sudah pernah dinotifikasi
+        }
+
+        $problem = null;
+        if ($status === 'failed' || $status === 'error') {
+            $problem = $status;
+        } elseif ($status === 'skipped') {
+            $prev = $db->table('backup_runs')
+                ->where('job_id', $jobId)
+                ->where('id !=', $runId)
+                ->orderBy('created_at', 'DESC')
+                ->orderBy('id', 'DESC')
+                ->limit(1)
+                ->get()->getRowArray();
+            if ($prev !== null && ($prev['status'] ?? '') === 'skipped') {
+                $problem = 'skipped';
+            }
+        }
+        if ($problem === null) {
+            return false;
+        }
+
+        $label = (string) (($job['label'] ?? '') !== '' ? $job['label'] : $job['job_key']);
+        $when  = (string) ($run['created_at'] ?? '');
+
+        if ($problem === 'error') {
+            $title = 'Backup ERROR — ' . $label;
+            $body  = 'Proses berhenti dengan galat' . (($note ?? '') !== '' ? ': ' . mb_substr((string) $note, 0, 120) : '')
+                . ' pada ' . $when . '. Cron/skrip di server pelapor kemungkinan bermasalah.';
+        } elseif ($problem === 'failed') {
+            $fc = (int) ($run['fail_count'] ?? 0);
+            $tt = (int) ($run['target_total'] ?? 0);
+            $title = 'Backup GAGAL — ' . $label;
+            $body  = $fc . '/' . $tt . ' target gagal pada ' . $when . '.';
+            $failSrc = [];
+            foreach ($targets as $t) {
+                if (($t['status'] ?? '') === 'fail') {
+                    $failSrc[] = (string) ($t['source_path'] ?? '');
+                }
+            }
+            if ($failSrc !== []) {
+                $shown = array_slice($failSrc, 0, 5);
+                $body .= ' Target: ' . implode(', ', $shown)
+                    . (count($failSrc) > 5 ? ' +' . (count($failSrc) - 5) . ' lagi' : '') . '.';
+            }
+        } else {
+            $title = 'Backup SKIP berurutan — ' . $label;
+            $body  = 'Dua eksekusi berturut-turut terlewati pada ' . $when
+                . ' (proses sebelumnya mungkin masih berjalan/lama).';
+        }
+
+        Notifier::notifyPermissionHolders(
+            'backup.manage',
+            'backup.failed',
+            $title,
+            $body,
+            site_url('panel/monitor-backup/' . $runId),
+            null,
+            ['backup_run_id' => $runId, 'backup_job_id' => $jobId]
+        );
+
+        // Tandai meski hasil kirim tak diketahui persis: satu upaya per run,
+        // anti badai notifikasi saat replay beruntun.
+        $db->table('backup_runs')->where('id', $runId)->update(['notified' => 1]);
+
+        return true;
+    }
+
+    /**
+     * Watchdog "backup bisu" — dipanggil dari reminder:dispatch (piggyback
+     * cron yang sudah ada; TANPA entri cron baru). Job aktif yang belum
+     * laporan hasil selama stale_hours dinotifikasi ke pemegang backup.manage
+     * (+admin), cap 1 notif per 24 jam per job (last_stale_notified_at).
+     *
+     * Job yang terdaftar tapi BELUM PERNAH lapor dihitung dari umurnya sejak
+     * registrasi — pra-registrasi dari panel pun segera ketahuan.
+     *
+     * @return array{checked:int,notified:int,candidates:int}
+     */
+    public static function watchdogCheck(bool $dryRun = false): array
+    {
+        helper(['url']);
+        $db    = Database::connect();
+        $jobs  = $db->table('backup_jobs')->where('is_active', 1)->get()->getResultArray();
+        $now   = time();
+        $stats = ['checked' => 0, 'notified' => 0, 'candidates' => 0];
+
+        foreach ($jobs as $job) {
+            $stats['checked']++;
+            $hours = max(1, (int) $job['stale_hours']);
+
+            $last = $db->table('backup_runs')
+                ->where('job_id', (int) $job['id'])
+                ->orderBy('created_at', 'DESC')
+                ->orderBy('id', 'DESC')
+                ->limit(1)
+                ->get()->getRowArray();
+
+            // Acuan umur: waktu terima run terakhir, atau sejak job dibuat.
+            $refSrc = $last !== null ? (string) ($last['created_at'] ?? '') : (string) ($job['created_at'] ?? '');
+            $refTs  = $refSrc === '' ? false : strtotime($refSrc);
+            if ($refTs === false || ($now - $refTs) <= $hours * 3600) {
+                continue; // masih dalam ambang / acuan tidak sah
+            }
+
+            // Cap harian per job.
+            $lastNotif = ! empty($job['last_stale_notified_at']) ? strtotime((string) $job['last_stale_notified_at']) : 0;
+            if ($lastNotif > 0 && ($now - $lastNotif) < 86400) {
+                continue;
+            }
+
+            $stats['candidates']++;
+            if ($dryRun) {
+                continue; // hitung saja — tanpa kirim/tandai
+            }
+
+            $label = (string) (($job['label'] ?? '') !== '' ? $job['label'] : $job['job_key']);
+            $ageH  = (int) floor(($now - $refTs) / 3600);
+
+            $body = $last !== null
+                ? 'Job "' . $label . '" belum melaporkan hasil selama ±' . $ageH . ' jam (terakhir diterima '
+                    . $refSrc . '), melewati ambang ' . $hours . ' jam. Cron/skrip di server pelapor kemungkinan berhenti atau gagal mengirim report.'
+                : 'Job "' . $label . '" terdaftar sejak ' . $refSrc . ' namun belum pernah menerima laporan apa pun (ambang '
+                    . $hours . ' jam). Skrip pelapor mungkin belum dipasang.';
+
+            Notifier::notifyPermissionHolders(
+                'backup.manage',
+                'backup.stale',
+                'Backup tidak lapor — ' . $label,
+                $body,
+                site_url('panel/monitor-backup'),
+                null,
+                ['backup_job_id' => (int) $job['id']]
+            );
+
+            $db->table('backup_jobs')->where('id', (int) $job['id'])->update([
+                'last_stale_notified_at' => date('Y-m-d H:i:s'),
+                'updated_at'             => date('Y-m-d H:i:s'),
+            ]);
+
+            $stats['notified']++;
+        }
+
+        return $stats;
     }
 }
