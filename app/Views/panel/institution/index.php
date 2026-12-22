@@ -177,6 +177,33 @@ $selPpk = (string) (old('ppk_employee_id') ?? ($sch['ppk_employee_id'] ?? ''));
     </section>
 
     <section class="card" style="margin-bottom: 1.25rem;">
+        <h3 style="margin: 0 0 1rem; font-size: 1rem;">Zona Waktu Aplikasi</h3>
+        <p style="margin: 0 0 1rem; font-size: .86rem; color: var(--text-muted);">
+            Zona waktu yang dipakai aplikasi untuk <strong>pencatatan waktu &amp; tampilan tanggal</strong>
+            (audit log, capaian bulanan, pengingat, laporan) — berlaku untuk panel maupun cron/CLI.
+            <strong>Perubahan tidak mengonversi data lama</strong>; hanya memengaruhi pencatatan &amp; tampilan baru,
+            jadi disarankan disetel sebelum go-live. Efektif saat ini: <strong><?= esc(app_timezone()) ?></strong>.
+        </p>
+        <div class="form-group">
+            <label class="form-label" for="timezone">Zona Waktu</label>
+            <?php
+            $tzNow   = (string) (old('timezone') ?? ($sch['timezone'] ?? ''));
+            $tzKnown = in_array($tzNow, ['', 'Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'], true);
+            ?>
+            <select class="form-control" id="timezone" name="timezone">
+                <option value="" <?= $tzNow === '' ? 'selected' : '' ?>>Default — Asia/Makassar (WITA, UTC+8)</option>
+                <option value="Asia/Jakarta" <?= $tzNow === 'Asia/Jakarta' ? 'selected' : '' ?>>Asia/Jakarta (WIB, UTC+7)</option>
+                <option value="Asia/Makassar" <?= $tzNow === 'Asia/Makassar' ? 'selected' : '' ?>>Asia/Makassar (WITA, UTC+8)</option>
+                <option value="Asia/Jayapura" <?= $tzNow === 'Asia/Jayapura' ? 'selected' : '' ?>>Asia/Jayapura (WIT, UTC+9)</option>
+                <?php if (! $tzKnown): ?>
+                    <option value="<?= esc($tzNow, 'attr') ?>" selected><?= esc($tzNow) ?> (di luar daftar)</option>
+                <?php endif; ?>
+            </select>
+            <small style="color: var(--text-muted);">Kosong = mengikuti default aplikasi (Asia/Makassar). Identifier IANA lain diterima bila satker butuh.</small>
+        </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 1.25rem;">
         <h3 style="margin: 0 0 1rem; font-size: 1rem;">Lokasi Kantor (Titik Absensi)</h3>
         <p style="margin: 0 0 1rem; font-size: .86rem; color: var(--text-muted);">
             Titik ini menjadi <strong>default lokasi Jadwal Absensi</strong> (latitude/longitude + radius dihitung dari titik ini).

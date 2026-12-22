@@ -82,6 +82,7 @@ class InstitutionController extends Controller
                 'letterhead_path'  => null,
                 'employee_api_url' => null,
                 'active_year'      => null,
+                'timezone'         => null,
                 'latitude'         => null,
                 'longitude'        => null,
                 'location_name'    => '',
@@ -92,6 +93,10 @@ class InstitutionController extends Controller
                 'is_active'        => 1,
             ];
         }
+
+        // Self-heal file cache zona waktu: nilai DB = sumber kebenaran
+        // (aman bila writable/cache dibersihkan di antara request).
+        $this->syncTimezoneCache($setting['timezone'] ?? null);
 
         return view('panel/institution/index', [
             'title'       => 'Pengaturan Satker — ' . app_name(),
@@ -132,6 +137,7 @@ class InstitutionController extends Controller
             'letterhead_mode'  => 'permit_empty|in_list[text,image]',
             'employee_api_url' => 'permit_empty|valid_url|max_length[500]',
             'active_year'      => 'permit_empty|integer|exact_length[4]',
+            'timezone'         => 'permit_empty|max_length[64]',
         ];
 
         if (! $this->validate($rules)) {
@@ -156,6 +162,7 @@ class InstitutionController extends Controller
             'decree_number'    => trim((string) $r->getPost('decree_number')) ?: null,
             'effective_from'   => (string) $r->getPost('effective_from'),
             'effective_to'     => trim((string) $r->getPost('effective_to')) ?: null,
+            'timezone'         => trim((string) $r->getPost('timezone')) ?: null,
             'is_active'        => 1,
         ];
 
@@ -217,6 +224,12 @@ class InstitutionController extends Controller
                     ->with('error', 'Tahun aktif harus antara 2000 dan 2099 (atau dikosongkan untuk mengikuti tahun kalender).');
             }
             $data['active_year'] = $activeYear;
+        }
+
+        // --- Zona waktu: hanya identifier IANA valid; kosong = default aplikasi.
+        if ($data['timezone'] !== null && ! in_array($data['timezone'], \DateTimeZone::listIdentifiers(), true)) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Zona waktu tidak valid — pilih salah satu zona yang tersedia.');
         }
 
         // =====================================================================
@@ -348,6 +361,9 @@ class InstitutionController extends Controller
             // URL API berisi token satker: audit hanya mencatat status terisi, bukan nilainya.
             'employee_api_set' => $data['employee_api_url'] !== null,
         ]);
+
+        // Selaraskan file cache zona waktu (dipakai Config\App saat bootstrap).
+        $this->syncTimezoneCache($data['timezone']);
 
         return redirect()->to(site_url('panel/pengaturan'))
             ->with('success', 'Pengaturan satuan kerja berhasil disimpan.');
@@ -530,6 +546,30 @@ class InstitutionController extends Controller
         $file = WRITEPATH . self::LETTERHEAD_DIR . '/' . basename($path);
         if (is_file($file)) {
             @unlink($file);
+        }
+    }
+
+    /**
+     * Selaraskan file cache zona waktu (writable/cache/app_timezone.php) dengan
+     * nilai DB: terisi = tulis identifier IANA tervalidasi; kosong = hapus file
+     * (kembali ke default Config\App/.env). Dipanggil saat simpan dan saat
+     * halaman dibuka (self-heal). Gagal tulis tidak menggagalkan penyimpanan.
+     */
+    private function syncTimezoneCache(?string $tz): void
+    {
+        $file = WRITEPATH . 'cache' . DIRECTORY_SEPARATOR . 'app_timezone.php';
+
+        try {
+            if ($tz !== null && $tz !== '' && in_array($tz, \DateTimeZone::listIdentifiers(), true)) {
+                $content = "<?php\n\nreturn " . var_export($tz, true) . ";\n";
+                if (! is_file($file) || (string) file_get_contents($file) !== $content) {
+                    file_put_contents($file, $content);
+                }
+            } elseif (is_file($file)) {
+                @unlink($file);
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Institution: gagal sinkron cache zona waktu: ' . $e->getMessage());
         }
     }
 
