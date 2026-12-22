@@ -1,7 +1,21 @@
 {
-    "build": 113,
-    "name": "1.0.112",
+    "build": 114,
+    "name": "1.0.113",
     "releases": [
+        {
+            "build": 114,
+            "name": "1.0.113",
+            "version": "2026-12-22",
+            "notes": "Update pengaturan zona wakti di Pengaturan Satker",
+            "files": [
+                "README.md",
+                "app/Config/App.php",
+                "app/Controllers/InstitutionController.php",
+                "app/Database/Migrations/2026-12-22-000090_AddTimezoneToInstitutionSettings.php",
+                "app/Models/InstitutionSettingModel.php",
+                "app/Views/panel/institution/index.php"
+            ]
+        },
         {
             "build": 113,
             "name": "1.0.112",
