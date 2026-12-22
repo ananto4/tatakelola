@@ -748,6 +748,18 @@ $routes->group('api/v1/wa', ['filter' => 'waauth'], static function ($routes) {
 });
 
 // --------------------------------------------------------------------
+// API Monitor Backup — laporan hasil cron sinkronisasi data dari server
+// lain (mis. sync-sipp.sh di VPS). Auth: Bearer Token via filter
+// 'backupauth' (bukan session/CSRF browser). Token diatur di .env:
+// backup.api.token. Job auto-register dari field `job`; idempoten per
+// eksekusi via client_run_key (retry cron aman). 1 report = 1 request.
+// --------------------------------------------------------------------
+$routes->group('api/v1/backup', ['filter' => 'backupauth'], static function ($routes) {
+    $routes->post('report', 'Api\Backup\BackupApiController::report');
+    $routes->get('status', 'Api\Backup\BackupApiController::status');
+});
+
+// --------------------------------------------------------------------
 // API Internal untuk Hermes Agent (jaringan internal Docker)
 // Auth: Bearer Token via filter 'agentauth' (bukan session/CSRF browser).
 // Token diatur di .env: agent.api.token.

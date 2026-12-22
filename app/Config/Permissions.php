@@ -83,6 +83,10 @@ class Permissions extends BaseConfig
         'bendahara.view'             => ['module' => 'Bendahara', 'label' => 'Melihat penghasilan dan cicilan/pinjaman miliknya sendiri', 'roles' => ['employee', 'hr_verifier', 'approver']],
         'wa.manage'                  => ['module' => 'WhatsApp', 'label' => 'Mengelola integrasi WhatsApp: mengaktifkan/nonaktifkan modul, URL API kustom, provider, nomor uji, dan riwayat push keluar (admin saja)', 'roles' => []],
 
+        // ---- Monitor Backup
+        'backup.manage'              => ['module' => 'Monitor Backup', 'label' => 'Mengelola job monitor backup cron eksternal: tambah/ubah label, ambang stale, dan aktif-nonaktif; menerima notifikasi hasil backup gagal/buntu; serta melihat log dan laporan', 'roles' => ['hr_verifier']],
+        'backup.view'                => ['module' => 'Monitor Backup', 'label' => 'Melihat log hasil backup/cron sinkronisasi eksternal dan laporan bulanan/triwulanan/tahunan (read-only, tidak dapat mengelola job)', 'roles' => ['hr_verifier']],
+
         // ---- Sistem
         'user.manage'              => ['module' => 'Sistem', 'label' => 'Mengelola akun pengguna', 'roles' => []],
         'institution.manage'       => ['module' => 'Sistem', 'label' => 'Mengubah nama aplikasi, identitas satker, PPK, dan logo (admin saja)', 'roles' => []],
