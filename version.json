@@ -1,7 +1,18 @@
 {
-    "build": 114,
-    "name": "1.0.113",
+    "build": 115,
+    "name": "1.0.114",
     "releases": [
+        {
+            "build": 115,
+            "name": "1.0.114",
+            "version": "2026-12-22",
+            "notes": "Update pengaturan satker",
+            "files": [
+                "README.md",
+                "app/Controllers/InstitutionController.php",
+                "app/Views/panel/institution/index.php"
+            ]
+        },
         {
             "build": 114,
             "name": "1.0.113",

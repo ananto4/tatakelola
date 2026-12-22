@@ -203,7 +203,7 @@ class InstitutionController extends Controller
                 ->with('error', 'Tanggal berlaku akhir tidak boleh lebih awal dari tanggal mulai.');
         }
 
-        // --- URL API data pegawai (SIMTEPA): kosong = tombol import nonaktif.
+        // --- URL API data pegawai: kosong = tombol import nonaktif.
         // Skema hanya http/https; valid_url sudah menyaring bentuk umum.
         $apiUrlRaw = trim((string) $r->getPost('employee_api_url'));
         $apiScheme = strtolower((string) (parse_url($apiUrlRaw, PHP_URL_SCHEME) ?? ''));
