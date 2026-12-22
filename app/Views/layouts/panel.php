@@ -736,6 +736,9 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                             <?php if (can('helpdesk.request', 'helpdesk.manage')): ?>
                                 <?= $menuLink('helpdesk', site_url('panel/helpdesk'), 'Helpdesk / Insiden TI') ?>
                             <?php endif; ?>
+                            <?php if (can('helpdesk.manage')): ?>
+                                <?= $menuLink('helpdesk_report', site_url('panel/helpdesk/laporan'), 'Laporan Helpdesk') ?>
+                            <?php endif; ?>
                         </nav>
                     </div>
                 </div>
