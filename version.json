@@ -1,7 +1,29 @@
 {
-    "build": 115,
-    "name": "1.0.114",
+    "build": 116,
+    "name": "1.0.115",
     "releases": [
+        {
+            "build": 116,
+            "name": "1.0.115",
+            "version": "2026-12-22",
+            "notes": "Penambahan modul backup monitor",
+            "files": [
+                "README.md",
+                "app/Commands/ReminderDispatch.php",
+                "app/Config/Filters.php",
+                "app/Config/Permissions.php",
+                "app/Config/Routes.php",
+                "app/Controllers/Api/Backup/BackupApiController.php",
+                "app/Controllers/MonitorBackupController.php",
+                "app/Database/Migrations/2026-12-22-000091_AddBackupMonitorTables.php",
+                "app/Filters/BackupAuth.php",
+                "app/Libraries/BackupMonitorService.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/monitor-backup/index.php",
+                "app/Views/panel/monitor-backup/report.php",
+                "app/Views/panel/monitor-backup/show.php"
+            ]
+        },
         {
             "build": 115,
             "name": "1.0.114",

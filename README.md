@@ -503,7 +503,7 @@ Konfigurasi `.env` aplikasi: `wa.api.token` (Bearer bot→app; filter `waauth`, 
 Menu **WhatsApp → Pengaturan WhatsApp** (khusus admin; permission `wa.manage` tidak diberikan ke role non-admin) untuk mengelola integrasi tanpa menyentuh `.env` untuk hal-hal operasional. Konfigurasi disimpan di tabel singleton `wa_settings` (migrasi 000088):
 
 - **Aktifkan modul WhatsApp** (`enabled`, master toggle): bila **nonaktif**, seluruh push keluar dilewati (`WaPushService` mengembalikan status *skipped*, tercatat di `wa_push_log`) **dan** endpoint chat `POST /api/v1/wa/message` menolak pesan dengan sopan ("Modul WhatsApp sedang nonaktif"). Default **nonaktif** — admin yang mengaktifkan.
-- **URL API WhatsApp** (`api_url`): URL bot kustom (mis. `http://100.64.24.87:3003`). Bila kosong, fallback ke `.env` `wa.bot.url`. Divalidasi sebagai URL lengkap (http/https).
+- **URL API WhatsApp** (`api_url`): URL bot kustom (mis. `http://123.45.67.89:3003`). Bila kosong, fallback ke `.env` `wa.bot.url`. Divalidasi sebagai URL lengkap (http/https).
 - **Provider** (`api_provider`): saat ini hanya `bot` (wa-client `send1`) yang diimplementasi; `fonnte`/`wablas`/`custom` dapat dipilih tapi push di-skip "belum didukung" (pintu provider masa depan).
 - **Nomor uji kirim** (`test_number`) + tombol **Kirim Pesan Uji**: mengirim pesan tes via `WaPushService::sendToPhone` (nomor dinormalisasi) untuk memverifikasi koneksi tanpa menunggu kejadian nyata.
 - **Kartu status token**: menampilkan apakah `wa.bot.token` (keluar) dan `wa.api.token` (masuk) terpasang di `.env` — **hanya status terpasang/belum**, panel tidak pernah mengisi/menampilkan nilai token. **Token Bearer selalu dari `.env`**, tidak disimpan di DB (kredensial aman dari dump/backup database).

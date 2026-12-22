@@ -73,7 +73,7 @@ $activeCount = count(array_filter($jobs, static fn (array $j): bool => $j['is_ac
         <div>
             <h2 style="margin: 0; font-size: 1.15rem;">Monitor Backup</h2>
             <p style="color: var(--text-muted); margin: 0.25rem 0 0; font-size: 0.9rem;">
-                Hasil cron sinkronisasi data eksternal (mis. <code>sync-sipp.sh</code> di VPS) yang dikirim berkala
+                Hasil cron sinkronisasi data eksternal (mis. <code>sync-data.sh</code> di VPS) yang dikirim berkala
                 lewat API Bearer-token. «Backup bisu» (cron mati / skrip gagal sebelum lapor) tertangkap watchdog
                 yang menumpang cron pengingat — tanpa entri cron tambahan untuk pemantauan.
             </p>
@@ -223,9 +223,9 @@ $activeCount = count(array_filter($jobs, static fn (array $j): bool => $j['is_ac
     <details style="margin-top: 0.6rem;">
         <summary style="cursor: pointer; font-size: 0.9rem; color: var(--text-muted);">Buka/tutup petunjuk lengkap (4 langkah + contoh payload)</summary>
         <ol style="font-size: 0.88rem; line-height: 1.65; padding-left: 1.2rem;">
-            <li>Salin skrip template <code>deploy/scripts/sync-sipp.sh</code> (atau snippet generik untuk cron lain) ke server pelapor; isi <code>APP_URL</code> dan <code>TOKEN</code> (nilai <code>backup.api.token</code> dari .env aplikasi — jangan pernah di-commit).</li>
+            <li>Salin skrip template <code>deploy/scripts/sync-data.sh</code> (atau snippet generik untuk cron lain) ke server pelapor; isi <code>APP_URL</code> dan <code>TOKEN</code> (nilai <code>backup.api.token</code> dari .env aplikasi — jangan pernah di-commit).</li>
             <li>Pasang cron di server pelapor, misal tiap hari 02:15:
-                <pre style="background:#f4f6f8; padding:.5rem .75rem; border-radius:6px; overflow-x:auto;"><code>15 2 * * * /opt/scripts/sync-sipp.sh >> /var/log/sync-sipp.cron.log 2>&1</code></pre>
+                <pre style="background:#f4f6f8; padding:.5rem .75rem; border-radius:6px; overflow-x:auto;"><code>15 2 * * * /opt/scripts/sync-data.sh >> /var/log/sync-data.cron.log 2>&1</code></pre>
             </li>
             <li>Setiap eksekusi mengirim report (ok / failed / skipped / error) ke endpoint di bawah. Replay aman — kunci <code>run_key</code> UUID membuat report ulang tidak menduplikasi.</li>
             <li>Notifikasi masalah (GAGAL / ERROR / SKIP berurutan / tidak lapor &gt; ambang) menuju inbox + push FCM pemegang <code>backup.manage</code> dan admin. Watchdog menumpang cron <code>reminder:dispatch</code> yang sudah berjalan.</li>
@@ -235,17 +235,17 @@ $activeCount = count(array_filter($jobs, static fn (array $j): bool => $j['is_ac
             Endpoint status (read-only): <code><?= esc((string) $statusUrl) ?></code> (GET)
         </p>
         <pre style="background:#f4f6f8; padding:.5rem .75rem; border-radius:6px; overflow-x:auto; font-size:.78rem;"><code>{
-  "job": "sync-sipp",
+  "job": "sync-data",
   "run_key": "&lt;uuid-per-eksekusi&gt;",
   "status": "ok|failed|skipped|error",
-  "source_host": "root@192.168.10.10",
+  "source_host": "root@123.456.1.10",
   "started_at": "2026-12-22 02:15:00",
   "finished_at": "2026-12-22 02:18:31",
   "exit_code": 0,
   "note": "=== Selesai sync (gagal: 0) ===",
   "targets": [
     { "source": "/backup/", "dest": "/backup/", "status": "ok" },
-    { "source": "/var/www/html/menpan", "dest": "/www/wwwroot/x/", "status": "fail", "exit_code": 12, "message": "rsync: connection unexpectedly closed" }
+    { "source": "/var/www/html", "dest": "/www/wwwroot/x/", "status": "fail", "exit_code": 12, "message": "rsync: connection unexpectedly closed" }
   ]
 }</code></pre>
     </details>
