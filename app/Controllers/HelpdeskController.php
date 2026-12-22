@@ -222,6 +222,19 @@ class HelpdeskController extends Controller
             'updated_by'           => $user > 0 ? $user : null,
         ];
 
+        // resolved_at: diisi saat transisi ke selesai/ditutup (waktu selesai
+        // untuk laporan); dipertahankan bila sudah selesai sebelumnya (edit
+        // PIC/resolusi tidak menggeser waktu); dikosongkan bila status
+        // kembali ke terbuka/diproses.
+        $doneStatuses = [HelpdeskTicketModel::STATUS_SELESAI, HelpdeskTicketModel::STATUS_DITUTUP];
+        $wasDone      = in_array((string) $ticket['status'], $doneStatuses, true);
+        $isDone       = in_array($status, $doneStatuses, true);
+        if ($isDone && ! $wasDone) {
+            $data['resolved_at'] = date('Y-m-d H:i:s');
+        } elseif (! $isDone) {
+            $data['resolved_at'] = null;
+        }
+
         (new HelpdeskTicketModel())->update($id, $data);
 
         AuditLog::record('helpdesk.handle', 'helpdesk_ticket', $id, [

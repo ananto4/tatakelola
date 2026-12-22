@@ -20,6 +20,7 @@ class HelpdeskTicketModel extends Model
     protected $allowedFields = [
         'ticket_number', 'category', 'title', 'description', 'priority',
         'status', 'assigned_employee_id', 'resolution', 'created_by', 'updated_by',
+        'resolved_at',
     ];
 
     // Dropdown kurasi (pola master generik seperti kategori laporan/TIK).
