@@ -39,6 +39,8 @@ class InstitutionSettingModel extends Model
         'employee_api_url',
         // Tahun aktif satker; NULL = tahun kalender berjalan.
         'active_year',
+        // Zona waktu aplikasi per satker (IANA); NULL = default Config\App.
+        'timezone',
     ];
 
     protected array $casts = [

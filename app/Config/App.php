@@ -35,6 +35,15 @@ class App extends BaseConfig
     {
         parent::__construct();
 
+        // Zona waktu per satker (modul Pengaturan Satker): file cache turunan
+        // dari institution_settings.timezone, ditulis controller saat disimpan.
+        // File tidak ada / nilai tidak valid = nilai di atas dipertahankan
+        // (override .env app.appTimezone bila ter-set, jika tidak default kelas).
+        $cachedTimezone = $this->readTimezoneCache();
+        if ($cachedTimezone !== null) {
+            $this->appTimezone = $cachedTimezone;
+        }
+
         // Deteksi host dari request HANYA selama wizard instalasi pertama
         // berjalan, yaitu saat app.baseURL belum ter-set sama sekali di
         // .env/environment. Begitu wizard menulis .env (app.baseURL eksplisit),
@@ -52,6 +61,35 @@ class App extends BaseConfig
             $this->baseURL          = $detected['url'];
             $this->allowedHostnames = [$detected['host']];
         }
+    }
+
+    /**
+     * Baca cache zona waktu per satker: writable/cache/app_timezone.php
+     * (berisi `return '<IANA identifier>';`). Hanya identifier IANA valid yang
+     * diterima; file hilang/rusak = null (pertahankan nilai .env/default).
+     */
+    private function readTimezoneCache(): ?string
+    {
+        $base = defined('WRITEPATH')
+            ? rtrim(WRITEPATH, '/\\') . DIRECTORY_SEPARATOR
+            : dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'writable' . DIRECTORY_SEPARATOR;
+        $file = $base . 'cache' . DIRECTORY_SEPARATOR . 'app_timezone.php';
+
+        if (! is_file($file)) {
+            return null;
+        }
+
+        try {
+            $tz = include $file;
+        } catch (\Throwable) {
+            return null;
+        }
+
+        if (! is_string($tz) || $tz === '' || ! in_array($tz, \DateTimeZone::listIdentifiers(), true)) {
+            return null;
+        }
+
+        return $tz;
     }
 
     /**
