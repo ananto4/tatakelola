@@ -164,6 +164,7 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('simpan', 'HelpdeskController::store');
         // Laporan agregat (hanya helpdesk.manage — dicek ulang di controller).
         $routes->get('laporan', 'HelpdeskReportController::index');
+        $routes->get('laporan/excel', 'HelpdeskReportController::exportExcel');
         $routes->post('(:num)/status', 'HelpdeskController::handle/$1');
         $routes->post('(:num)/komentar', 'HelpdeskController::comment/$1');
         $routes->post('(:num)/batal', 'HelpdeskController::cancel/$1');

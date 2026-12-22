@@ -51,6 +51,7 @@
             </select>
         </div>
         <button class="btn btn-primary" type="submit">Tampilkan</button>
+        <a class="btn btn-outline" href="<?= site_url('panel/helpdesk/laporan/excel') ?>?type=<?= esc((string) $type, 'attr') ?>&tahun=<?= (int) $year ?>&bulan=<?= (int) $month ?>&triwulan=<?= (int) $quarter ?>">Unduh Excel</a>
     </form>
 </section>
 

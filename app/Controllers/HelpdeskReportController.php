@@ -2,8 +2,10 @@
 
 namespace App\Controllers;
 
+use App\Libraries\AuditLog;
 use App\Models\HelpdeskTicketModel;
 use CodeIgniter\Controller;
+use CodeIgniter\Exceptions\PageNotFoundException;
 use Config\Database;
 
 /**
@@ -65,6 +67,175 @@ class HelpdeskReportController extends Controller
             'pics'          => $report['pics'],
             'topRequesters' => $report['topRequesters'],
         ]);
+    }
+
+    // ==================================================================
+    // Ekspor Excel
+    // ==================================================================
+
+    public function exportExcel()
+    {
+        helper(['url']);
+
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
+        }
+
+        [$type, $year, $month, $quarter] = $this->resolvePeriod();
+        [$start, $end]                   = $this->periodRange($type, $year, $month, $quarter);
+
+        $report = $this->buildReport($type, $year, $month, $quarter, $start, $end);
+
+        $tmp = tempnam(WRITEPATH, 'helpdesk-laporan-xlsx-');
+        if ($tmp === false) {
+            throw PageNotFoundException::forPageNotFound('Server gagal menyiapkan file ekspor.');
+        }
+
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($this->buildWorkbook($type, $year, $month, $quarter, $report)))->save($tmp);
+        $binary = (string) file_get_contents($tmp);
+        @unlink($tmp);
+
+        AuditLog::record('helpdesk.report.export', 'helpdesk_ticket', null, [
+            'type'    => $type,
+            'year'    => $year,
+            'month'   => $month,
+            'quarter' => $quarter,
+        ]);
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $this->excelFilename($type, $year, $month, $quarter) . '"')
+            ->setHeader('Content-Length', (string) strlen($binary))
+            ->setHeader('Cache-Control', 'private, no-store')
+            ->setBody($binary);
+    }
+
+    private function excelFilename(string $type, int $year, int $month, int $quarter): string
+    {
+        return match ($type) {
+            'bulanan'  => sprintf('Laporan-Helpdesk-%04d-%02d.xlsx', $year, $month),
+            'triwulan' => sprintf('Laporan-Helpdesk-%04d-Q%d.xlsx', $year, $quarter),
+            default    => sprintf('Laporan-Helpdesk-%04d.xlsx', $year),
+        };
+    }
+
+    /**
+     * Workbook: Ringkasan + Tren + sheet dimensi (kategori/prioritas/PIC/
+     * status) + pemohon teratas. Sheet aktif dikembalikan ke Ringkasan.
+     *
+     * @param array<string,mixed> $report
+     */
+    private function buildWorkbook(string $type, int $year, int $month, int $quarter, array $report): \PhpOffice\PhpSpreadsheet\Spreadsheet
+    {
+        $sheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+
+        // ---- Ringkasan ----
+        $ws = $sheet->getActiveSheet();
+        $ws->setTitle('Ringkasan');
+        $ws->setCellValue('A1', 'LAPORAN HELPDESK / INSIDEN TI');
+        $ws->setCellValue('A2', (string) institution('institution_name', app_name()));
+        $ws->setCellValue('A3', 'Periode: ' . $this->periodLabel($type, $year, $month, $quarter));
+        $ws->setCellValue('A4', 'Dicetak: ' . date('d-m-Y H:i'));
+        $ws->getStyle('A1:B4')->getFont()->setBold(true);
+
+        $summaryRows = [
+            ['Tiket masuk (dibuat pada periode)', (int) $report['summary']['masuk']],
+            ['Selesai pada periode', (int) $report['summary']['resolved']],
+            ['Backlog saat ini (terbuka + diproses)', (int) $report['summary']['backlog']],
+            ['Dibatalkan (kohort masuk periode)', (int) $report['summary']['cancelled']],
+            ['Rata-rata waktu penyelesaian', (string) $report['summary']['avgLabel']],
+        ];
+        $row = 6;
+        foreach ($summaryRows as [$label, $value]) {
+            $ws->setCellValue('A' . $row, (string) $label);
+            $ws->setCellValue('B' . $row, $value);
+            $row++;
+        }
+        $ws->getColumnDimension('A')->setAutoSize(true);
+        $ws->getColumnDimension('B')->setAutoSize(true);
+
+        // ---- Tren ----
+        $this->writeTableSheet(
+            $sheet,
+            'Tren',
+            ['Periode', 'Masuk', 'Selesai', 'Rata-rata Waktu Selesai'],
+            array_map(static fn (array $t): array => [(string) $t['label'], (int) $t['masuk'], (int) $t['selesai'], (string) $t['avgLabel']], $report['trend'])
+        );
+
+        // ---- Sheet dimensi (struktur baris sama: label/jml/selesai/belum/pct/avg) ----
+        $dimHeaders = static fn (string $first): array => [$first, 'Masuk', 'Selesai', 'Belum Selesai', '% Selesai', 'Rata-rata Waktu'];
+        $dimRows    = static fn (array $rows): array => array_map(
+            static fn (array $r): array => [
+                (string) $r['label'],
+                (int) $r['jml'],
+                (int) $r['selesai'],
+                (int) $r['belum'],
+                number_format((float) $r['pct'], 1, ',', '.') . '%',
+                (string) $r['avgLabel'],
+            ],
+            $rows
+        );
+        $this->writeTableSheet($sheet, 'Per Kategori', $dimHeaders('Kategori'), $dimRows($report['categories']));
+        $this->writeTableSheet($sheet, 'Per Prioritas', $dimHeaders('Prioritas'), $dimRows($report['priorities']));
+        $this->writeTableSheet($sheet, 'Per PIC', $dimHeaders('PIC'), $dimRows($report['pics']));
+
+        // Status: distribusi kohort (persen terhadap total masuk periode).
+        $statusTotal = array_sum(array_map(static fn (array $r): int => (int) $r['jml'], $report['statuses']));
+        $this->writeTableSheet(
+            $sheet,
+            'Per Status',
+            ['Status', 'Jumlah', '% dari Kohort'],
+            array_map(
+                static fn (array $r): array => [
+                    (string) $r['label'],
+                    (int) $r['jml'],
+                    ($statusTotal > 0 ? number_format((int) $r['jml'] / $statusTotal * 100, 1, ',', '.') : '0,0') . '%',
+                ],
+                $report['statuses']
+            )
+        );
+
+        $this->writeTableSheet(
+            $sheet,
+            'Pemohon Teratas',
+            ['Pemohon', 'Jumlah Tiket'],
+            array_map(static fn (array $r): array => [(string) $r['label'], (int) $r['jml']], $report['topRequesters'])
+        );
+
+        $sheet->setActiveSheetIndex(0);
+
+        return $sheet;
+    }
+
+    /**
+     * Satu sheet tabel: header tebal baris 1, data mulai baris 2, autosize.
+     *
+     * @param list<string>      $headers
+     * @param list<list<mixed>> $rows
+     */
+    private function writeTableSheet(\PhpOffice\PhpSpreadsheet\Spreadsheet $sheet, string $title, array $headers, array $rows): void
+    {
+        $ws = $sheet->createSheet();
+        $ws->setTitle($title);
+
+        foreach ($headers as $i => $h) {
+            $cell                = chr(ord('A') + $i) . '1';
+            $ws->setCellValue($cell, (string) $h);
+            $ws->getStyle($cell)->getFont()->setBold(true);
+        }
+
+        $row = 2;
+        foreach ($rows as $data) {
+            foreach ($data as $i => $value) {
+                $ws->setCellValue(chr(ord('A') + $i) . $row, $value);
+            }
+            $row++;
+        }
+
+        foreach (array_keys($headers) as $i) {
+            $ws->getColumnDimension(chr(ord('A') + $i))->setAutoSize(true);
+        }
     }
 
     // ==================================================================
