@@ -1,7 +1,17 @@
 {
-    "build": 116,
-    "name": "1.0.115",
+    "build": 117,
+    "name": "1.0.116",
     "releases": [
+        {
+            "build": 117,
+            "name": "1.0.116",
+            "version": "2026-12-22",
+            "notes": "Update minor pindahkan menu monitor backup ke TIK",
+            "files": [
+                "README.md",
+                "app/Views/layouts/panel.php"
+            ]
+        },
         {
             "build": 116,
             "name": "1.0.115",
