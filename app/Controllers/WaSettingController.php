@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\AuditLog;
+use App\Libraries\WaAutoReplyService;
 use App\Libraries\WaPushService;
 use App\Libraries\WaSettingService;
 use CodeIgniter\Controller;
@@ -45,6 +46,10 @@ class WaSettingController extends Controller
         // Riwayat push terakhir (50 baris).
         $history = $db->table('wa_push_log')->orderBy('id', 'DESC')->limit(50)->get()->getResultArray();
 
+        // Jawaban otomatis kustom: seluruh aturan + baris yang sedang diedit (?edit=ID).
+        $editId   = (int) ($this->request->getGet('edit') ?? 0);
+        $editRule = $editId > 0 ? WaAutoReplyService::find($editId) : null;
+
         return view('panel/whatsapp/settings', [
             'title'         => 'Pengaturan WhatsApp — Tata Kelola',
             'pageHeading'   => 'Pengaturan WhatsApp',
@@ -55,6 +60,8 @@ class WaSettingController extends Controller
             'pushToday'     => $pushToday,
             'pushOkToday'   => $pushOkToday,
             'history'       => $history,
+            'autoReplies'   => WaAutoReplyService::all(),
+            'editRule'      => $editRule,
         ]);
     }
 
@@ -131,6 +138,180 @@ class WaSettingController extends Controller
         }
 
         return redirect()->to(site_url('panel/whatsapp'))->with('error', 'Pesan uji gagal: ' . $result['detail']);
+    }
+
+    // ==================================================================
+    // Jawaban Otomatis Kustom (aturan exact-match keyword -> balasan)
+    // ==================================================================
+
+    /**
+     * Simpan aturan baru atau perbarui yang sedang diedit (id > 0).
+     * Validasi bentrok-kata-bawaan dilakukan WaAutoReplyService::validate().
+     */
+    public function autoReplySave()
+    {
+        helper(['url']);
+
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
+        }
+
+        $id       = (int) ($this->request->getPost('id') ?? 0);
+        $keyword  = WaAutoReplyService::normalize((string) ($this->request->getPost('keyword') ?? ''));
+        $reply    = trim((string) ($this->request->getPost('reply') ?? ''));
+        $isActive = $this->request->getPost('is_active') ? 1 : 0;
+
+        $errors = WaAutoReplyService::validate(
+            (string) ($this->request->getPost('keyword') ?? ''),
+            (string) ($this->request->getPost('reply') ?? '')
+        );
+
+        // Duplikat keyword (kecuali diri sendiri saat edit).
+        $dup = Database::connect()->table('wa_auto_replies')
+            ->where('keyword', $keyword)
+            ->where('id !=', $id)
+            ->countAllResults();
+        if ($dup > 0) {
+            $errors[] = 'Keyword "' . $keyword . '" sudah dipakai aturan lain.';
+        }
+
+        if ($errors !== []) {
+            return redirect()->back()->withInput()->with('error', implode(' ', $errors));
+        }
+
+        $now  = date('Y-m-d H:i:s');
+        $data = [
+            'keyword'    => $keyword,
+            'reply'      => $reply,
+            'is_active'  => $isActive,
+            'updated_at' => $now,
+        ];
+        $db = Database::connect();
+
+        if ($id > 0) {
+            if (WaAutoReplyService::find($id) === null) {
+                return redirect()->to(site_url('panel/whatsapp'))->with('error', 'Aturan tidak ditemukan.');
+            }
+
+            $db->table('wa_auto_replies')->where('id', $id)->update($data);
+
+            AuditLog::record('wa.auto_reply.update', 'wa_auto_replies', $id, [
+                'keyword'   => $keyword,
+                'is_active' => $isActive,
+            ]);
+
+            return redirect()->to(site_url('panel/whatsapp'))
+                ->with('success', 'Aturan "' . $keyword . '" diperbarui.');
+        }
+
+        $data['created_at'] = $now;
+        $db->table('wa_auto_replies')->insert($data);
+        $newId = (int) $db->insertID();
+
+        AuditLog::record('wa.auto_reply.create', 'wa_auto_replies', $newId, [
+            'keyword'   => $keyword,
+            'is_active' => $isActive,
+        ]);
+
+        return redirect()->to(site_url('panel/whatsapp'))
+            ->with('success', 'Aturan "' . $keyword . '" ditambahkan — aktif saat pesan masuk persis sama (di luar percakapan/intent bawaan).');
+    }
+
+    /** Balik status aktif/nonaktif satu aturan. */
+    public function autoReplyToggle(int $id)
+    {
+        helper(['url']);
+
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
+        }
+
+        $rule = WaAutoReplyService::find($id);
+        if ($rule === null) {
+            return redirect()->to(site_url('panel/whatsapp'))->with('error', 'Aturan tidak ditemukan.');
+        }
+
+        $newActive = (int) $rule['is_active'] === 1 ? 0 : 1;
+
+        Database::connect()->table('wa_auto_replies')
+            ->where('id', $id)
+            ->update([
+                'is_active'  => $newActive,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+
+        AuditLog::record('wa.auto_reply.toggle', 'wa_auto_replies', $id, [
+            'keyword'   => (string) $rule['keyword'],
+            'is_active' => $newActive,
+        ]);
+
+        return redirect()->to(site_url('panel/whatsapp'))
+            ->with('success', 'Aturan "' . $rule['keyword'] . '" ' . ($newActive === 1 ? 'diaktifkan.' : 'dinonaktifkan — tetap tersimpan, tidak melayani balasan.'));
+    }
+
+    /** Hapus aturan permanen (histori hits ikut hilang — data master tanpa retensi). */
+    public function autoReplyDelete(int $id)
+    {
+        helper(['url']);
+
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
+        }
+
+        $rule = WaAutoReplyService::find($id);
+        if ($rule === null) {
+            return redirect()->to(site_url('panel/whatsapp'))->with('error', 'Aturan tidak ditemukan.');
+        }
+
+        Database::connect()->table('wa_auto_replies')->where('id', $id)->delete();
+
+        AuditLog::record('wa.auto_reply.delete', 'wa_auto_replies', $id, [
+            'keyword' => (string) $rule['keyword'],
+            'hits'    => (int) $rule['hits'],
+        ]);
+
+        return redirect()->to(site_url('panel/whatsapp'))
+            ->with('success', 'Aturan "' . $rule['keyword'] . '" dihapus.');
+    }
+
+    /** Pratinjau nyata: kirim balasan aturan ke nomor uji (jalur WaPushService sama seperti tes umum). */
+    public function autoReplyTest(int $id)
+    {
+        helper(['url']);
+
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
+        }
+
+        $rule = WaAutoReplyService::find($id);
+        if ($rule === null) {
+            return redirect()->to(site_url('panel/whatsapp'))->with('error', 'Aturan tidak ditemukan.');
+        }
+
+        $testNo = WaSettingService::testNumber();
+        if ($testNo === '') {
+            return redirect()->to(site_url('panel/whatsapp'))->with('error', 'Isi dan simpan nomor uji terlebih dahulu.');
+        }
+
+        $result = WaPushService::sendToPhone($testNo, (string) $rule['reply']);
+
+        AuditLog::record('wa.auto_reply.test', 'wa_auto_replies', $id, [
+            'keyword' => (string) $rule['keyword'],
+            'phone'   => $testNo,
+            'status'  => $result['status'],
+        ]);
+
+        if ($result['ok']) {
+            return redirect()->to(site_url('panel/whatsapp'))
+                ->with('success', 'Pratinjau balasan "' . $rule['keyword'] . '" terkirim ke ' . $testNo . '.');
+        }
+
+        return redirect()->to(site_url('panel/whatsapp'))
+            ->with('error', 'Pratinjau gagal: ' . $result['detail']);
     }
 
     /** Menolak non-admin: kembalikan respons redirect (null bila berhak). */

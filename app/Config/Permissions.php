@@ -81,10 +81,10 @@ class Permissions extends BaseConfig
         'helpdesk.request'           => ['module' => 'Helpdesk TI', 'label' => 'Membuat tiket helpdesk/insiden TI dan melihat tiket miliknya sendiri', 'roles' => ['employee', 'hr_verifier', 'approver']],
         'bendahara.manage'           => ['module' => 'Bendahara', 'label' => 'Mengelola penghasilan & cicilan/pinjaman pegawai: tipe penghasilan, isian bulanan, pinjaman, penangguhan angsuran, dan pelunasan (tanpa approval berjenjang)', 'roles' => ['hr_verifier']],
         'bendahara.view'             => ['module' => 'Bendahara', 'label' => 'Melihat penghasilan dan cicilan/pinjaman miliknya sendiri', 'roles' => ['employee', 'hr_verifier', 'approver']],
-        'wa.manage'                  => ['module' => 'WhatsApp', 'label' => 'Mengelola integrasi WhatsApp: mengaktifkan/nonaktifkan modul, URL API kustom, provider, nomor uji, dan riwayat push keluar (admin saja)', 'roles' => []],
+        'wa.manage'                  => ['module' => 'WhatsApp', 'label' => 'Mengelola integrasi WhatsApp: mengaktifkan/nonaktifkan modul, URL API kustom, provider, nomor uji, riwayat push keluar, dan jawaban otomatis kustom (admin saja)', 'roles' => []],
 
         // ---- Monitor Backup
-        'backup.manage'              => ['module' => 'Monitor Backup', 'label' => 'Mengelola job monitor backup cron eksternal: tambah/ubah label, ambang stale, dan aktif-nonaktif; menerima notifikasi hasil backup gagal/buntu; serta melihat log dan laporan', 'roles' => ['hr_verifier']],
+        'backup.manage'              => ['module' => 'Monitor Backup', 'label' => 'Mengelola job monitor backup cron eksternal: tambah/ubah label, ambang stale, dan aktif-nonaktif; menerima notifikasi hasil backup gagal/bisu; serta melihat log dan laporan', 'roles' => ['hr_verifier']],
         'backup.view'                => ['module' => 'Monitor Backup', 'label' => 'Melihat log hasil backup/cron sinkronisasi eksternal dan laporan bulanan/triwulanan/tahunan (read-only, tidak dapat mengelola job)', 'roles' => ['hr_verifier']],
 
         // ---- Sistem

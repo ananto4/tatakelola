@@ -502,11 +502,17 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
     });
 
     // Pengaturan Integrasi WhatsApp — admin saja (wa.manage): toggle master,
-    // URL API kustom, provider, nomor uji, dan riwayat push keluar.
+    // URL API kustom, provider, nomor uji, riwayat push keluar, dan aturan
+    // jawaban otomatis kustom (exact-match; dicocokkan webhook chat di luar
+    // percakapan/state machine & intent bawaan).
     $routes->group('whatsapp', ['filter' => 'permission:wa.manage'], static function ($routes) {
         $routes->get('/', 'WaSettingController::index');
         $routes->post('simpan', 'WaSettingController::update');
         $routes->post('uji', 'WaSettingController::test');
+        $routes->post('auto-reply/simpan', 'WaSettingController::autoReplySave');
+        $routes->post('auto-reply/toggle/(:num)', 'WaSettingController::autoReplyToggle/$1');
+        $routes->post('auto-reply/hapus/(:num)', 'WaSettingController::autoReplyDelete/$1');
+        $routes->post('auto-reply/uji/(:num)', 'WaSettingController::autoReplyTest/$1');
     });
 
     // Buku Tamu — petugas (guestbook.manage) + pegawai (guestbook.view).
