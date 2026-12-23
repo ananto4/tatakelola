@@ -80,6 +80,111 @@ $curProvider = (string) ($settings['api_provider'] ?? 'bot');
 </section>
 
 <section class="card" style="margin-bottom: 1.25rem;">
+    <?php
+    $editing       = is_array($editRule ?? null) ? $editRule : null;
+    $postedActive  = old('is_active');
+    $activeChecked = $postedActive === null
+        ? ($editing === null || (int) ($editing['is_active'] ?? 1) === 1)
+        : (string) $postedActive === '1';
+    ?>
+    <h2 style="margin: 0; font-size: 1.15rem;">Jawaban Otomatis Kustom</h2>
+    <p style="margin: 0.3rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
+        Aturan <strong>pencocokan persis</strong> (kata kunci &rarr; balasan) ala FAQ untuk chat bot WhatsApp.
+        Urutan prioritas ketat: percakapan yang sedang berjalan (alur tiket/cuti) &gt; pemicu transaksi bawaan
+        (&quot;buat tiket&quot;/&quot;ajukan cuti&quot;) &gt; kata kunci dan angka menu bawaan (1&ndash;4) &gt;
+        <strong>aturan kustom di bawah</strong> &gt; menu fitur default. Aturan tidak pernah menyela percakapan
+        aktif; keyword yang bentrok dengan kata bawaan ditolak saat simpan. Keyword dinormalisasi otomatis
+        (huruf kecil + spasi tunggal); balasan dikirim apa adanya.
+    </p>
+
+    <form method="post" action="<?= site_url('panel/whatsapp/auto-reply/simpan') ?>" style="margin-top: 0.9rem; border: 1px solid var(--border); border-radius: 8px; padding: 0.9rem 1rem; background: #f8fafc;">
+        <?= csrf_field() ?>
+        <input type="hidden" name="id" value="<?= (int) old('id', (int) ($editing['id'] ?? 0)) ?>">
+        <strong style="font-size: 0.95rem;"><?= $editing !== null ? 'Edit aturan #' . (int) $editing['id'] : 'Tambah aturan baru' ?></strong>
+        <?php if ($editing !== null): ?>
+            &nbsp;<a href="<?= site_url('panel/whatsapp') ?>" style="font-size: 0.82rem;">(batal edit)</a>
+        <?php endif; ?>
+        <div class="flex wrap gap-2" style="align-items: end; margin-top: 0.6rem;">
+            <div style="flex: 1 1 220px;">
+                <label class="form-label" style="display: block; margin-bottom: .3rem;">Keyword pemicu <span style="color: var(--text-muted);">(dicocokkan persis setelah normalisasi)</span></label>
+                <input class="form-control" name="keyword" value="<?= esc((string) old('keyword', (string) ($editing['keyword'] ?? ''))) ?>" maxlength="100" required placeholder="mis. jam operasional">
+            </div>
+            <div style="flex: 3 1 320px;">
+                <label class="form-label" style="display: block; margin-bottom: .3rem;">Balasan bot <span style="color: var(--text-muted);">(maks 1000 karakter)</span></label>
+                <textarea class="form-control" name="reply" rows="3" maxlength="1000" required placeholder="Teks yang dibalas bot saat pegawai mengirim keyword ini secara persis."><?= esc((string) old('reply', (string) ($editing['reply'] ?? ''))) ?></textarea>
+            </div>
+            <input type="hidden" name="is_active" value="0">
+            <label style="display: flex; align-items: center; gap: .4rem; font-size: .86rem; padding-bottom: .45rem;">
+                <input type="checkbox" name="is_active" value="1" <?= $activeChecked ? 'checked' : '' ?> style="width: 17px; height: 17px;">
+                Aktif
+            </label>
+            <button class="btn btn-primary" type="submit"><?= $editing !== null ? 'Simpan Perubahan' : 'Tambah Aturan' ?></button>
+        </div>
+        <p style="margin: 0.55rem 0 0; font-size: 0.78rem; color: var(--text-muted);">
+            Kata bawaan tidak bisa dijadikan keyword: batal/menu/bantuan/help/cancel, angka 1&ndash;4, intent layanan
+            (cuti/helpdesk/keluar/data beserta sinonimnya), serta pemicu transaksi. Tombol <strong>Uji</strong> pada
+            tabel mengirim pratinjau balasan ke nomor uji &mdash; pesan WhatsApp sungguhan.
+        </p>
+    </form>
+
+    <?php if (($autoReplies ?? []) === []): ?>
+        <p style="margin: 0.9rem 0 0; font-size: 0.9rem; color: var(--text-muted);">
+            Belum ada aturan kustom &mdash; tambahkan lewat formulir di atas. Contoh: keyword
+            &quot;jam operasional&quot; dibalas dengan &quot;Jam kerja: Senin&ndash;Kamis 08.00&ndash;16.00, Jumat 08.00&ndash;17.00.&quot;
+        </p>
+    <?php else: ?>
+        <div class="table-wrap" style="margin-top: 0.9rem;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Keyword</th>
+                        <th>Balikan</th>
+                        <th>Status</th>
+                        <th style="text-align: right;">Dipakai</th>
+                        <th>Diperbarui</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($autoReplies as $rule): $rid = (int) $rule['id']; $isEditingRow = $editing !== null && $rid === (int) $editing['id']; ?>
+                    <tr<?= $isEditingRow ? ' style="background: #eef4fb;"' : '' ?>>
+                        <td><code><?= esc((string) $rule['keyword']) ?></code></td>
+                        <td style="max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= esc((string) $rule['reply'], 'attr') ?>"><?= esc((string) $rule['reply']) ?></td>
+                        <td>
+                            <?php if ((int) $rule['is_active'] === 1): ?>
+                                <span class="badge badge-success">aktif</span>
+                            <?php else: ?>
+                                <span class="badge">nonaktif</span>
+                            <?php endif; ?>
+                        </td>
+                        <td style="text-align: right;"><?= (int) $rule['hits'] ?></td>
+                        <td style="white-space: nowrap; font-size: .85rem;"><?= esc((string) ($rule['updated_at'] ?: $rule['created_at'] ?: '-')) ?></td>
+                        <td>
+                            <div style="display: flex; gap: .35rem; flex-wrap: wrap; align-items: center;">
+                                <form method="post" action="<?= site_url('panel/whatsapp/auto-reply/toggle/' . $rid) ?>" style="display: inline;">
+                                    <?= csrf_field() ?>
+                                    <button class="btn btn-outline btn-sm" type="submit"><?= (int) $rule['is_active'] === 1 ? 'Nonaktifkan' : 'Aktifkan' ?></button>
+                                </form>
+                                <a class="btn btn-outline btn-sm" href="<?= site_url('panel/whatsapp') ?>?edit=<?= $rid ?>">Edit</a>
+                                <form method="post" action="<?= site_url('panel/whatsapp/auto-reply/uji/' . $rid) ?>" style="display: inline;" onsubmit="return confirm('Kirim pratinjau balasan aturan ini ke nomor uji? Pesan WhatsApp sungguhan akan terkirim.');">
+                                    <?= csrf_field() ?>
+                                    <button class="btn btn-outline btn-sm" type="submit">Uji</button>
+                                </form>
+                                <form method="post" action="<?= site_url('panel/whatsapp/auto-reply/hapus/' . $rid) ?>" style="display: inline;" onsubmit="return confirm('Hapus aturan ini secara permanen?');">
+                                    <?= csrf_field() ?>
+                                    <button class="btn btn-danger btn-sm" type="submit">Hapus</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</section>
+
+<section class="card" style="margin-bottom: 1.25rem;">
     <h2 style="margin: 0 0 0.5rem; font-size: 1.05rem;">Statistik Push Hari Ini</h2>
     <p style="margin:0;font-size:0.9rem;">
         Total upaya: <strong><?= (int) $pushToday ?></strong> &nbsp;·&nbsp;
