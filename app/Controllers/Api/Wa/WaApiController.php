@@ -6,6 +6,7 @@ use App\Libraries\AuditLog;
 use App\Libraries\Delegations;
 use App\Libraries\LeaveCalculator;
 use App\Libraries\Notifier;
+use App\Libraries\WaAutoReplyService;
 use App\Libraries\WaSettingService;
 use App\Models\EmployeeModel;
 use App\Models\HelpdeskTicketModel;
@@ -30,6 +31,12 @@ use Throwable;
  *
  * Validasi transaksi meniru alur panel (HelpdeskController::store dan
  * LeaveController::store) — sumber kebenaran tetap kedua controller itu.
+ *
+ * Jawaban otomatis kustom (tabel wa_auto_replies, dikelola di panel Pengaturan
+ * WhatsApp) bersifat exact-match dan hanya dicocokkan setelah semua jalur bawaan
+ * gagal: sesi aktif > pemicu transaksi > intent sistem/angka menu > aturan
+ * kustom > menu default. Sesi kedaluwarsa (> TTL 30 menit) dihapus saat lookup
+ * dan pegawai diberi tahu sekali melalui balasan berikutnya (pendingNotice).
  */
 class WaApiController extends Controller
 {
@@ -55,6 +62,12 @@ class WaApiController extends Controller
 
     /** Kata escape universal di tengah alur -> bersihkan percakapan, kembali ke menu. */
     private const ESCAPE_WORDS = ['batal', 'menu', 'bantuan', 'help', 'cancel'];
+
+    /** Pemberitahuan sekali-tayang saat sesi kedaluwarsa — disisipkan json(). */
+    private const NOTICE_EXPIRED = 'Sesi percakapan Anda sebelumnya telah berakhir (batas waktu 30 menit). Mulai lagi kapan saja — kirim salah satu perintah di bawah.';
+
+    /** Antrean pemberitahuan (maks satu pesan); dikosongkan setelah dipakai json(). */
+    private string $pendingNotice = '';
 
     public function message()
     {
@@ -114,6 +127,18 @@ class WaApiController extends Controller
         }
 
         $service = $this->resolveService($text);
+
+        // Jawaban otomatis kustom (exact-match ternormalisasi) — baru dicocokkan
+        // bila TIDAK ada sesi aktif, pemicu transaksi, maupun intent/angka menu
+        // bawaan yang cocok. Aturan tidak pernah menyela state machine (urutan
+        // prioritas penuh: lihat docblock WaAutoReplyService).
+        if ($service === null) {
+            $rule = WaAutoReplyService::match($textRaw);
+
+            if ($rule !== null) {
+                return $this->json(true, (string) $rule['reply']);
+            }
+        }
 
         return match ($service) {
             'cuti'     => $this->json(true, $this->cutiReply($empId)),
@@ -702,19 +727,28 @@ class WaApiController extends Controller
     {
         $db = Database::connect();
 
-        // Lazy cleanup: baris kedaluwarsa dihapus saat lookup.
-        $db->table('wa_conversations')
-            ->where('phone', $phone)
-            ->where('expires_at <', date('Y-m-d H:i:s'))
-            ->delete();
-
         $row = $db->table('wa_conversations')
             ->where('phone', $phone)
             ->orderBy('id', 'DESC')
             ->get()
             ->getRowArray();
 
-        return $row ?: null;
+        if ($row === null) {
+            return null;
+        }
+
+        // Kedaluwarsa lewat TTL: hapus (lazy cleanup seperti semula) SEKALIGUS
+        // pasang pemberitahuan sekali-tayang — user tahu sesinya berakhir,
+        // bukan dijawab menusuk tiba-tiba. Balasan berikutnya memancingnya
+        // lewat json() (pendingNotice).
+        if (strtotime((string) $row['expires_at']) < time()) {
+            $db->table('wa_conversations')->where('id', (int) $row['id'])->delete();
+            $this->pendingNotice = self::NOTICE_EXPIRED;
+
+            return null;
+        }
+
+        return $row;
     }
 
     private function saveConversation(string $phone, string $step, array $payload): void
@@ -929,6 +963,13 @@ class WaApiController extends Controller
 
     private function json(bool $recognized, string $reply)
     {
+        // Sisipkan pemberitahuan sekali-tayang (mis. sesi kedaluwarsa) di depan
+        // balasan apa pun yang keluar berikutnya, lalu kosongkan antreannya.
+        if ($this->pendingNotice !== '') {
+            $reply             = $this->pendingNotice . "\n\n" . $reply;
+            $this->pendingNotice = '';
+        }
+
         return service('response')->setJSON([
             'recognized' => $recognized,
             'reply'      => $reply,

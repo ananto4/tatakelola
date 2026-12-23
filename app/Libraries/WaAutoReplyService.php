@@ -123,17 +123,19 @@ class WaAutoReplyService
 
     /**
      * Exact-match terhadap aturan AKTIF; yang cocok menaikkan hits (atomik di SQL).
+     * Teks mentah dinormalisasi di dalam fungsi (normalisasi sama dengan simpan).
      * Dipanggil WaApiController HANYA setelah semua intent bawaan gagal cocok.
      */
-    public static function match(string $normalizedText): ?array
+    public static function match(string $textRaw): ?array
     {
-        if ($normalizedText === '') {
+        $normalized = self::normalize($textRaw);
+        if ($normalized === '') {
             return null;
         }
 
         $db  = Database::connect();
         $row = $db->table('wa_auto_replies')
-            ->where('keyword', $normalizedText)
+            ->where('keyword', $normalized)
             ->where('is_active', 1)
             ->get()
             ->getRowArray();
