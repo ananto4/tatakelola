@@ -1,7 +1,25 @@
 {
-    "build": 118,
-    "name": "1.0.117",
+    "build": 119,
+    "name": "1.0.118",
     "releases": [
+        {
+            "build": 119,
+            "name": "1.0.118",
+            "version": "2026-12-26",
+            "notes": "Penambahan modul monitor fcm dan update whatsapp",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/Api/Wa/WaApiController.php",
+                "app/Controllers/FcmMonitorController.php",
+                "app/Controllers/WaSettingController.php",
+                "app/Database/Migrations/2026-12-23-000093_AddWaMenuItems.php",
+                "app/Libraries/WaMenuService.php",
+                "app/Models/WaMenuItemModel.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/system/fcm_monitor.php",
+                "app/Views/panel/whatsapp/settings.php"
+            ]
+        },
         {
             "build": 118,
             "name": "1.0.117",
@@ -2688,5 +2706,5 @@
             ]
         }
     ],
-    "version": "2026-12-23"
+    "version": "2026-12-26"
 }

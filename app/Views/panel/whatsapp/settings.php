@@ -185,6 +185,115 @@ $curProvider = (string) ($settings['api_provider'] ?? 'bot');
 </section>
 
 <section class="card" style="margin-bottom: 1.25rem;">
+    <h2 style="margin: 0; font-size: 1.15rem;">Menu Kustom (Nomor 5+)</h2>
+    <p style="margin: 0.3rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
+        Menu dinamis yang bisa dikelola admin. Menu sistem (1&ndash;4: cuti, helpdesk, keluar, data) tetap
+        hardcoded untuk keamanan. Item di bawah ini muncul otomatis di menu fallback bot (nomor 5 ke atas).
+        Pegawai cukup membalas dengan angka menu untuk menjalankan aksi (kirim link atau teks).
+    </p>
+
+    <form method="post" action="<?= site_url('panel/whatsapp/menu/simpan') ?>" style="margin-top: 0.9rem; border: 1px solid var(--border); border-radius: 8px; padding: 0.9rem 1rem; background: #f8fafc;">
+        <?= csrf_field() ?>
+        <input type="hidden" name="id" value="<?= (int) old('id', 0) ?>">
+        <strong style="font-size: 0.95rem;">Tambah / Edit item menu</strong>
+        <div class="flex wrap gap-2" style="align-items: end; margin-top: 0.6rem;">
+            <div style="flex: 0 1 100px;">
+                <label class="form-label" style="display: block; margin-bottom: .3rem;">Nomor <span style="color: var(--text-muted);">(min 5)</span></label>
+                <input type="number" class="form-control" name="menu_number" value="<?= esc((string) old('menu_number', (string) ($nextMenuNo ?? 5))) ?>" min="5" max="99" required>
+            </div>
+            <div style="flex: 2 1 200px;">
+                <label class="form-label" style="display: block; margin-bottom: .3rem;">Label menu</label>
+                <input class="form-control" name="label" value="<?= esc((string) old('label', '')) ?>" maxlength="100" required placeholder="mis. Permintaan ATK">
+            </div>
+            <div style="flex: 1 1 120px;">
+                <label class="form-label" style="display: block; margin-bottom: .3rem;">Tipe aksi</label>
+                <select class="form-control" name="action_type">
+                    <option value="text" <?= old('action_type', 'text') === 'text' ? 'selected' : '' ?>>Teks</option>
+                    <option value="link" <?= old('action_type') === 'link' ? 'selected' : '' ?>>Link (URL)</option>
+                </select>
+            </div>
+            <div style="flex: 3 1 280px;">
+                <label class="form-label" style="display: block; margin-bottom: .3rem;">Nilai aksi <span style="color: var(--text-muted);">(URL atau teks balasan)</span></label>
+                <input class="form-control" name="action_value" value="<?= esc((string) old('action_value', '')) ?>" maxlength="1000" required placeholder="mis. https://... atau teks informasi">
+            </div>
+            <div style="flex: 0 1 80px;">
+                <label class="form-label" style="display: block; margin-bottom: .3rem;">Urut</label>
+                <input type="number" class="form-control" name="sort_order" value="<?= esc((string) old('sort_order', '0')) ?>">
+            </div>
+            <input type="hidden" name="is_active" value="0">
+            <label style="display: flex; align-items: center; gap: .4rem; font-size: .86rem; padding-bottom: .45rem;">
+                <input type="checkbox" name="is_active" value="1" <?= old('is_active', '1') === '1' ? 'checked' : '' ?> style="width: 17px; height: 17px;">
+                Aktif
+            </label>
+            <button class="btn btn-primary" type="submit">Simpan Menu</button>
+        </div>
+        <p style="margin: 0.55rem 0 0; font-size: 0.78rem; color: var(--text-muted);">
+            Nomor 1&ndash;4 tidak bisa dipakai (dipesan untuk menu sistem). Untuk aksi <strong>link</strong>, nilai aksi harus URL lengkap (http/https).
+        </p>
+    </form>
+
+    <?php if (($menuItems ?? []) === []): ?>
+        <p style="margin: 0.9rem 0 0; font-size: 0.9rem; color: var(--text-muted);">
+            Belum ada menu kustom &mdash; tambahkan lewat formulir di atas. Contoh: nomor 5, label
+            &quot;Permintaan ATK&quot;, tipe <strong>link</strong>, nilai
+            &quot;https://kelola.pa-sengkang.go.id/panel/persediaan/katalog&quot;.
+        </p>
+    <?php else: ?>
+        <div class="table-wrap" style="margin-top: 0.9rem;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>Label</th>
+                        <th>Tipe</th>
+                        <th>Nilai Aksi</th>
+                        <th>Status</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($menuItems as $item): $mid = (int) $item['id']; ?>
+                    <tr>
+                        <td><strong><?= (int) $item['menu_number'] ?></strong></td>
+                        <td><?= esc((string) $item['label']) ?></td>
+                        <td>
+                            <?php if ($item['action_type'] === 'link'): ?>
+                                <span class="badge badge-success">link</span>
+                            <?php else: ?>
+                                <span class="badge">teks</span>
+                            <?php endif; ?>
+                        </td>
+                        <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= esc((string) $item['action_value'], 'attr') ?>">
+                            <code><?= esc((string) $item['action_value']) ?></code>
+                        </td>
+                        <td>
+                            <?php if ((int) $item['is_active'] === 1): ?>
+                                <span class="badge badge-success">aktif</span>
+                            <?php else: ?>
+                                <span class="badge">nonaktif</span>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <div style="display: flex; gap: .35rem; flex-wrap: wrap; align-items: center;">
+                                <form method="post" action="<?= site_url('panel/whatsapp/menu/toggle/' . $mid) ?>" style="display: inline;">
+                                    <?= csrf_field() ?>
+                                    <button class="btn btn-outline btn-sm" type="submit"><?= (int) $item['is_active'] === 1 ? 'Nonaktifkan' : 'Aktifkan' ?></button>
+                                </form>
+                                <form method="post" action="<?= site_url('panel/whatsapp/menu/hapus/' . $mid) ?>" style="display: inline;" onsubmit="return confirm('Hapus menu nomor <?= (int) $item['menu_number'] ?> ini secara permanen?');">
+                                    <?= csrf_field() ?>
+                                    <button class="btn btn-danger btn-sm" type="submit">Hapus</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</section>
+
+<section class="card" style="margin-bottom: 1.25rem;">
     <h2 style="margin: 0 0 0.5rem; font-size: 1.05rem;">Statistik Push Hari Ini</h2>
     <p style="margin:0;font-size:0.9rem;">
         Total upaya: <strong><?= (int) $pushToday ?></strong> &nbsp;·&nbsp;

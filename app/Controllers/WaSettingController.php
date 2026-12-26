@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use App\Libraries\AuditLog;
 use App\Libraries\WaAutoReplyService;
+use App\Libraries\WaMenuService;
 use App\Libraries\WaPushService;
 use App\Libraries\WaSettingService;
 use CodeIgniter\Controller;
@@ -62,6 +63,8 @@ class WaSettingController extends Controller
             'history'       => $history,
             'autoReplies'   => WaAutoReplyService::all(),
             'editRule'      => $editRule,
+            'menuItems'     => WaMenuService::all(),
+            'nextMenuNo'    => WaMenuService::nextSuggestedNumber(),
         ]);
     }
 
@@ -312,6 +315,130 @@ class WaSettingController extends Controller
 
         return redirect()->to(site_url('panel/whatsapp'))
             ->with('error', 'Pratinjau gagal: ' . $result['detail']);
+    }
+
+    // ==================================================================
+    // Menu Kustom (nomor 5+) — CRUD item menu dinamis
+    // ==================================================================
+
+    /** Simpan item menu baru atau perbarui yang sedang diedit (id > 0). */
+    public function menuSave()
+    {
+        helper(['url']);
+
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
+        }
+
+        $id     = (int) ($this->request->getPost('id') ?? 0);
+        $number = WaMenuService::normalizeNumber($this->request->getPost('menu_number'));
+        $label  = trim((string) ($this->request->getPost('label') ?? ''));
+        $type   = trim((string) ($this->request->getPost('action_type') ?? 'text'));
+        $value  = trim((string) ($this->request->getPost('action_value') ?? ''));
+        $active = $this->request->getPost('is_active') ? 1 : 0;
+        $sort   = (int) ($this->request->getPost('sort_order') ?? 0);
+
+        $errors = WaMenuService::validate($number, $label, $type, $value, $id);
+        if ($errors !== []) {
+            return redirect()->back()->withInput()->with('error', implode(' ', $errors));
+        }
+
+        $now  = date('Y-m-d H:i:s');
+        $data = [
+            'menu_number'  => $number,
+            'label'        => $label,
+            'action_type'  => $type,
+            'action_value' => $value,
+            'is_active'    => $active,
+            'sort_order'   => $sort,
+            'updated_at'   => $now,
+        ];
+        $db = \Config\Database::connect();
+
+        if ($id > 0) {
+            if (WaMenuService::find($id) === null) {
+                return redirect()->to(site_url('panel/whatsapp'))->with('error', 'Item menu tidak ditemukan.');
+            }
+            $db->table('wa_menu_items')->where('id', $id)->update($data);
+            AuditLog::record('wa.menu.update', 'wa_menu_items', $id, [
+                'menu_number' => $number,
+                'label'       => $label,
+                'is_active'   => $active,
+            ]);
+            return redirect()->to(site_url('panel/whatsapp'))
+                ->with('success', 'Item menu nomor ' . $number . ' (' . $label . ') diperbarui.');
+        }
+
+        $data['created_at'] = $now;
+        $db->table('wa_menu_items')->insert($data);
+        $newId = (int) $db->insertID();
+        AuditLog::record('wa.menu.create', 'wa_menu_items', $newId, [
+            'menu_number' => $number,
+            'label'       => $label,
+            'is_active'   => $active,
+        ]);
+
+        return redirect()->to(site_url('panel/whatsapp'))
+            ->with('success', 'Menu kustom nomor ' . $number . ' (' . $label . ') ditambahkan — aktif di menu bot.');
+    }
+
+    /** Balik status aktif/nonaktif satu item menu. */
+    public function menuToggle(int $id)
+    {
+        helper(['url']);
+
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
+        }
+
+        $item = WaMenuService::find($id);
+        if ($item === null) {
+            return redirect()->to(site_url('panel/whatsapp'))->with('error', 'Item menu tidak ditemukan.');
+        }
+
+        $newActive = (int) $item['is_active'] === 1 ? 0 : 1;
+        \Config\Database::connect()->table('wa_menu_items')
+            ->where('id', $id)
+            ->update([
+                'is_active'  => $newActive,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+
+        AuditLog::record('wa.menu.toggle', 'wa_menu_items', $id, [
+            'menu_number' => (int) $item['menu_number'],
+            'is_active'   => $newActive,
+        ]);
+
+        return redirect()->to(site_url('panel/whatsapp'))
+            ->with('success', 'Menu nomor ' . $item['menu_number'] . ' ' . ($newActive === 1 ? 'diaktifkan.' : 'dinonaktifkan — tidak tampil di menu bot.'));
+    }
+
+    /** Hapus item menu permanen. */
+    public function menuDelete(int $id)
+    {
+        helper(['url']);
+
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
+        }
+
+        $item = WaMenuService::find($id);
+        if ($item === null) {
+            return redirect()->to(site_url('panel/whatsapp'))->with('error', 'Item menu tidak ditemukan.');
+        }
+
+        \Config\Database::connect()->table('wa_menu_items')->where('id', $id)->delete();
+
+        AuditLog::record('wa.menu.delete', 'wa_menu_items', $id, [
+            'menu_number' => (int) $item['menu_number'],
+            'label'       => (string) $item['label'],
+        ]);
+
+        return redirect()->to(site_url('panel/whatsapp'))
+            ->with('success', 'Menu kustom nomor ' . $item['menu_number'] . ' (' . $item['label'] . ') dihapus.');
     }
 
     /** Menolak non-admin: kembalikan respons redirect (null bila berhak). */

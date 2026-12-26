@@ -7,6 +7,7 @@ use App\Libraries\Delegations;
 use App\Libraries\LeaveCalculator;
 use App\Libraries\Notifier;
 use App\Libraries\WaAutoReplyService;
+use App\Libraries\WaMenuService;
 use App\Libraries\WaSettingService;
 use App\Models\EmployeeModel;
 use App\Models\HelpdeskTicketModel;
@@ -127,6 +128,19 @@ class WaApiController extends Controller
         }
 
         $service = $this->resolveService($text);
+
+        // Menu kustom (nomor 5+) — dicek sebelum auto-reply kustom.
+        // Angka murni (setelah spasi dihapus) yang >= 5 dicocokkan ke tabel
+        // wa_menu_items; bila cocok, aksi link/text dieksekusi langsung.
+        if ($service === null) {
+            $compactInput = preg_replace('/\s+/', '', $text) ?? '';
+            if (ctype_digit($compactInput)) {
+                $customItem = WaMenuService::findByNumber((int) $compactInput);
+                if ($customItem !== null) {
+                    return $this->json(true, $this->customMenuReply($customItem));
+                }
+            }
+        }
 
         // Jawaban otomatis kustom (exact-match ternormalisasi) — baru dicocokkan
         // bila TIDAK ada sesi aktif, pemicu transaksi, maupun intent/angka menu
@@ -943,13 +957,31 @@ class WaApiController extends Controller
         $first    = $fullName !== '' ? explode(' ', $fullName)[0] : '';
         $greeting = $first !== '' ? 'Halo ' . $first . '!' : 'Halo!';
 
-        return $greeting . " Silakan balas dengan salah satu perintah berikut:\n"
+        $menuText = $greeting . " Silakan balas dengan salah satu perintah berikut:\n"
             . "1. cuti — sisa cuti tahunan Anda\n"
             . "2. helpdesk — status tiket TI Anda\n"
             . "3. keluar — status izin keluar (SILK)\n"
-            . "4. data — data profil pegawai\n\n"
-            . "Transaksi: ketik *buat tiket* (helpdesk) atau *ajukan cuti*.\n"
+            . "4. data — data profil pegawai\n";
+
+        // Menu kustom (nomor 5+) dari tabel wa_menu_items
+        foreach (WaMenuService::activeItems() as $item) {
+            $menuText .= (int) $item['menu_number'] . '. ' . $item['label'] . "\n";
+        }
+
+        $menuText .= "\nTransaksi: ketik *buat tiket* (helpdesk) atau *ajukan cuti*.\n"
             . 'Ketik salah satu angka/kata kunci di atas.';
+
+        return $menuText;
+    }
+
+    /** Balasan untuk item menu kustom (link atau text). */
+    private function customMenuReply(array $item): string
+    {
+        if (($item['action_type'] ?? 'text') === 'link') {
+            return $item['label'] . "\n" . $item['action_value'];
+        }
+
+        return (string) $item['action_value'];
     }
 
     private function displayName(array $employee): string

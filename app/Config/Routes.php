@@ -513,6 +513,10 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('auto-reply/toggle/(:num)', 'WaSettingController::autoReplyToggle/$1');
         $routes->post('auto-reply/hapus/(:num)', 'WaSettingController::autoReplyDelete/$1');
         $routes->post('auto-reply/uji/(:num)', 'WaSettingController::autoReplyTest/$1');
+        // Menu kustom (nomor 5+) — CRUD item menu dinamis
+        $routes->post('menu/simpan', 'WaSettingController::menuSave');
+        $routes->post('menu/toggle/(:num)', 'WaSettingController::menuToggle/$1');
+        $routes->post('menu/hapus/(:num)', 'WaSettingController::menuDelete/$1');
     });
 
     // Buku Tamu — petugas (guestbook.manage) + pegawai (guestbook.view).
@@ -550,6 +554,12 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         // Impor pegawai dari API SIMTEPA (URL dari Pengaturan; route tetap
         // di grup employee.manage agar tidak bisa dipanggil role lain).
         $routes->post('impor-api', 'EmployeeController::importFromApi');
+    });
+
+    // Monitor Status FCM — dashboard kesehatan push notification (admin/system.backup)
+    $routes->group('system/fcm-monitor', ['filter' => 'permission:system.backup,user.manage'], static function ($routes) {
+        $routes->get('/', 'FcmMonitorController::index');
+        $routes->post('retry', 'FcmMonitorController::retry');
     });
 
     // Sistem
