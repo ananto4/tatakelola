@@ -1,6 +1,6 @@
 {
-    "build": 126,
-    "name": "1.0.125",
+    "build": 127,
+    "name": "1.0.126",
     "files": {
         ".gitignore": "3daeeca1fcafffb85099ab03b3efc4a1d93e65f87d35568ea4c807610c658f11",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -549,7 +549,7 @@
         "app/Views/panel/persediaan/requests_index.php": "77f029396dfb9999752ab4cafa0bcd87b4aa341ca25390001d07cffcbddbdfdf",
         "app/Views/panel/persediaan/stock_card.php": "1b2936fcb5849ee8dcfa6764cf332de5ec74b23746c386659a5f72512d4e9dac",
         "app/Views/panel/profile/index.php": "2236e6eafa8b2fdc741a26aa881cb5af567794d3cd79784f6e0d8baa3dc80de9",
-        "app/Views/panel/reminders/form.php": "16c889a931be25a441f6edd86850085599088e49ae2c2d3a586271738bc1f53e",
+        "app/Views/panel/reminders/form.php": "0dc756137f08b6ccf3b50151fa86203f1a3788a9178208e731d9146a96f6a928",
         "app/Views/panel/reminders/index.php": "c31712ed6a4bd32cfa642cf388fcd983ed6778a79e40f1c34fa0b65f7fb957ed",
         "app/Views/panel/reminders/show.php": "01e76752ac33677a958ef8c51a54d5714fa35e2a46bb3bb041a255ef018d0742",
         "app/Views/panel/renja/form.php": "e680ec56dda6daf3db60c0d8d3e164cae2eb58c3b5f72e2c795557f185af1688",
@@ -575,7 +575,7 @@
         "app/Views/panel/sops/form.php": "23e8a4c7284ad7a4f503869b6255d273063aa59d49453a814eae491af8b32e3f",
         "app/Views/panel/sops/index.php": "977225a9c4f5052d5fadffc14a08d108a8a56a3fa0f78d1c06a22b65643085d0",
         "app/Views/panel/sops/show.php": "b4d77ab914a43e816f829a6b0020f1cca0c0319dcc2fff568b0781d34860f415",
-        "app/Views/panel/system/fcm_monitor.php": "c6a03cb2c4f9459793a61a4b30f82b402f4864c56f1c6d9964094fbc272f336e",
+        "app/Views/panel/system/fcm_monitor.php": "6e7d759c86f7f0be75f8bbebdb7ef0bbf968f6a83f9e9a93cd499d68af117a3f",
         "app/Views/panel/tiks/form.php": "f48ecc0e8014c2303640801019d4cdb76687084383230fef9a6b3f9585c51592",
         "app/Views/panel/tiks/index.php": "f568b47bd57e8ef0954c2ddc2b3971b81c6734a19ef00a25e276f3ecaa5d6da7",
         "app/Views/panel/todos/form.php": "a3becc46e7a4479c9d6277e8169a2a6c00ad97c0997269e42d07dcd72b306390",

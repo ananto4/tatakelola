@@ -1,7 +1,17 @@
 {
-    "build": 126,
-    "name": "1.0.125",
+    "build": 127,
+    "name": "1.0.126",
     "releases": [
+        {
+            "build": 127,
+            "name": "1.0.126",
+            "version": "2026-12-26",
+            "notes": "Update fcm monitor",
+            "files": [
+                "app/Views/panel/reminders/form.php",
+                "app/Views/panel/system/fcm_monitor.php"
+            ]
+        },
         {
             "build": 126,
             "name": "1.0.125",

@@ -135,12 +135,12 @@ $weekNames = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Juma
 
         <div class="form-group" id="monthDaysWrap" style="display: none;">
             <label class="form-label" for="month_days">Tanggal Pengulangan Bulanan * (1-31, pisahkan koma)</label>
-            <input class="form-control" id="month_days" name="month_days" type="text" value="<?= $isEdit ? esc(implode(', ', json_decode((string) ($s['month_days'] ?? '[]'), true) ?: []), 'attr') : esc((string) (old('month_days') ?? ''), 'attr') ?>" placeholder="Misal: 1, 15, akhir bulan → 28, 29, 30, 31">
+            <input class="form-control" id="month_days" name="month_days" type="text" value="<?= esc((string) (old('month_days') ?? ($isEdit ? implode(', ', json_decode((string) ($s['month_days'] ?? '[]'), true) ?: []) : '')), 'attr') ?>" placeholder="Misal: 1, 15, akhir bulan → 28, 29, 30, 31">
         </div>
 
         <div class="form-group" id="specificDatesWrap" style="display: none;">
             <label class="form-label" for="specific_dates">Tanggal Tertentu * (YYYY-MM-DD, pisahkan koma)</label>
-            <input class="form-control" id="specific_dates" name="specific_dates" type="text" value="<?= esc((string) (old('specific_dates') ?? ''), 'attr') ?>" placeholder="Misal: 2026-12-25, 2027-01-01">
+            <input class="form-control" id="specific_dates" name="specific_dates" type="text" value="<?= esc((string) (old('specific_dates') ?? ($isEdit ? implode(', ', json_decode((string) ($s['specific_dates'] ?? '[]'), true) ?: []) : '')), 'attr') ?>" placeholder="Misal: 2026-12-25, 2027-01-01">
         </div>
 
         <div class="flex wrap gap-3" style="margin-top: 0.5rem;">
@@ -205,12 +205,13 @@ $weekNames = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Juma
     </div>
 </form>
 
-<?php if (!$isEdit): ?>
 <script>
 (function () {
     var wrap = document.getElementById('messagesWrap');
     var template = document.getElementById('messageRowTemplate');
     var idx = 0;
+
+    if (wrap && template) {
 
     function refreshTitles() {
         var rows = wrap.querySelectorAll('.message-row');
@@ -231,6 +232,7 @@ $weekNames = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Juma
             refreshTitles();
         }
     });
+    }
 
     // Tampilkan bagian sesuai pola pengulangan & sasaran.
     var repeatSel = document.getElementById('repeat_type');
@@ -247,6 +249,5 @@ $weekNames = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Juma
     syncVisibility();
 })();
 </script>
-<?php endif; ?>
 
 <?= $this->endSection() ?>
