@@ -428,6 +428,96 @@ class UserController extends Controller
         };
     }
 
+    /**
+     * Uji FCM melalui jalur cron: buat notifikasi berstatus pending (tanpa
+     * push sinkron), lalu jalankan command cron `notifications:retry` untuk
+     * memproses antrean. Hasil push dibaca dari baris notifikasi yang dibuat.
+     */
+    public function testFcmCron(int $id)
+    {
+        helper(['url', 'form']);
+
+        $userModel = new UserModel();
+        $existing  = $userModel->find($id);
+
+        if (! $existing) {
+            throw PageNotFoundException::forPageNotFound('Akun pengguna tidak ditemukan.');
+        }
+
+        if (! AccessGuard::canManageUser($id)) {
+            AccessGuard::denied('fcm_test_cron', $id);
+
+            return redirect()->to(site_url('panel/users'))
+                ->with('error', 'Akun ini memiliki peran di luar hak akses Anda. Hanya Administrator yang dapat mengelolanya.');
+        }
+
+        $back     = redirect()->to(site_url('panel/users'));
+        $username = (string) ($existing['username'] ?? $id);
+
+        if (! \App\Libraries\FcmClient::configured()) {
+            return $back->with('error', 'Pengiriman FCM dari server belum dikonfigurasi administrator.');
+        }
+
+        $db = Database::connect();
+        $deviceCount = (int) $db->table('user_fcm_devices')->where('user_id', $id)->countAllResults();
+        if ($deviceCount <= 0) {
+            return $back->with('error', 'Akun ' . $username . ' belum terdaftar untuk push FCM.');
+        }
+
+        // 1) Buat notifikasi pending — sengaja TANPA push sinkron agar
+        //    pemrosesan sepenuhnya lewat command cron notifications:retry.
+        $now = date('Y-m-d H:i:s');
+        $db->table('notifications')->insert([
+            'user_id'         => $id,
+            'type'            => 'fcm_cron_test',
+            'title'           => 'Uji FCM via Cron',
+            'body'            => 'Pesan uji FCM melalui jalur cron (notifications:retry) dari panel Tata Kelola (' . date('d/m/Y H:i') . '). Abaikan bila tidak melakukan pengujian.',
+            'url'             => 'panel/notifikasi',
+            'is_read'         => 0,
+            'push_status'     => 'pending',
+            'push_attempts'   => 0,
+            'push_last_error' => null,
+            'push_sent_at'    => null,
+            'created_at'      => $now,
+            'updated_at'      => $now,
+        ]);
+        $notificationId = (int) $db->insertID();
+
+        // 2) Jalankan command cron yang sama dengan yang dipanggil cron
+        //    eksternal: `php spark notifications:retry --limit=...`.
+        $output = '';
+        try {
+            $output = (string) command('notifications:retry --limit=500');
+        } catch (Throwable $e) {
+            log_message('warning', 'Uji FCM cron: command gagal: ' . $e->getMessage());
+        }
+
+        // 3) Baca hasil push pada baris notifikasi yang dibuat.
+        $row = $db->table('notifications')->where('id', $notificationId)->get()->getRowArray();
+        $status = (string) ($row['push_status'] ?? 'pending');
+        $attempts = (int) ($row['push_attempts'] ?? 0);
+        $lastError = (string) ($row['push_last_error'] ?? '');
+
+        try {
+            AuditLog::record('user.fcm_test_cron', 'user', $id, [
+                'hasil'         => $status,
+                'attempts'      => $attempts,
+                'notification_id' => $notificationId,
+            ]);
+        } catch (Throwable $e) {
+            log_message('warning', 'Audit uji FCM cron akun gagal: ' . $e->getMessage());
+        }
+
+        return match ($status) {
+            'sent'          => $back->with('success', 'Uji FCM via cron terkirim ke perangkat akun ' . $username . ' (notifikasi #' . $notificationId . ').'),
+            'invalid_token' => $back->with('error', 'Token FCM akun ' . $username . ' tidak valid dan telah dihapus. Minta pengguna mengaktifkan ulang push FCM.'),
+            'no_token'      => $back->with('error', 'Akun ' . $username . ' belum mendaftarkan perangkat push FCM.'),
+            'not_configured' => $back->with('error', 'Pengiriman FCM dari server belum dikonfigurasi administrator.'),
+            'pending'       => $back->with('error', 'Uji FCM via cron masih pending — command cron belum memproses notifikasi #' . $notificationId . '.'),
+            default         => $back->with('error', 'Uji FCM via cron gagal' . ($lastError !== '' ? ': ' . $lastError : '') . '.'),
+        };
+    }
+
     private function getAvailableEmployees(?int $includeEmployeeId = null): array
     {
         $db = Database::connect();

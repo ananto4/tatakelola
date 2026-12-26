@@ -571,6 +571,7 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('(:num)/update', 'UserController::update/$1');
         $routes->post('(:num)/hapus', 'UserController::delete/$1');
         $routes->post('(:num)/uji-fcm', 'UserController::testFcm/$1');
+        $routes->post('(:num)/uji-fcm-cron', 'UserController::testFcmCron/$1');
     });
 
     // Organisasi: unit kerja & jabatan

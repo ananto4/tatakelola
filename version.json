@@ -1,7 +1,18 @@
 {
-    "build": 119,
-    "name": "1.0.118",
+    "build": 120,
+    "name": "1.0.119",
     "releases": [
+        {
+            "build": 120,
+            "name": "1.0.119",
+            "version": "2026-12-26",
+            "notes": "Update modul user test cron fcm",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/UserController.php",
+                "app/Views/panel/users/index.php"
+            ]
+        },
         {
             "build": 119,
             "name": "1.0.118",

@@ -129,6 +129,10 @@
                                 <?= csrf_field() ?>
                                 <button class="btn btn-outline btn-sm" type="submit" title="Kirim push uji FCM ke semua perangkat akun ini (<?= (int) $u['fcm_device_count'] ?> terdaftar)">Uji FCM</button>
                             </form>
+                            <form action="<?= site_url('panel/users/' . (int) $u['id'] . '/uji-fcm-cron') ?>" method="post" style="display: inline;">
+                                <?= csrf_field() ?>
+                                <button class="btn btn-outline btn-sm" type="submit" title="Uji FCM lewat jalur cron: buat notifikasi pending lalu jalankan notifications:retry (<?= (int) $u['fcm_device_count'] ?> perangkat terdaftar)">Uji FCM (Cron)</button>
+                            </form>
                             <?php endif; ?>
                             <form action="<?= site_url('panel/users/' . (int) $u['id'] . '/hapus') ?>" method="post" style="display: inline;" onsubmit="return confirm('Hapus akun pengguna ini?');">
                                 <?= csrf_field() ?>
