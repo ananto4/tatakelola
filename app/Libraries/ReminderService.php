@@ -75,9 +75,10 @@ class ReminderService
             ->where('e.is_active', 1)
             ->where('u.id >', 0);
 
-        if ($audienceType === self::AUDIENCE_ALL) {
-            $builder->where('e.system_role', 'employee');
-        } else {
+        // AUDIENCE_ALL = seluruh pegawai aktif yang akunnya aktif, termasuk
+        // hr_verifier, approver, dan admin (tidak lagi dibatasi
+        // system_role = 'employee').
+        if ($audienceType === self::AUDIENCE_SELECTED) {
             if ($employeeIds === []) {
                 return [];
             }

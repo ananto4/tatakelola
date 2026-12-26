@@ -78,7 +78,7 @@ $weekNames = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Juma
             <div class="form-group">
                 <label class="form-label" for="audience_type">Sasaran *</label>
                 <select class="form-control" id="audience_type" name="audience_type" required>
-                    <option value="all_pegawai" <?= $val('audience_type', 'all_pegawai') === 'all_pegawai' ? 'selected' : '' ?>>Semua Pegawai</option>
+                    <option value="all_pegawai" <?= $val('audience_type', 'all_pegawai') === 'all_pegawai' ? 'selected' : '' ?>>Semua Pegawai (seluruh pengguna aktif)</option>
                     <option value="selected_pegawai" <?= $val('audience_type') === 'selected_pegawai' ? 'selected' : '' ?>>Pegawai Terpilih</option>
                 </select>
             </div>

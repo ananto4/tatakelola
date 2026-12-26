@@ -1,7 +1,17 @@
 {
-    "build": 125,
-    "name": "1.0.124",
+    "build": 126,
+    "name": "1.0.125",
     "releases": [
+        {
+            "build": 126,
+            "name": "1.0.125",
+            "version": "2026-12-26",
+            "notes": "Update modul pengingat",
+            "files": [
+                "app/Libraries/ReminderService.php",
+                "app/Views/panel/reminders/form.php"
+            ]
+        },
         {
             "build": 125,
             "name": "1.0.124",
