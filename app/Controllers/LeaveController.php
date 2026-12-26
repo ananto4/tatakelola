@@ -94,6 +94,7 @@ class LeaveController extends Controller
 
         // Determine the current user's direct supervisor from position hierarchy
         $selectedSupervisorId = null;
+        $autoSupervisor       = null;
         if ($employeeId) {
             $db = Database::connect();
             $empMode = new EmployeeModel();
@@ -109,18 +110,45 @@ class LeaveController extends Controller
                     ->getRowArray();
                 if ($supPosition && isset($supPosition['parent_position_id'])) {
                     // Find employee(s) with that supervisor position
-                    $supEmp = $db->table('employees')
-                        ->where('position_id', $supPosition['parent_position_id'])
-                        ->where('is_active', 1)
-                        ->orderBy('full_name', 'ASC')
+                    $supEmp = $db->table('employees e')
+                        ->select('e.id, e.nip, e.full_name, e.front_title, e.back_title, p.name AS position_name')
+                        ->join('positions p', 'p.id = e.position_id', 'left')
+                        ->where('e.position_id', $supPosition['parent_position_id'])
+                        ->where('e.is_active', 1)
+                        ->orderBy('e.full_name', 'ASC')
                         ->limit(1)
                         ->get()
                         ->getRowArray();
                     if ($supEmp) {
-                        $selectedSupervisorId = (int) $supEmp['id'];
+                        $selectedSupervisorId   = (int) $supEmp['id'];
+                        $supEmp['display_name'] = $empMode->formatDisplayName($supEmp);
+                        $autoSupervisor         = $supEmp;
                     }
                 }
             }
+        }
+
+        // Pejabat Berwenang / PyB otomatis: pegawai aktif yang akun usernya
+        // memegang permission leave.approve.final (role admin dikecualikan).
+        $autoApprover = null;
+        $approverRows = Database::connect()->table('users u')
+            ->select('e.id, e.nip, e.full_name, e.front_title, e.back_title, p.name AS position_name')
+            ->join('employees e', 'e.id = u.employee_id', 'inner')
+            ->join('positions p', 'p.id = e.position_id', 'left')
+            ->join('user_roles ur', 'ur.user_id = u.id', 'inner')
+            ->join('role_permissions rp', 'rp.role_id = ur.role_id', 'inner')
+            ->join('permissions perm', 'perm.id = rp.permission_id', 'inner')
+            ->where('perm.code', 'leave.approve.final')
+            ->where('u.is_active', 1)
+            ->where('u.role !=', 'admin')
+            ->where('e.is_active', 1)
+            ->groupBy('e.id, e.nip, e.full_name, e.front_title, e.back_title, p.name')
+            ->orderBy('e.full_name', 'ASC')
+            ->get()
+            ->getResultArray();
+        if ($approverRows !== []) {
+            $autoApprover                 = $approverRows[0];
+            $autoApprover['display_name'] = (new EmployeeModel())->formatDisplayName($autoApprover);
         }
 
         $startMinDate   = $this->nextWorkingDayFromToday();
@@ -147,6 +175,9 @@ class LeaveController extends Controller
             'startMinDate'   => $startMinDate,
             'holidayDates'   => $holidayDates,
             'leaveTypeMeta'  => $leaveTypeMeta,
+            'selectedSupervisorId' => $selectedSupervisorId,
+            'autoSupervisor'  => $autoSupervisor,
+            'autoApprover'    => $autoApprover,
         ]);
     }
 

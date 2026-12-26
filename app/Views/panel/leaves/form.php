@@ -81,10 +81,16 @@
             <div class="form-group">
                             <label class="form-label" for="supervisor_emp_id">Atasan Langsung / Penilai (Opsional — otomatis dari struktur jika kosong)</label>
                             <select class="form-control" id="supervisor_emp_id" name="supervisor_emp_id">
-                                <option value="">-- Otomatis Sesuai Jabatan Atasan --</option>
+                                <option value=""<?= ((string) old('supervisor_emp_id') === '' && ! empty($autoSupervisor)) ? ' selected' : '' ?>>
+                                    <?php if (! empty($autoSupervisor)): ?>
+                                        <?= esc((string) $autoSupervisor['display_name']) ?> - <?= esc((string) ($autoSupervisor['position_name'] ?? '-')) ?> (otomatis)
+                                    <?php else: ?>
+                                        -- Otomatis Sesuai Jabatan Atasan --
+                                    <?php endif; ?>
+                                </option>
                                 <?php foreach ($pejabatList as $pj): ?>
                                     <option value="<?= (int) $pj['id'] ?>" 
-                                        <?= (string) old('supervisor_emp_id') === (string) $pj['id'] || ((string) old('supervisor_emp_id') === '' && (int) $pj['id'] === (int) ($selectedSupervisorId ?? 0)) ? 'selected' : '' ?>
+                                        <?= (string) old('supervisor_emp_id') === (string) $pj['id'] ? 'selected' : '' ?>
                                     >
                                         <?= esc((string) $pj['display_name']) ?> — <?= esc((string) ($pj['position_name'] ?? '-')) ?>
                                     </option>
@@ -95,7 +101,13 @@
             <div class="form-group">
                 <label class="form-label" for="approver_emp_id">Pejabat Berwenang / PyB (Opsional)</label>
                 <select class="form-control" id="approver_emp_id" name="approver_emp_id">
-                    <option value="">-- Pilih Pejabat Berwenang --</option>
+                    <option value=""<?= ((string) old('approver_emp_id') === '' && ! empty($autoApprover)) ? ' selected' : '' ?>>
+                        <?php if (! empty($autoApprover)): ?>
+                            <?= esc((string) $autoApprover['display_name']) ?> - <?= esc((string) ($autoApprover['position_name'] ?? '-')) ?> (otomatis)
+                        <?php else: ?>
+                            -- Pilih Pejabat Berwenang --
+                        <?php endif; ?>
+                    </option>
                     <?php foreach ($pejabatList as $pj): ?>
                         <option value="<?= (int) $pj['id'] ?>" <?= (string) old('approver_emp_id') === (string) $pj['id'] ? 'selected' : '' ?>>
                             <?= esc((string) $pj['display_name']) ?> — <?= esc((string) ($pj['position_name'] ?? '-')) ?>
