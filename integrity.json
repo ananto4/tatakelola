@@ -1,6 +1,6 @@
 {
-    "build": 122,
-    "name": "1.0.121",
+    "build": 123,
+    "name": "1.0.122",
     "files": {
         ".gitignore": "3daeeca1fcafffb85099ab03b3efc4a1d93e65f87d35568ea4c807610c658f11",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -112,8 +112,8 @@
         "app/Controllers/RenjaTemplateController.php": "ed472d611f35e34ed3fe6d6cabe7e9b155e58008d0da8f5696acd88896574d23",
         "app/Controllers/ReportController.php": "8178a173642fb1dcf54a1ea67a2201f2a747c10b77f3594390bdd820de9197c7",
         "app/Controllers/RoleController.php": "06032b0dc8b7e288beb07f65817e926118fe7ffebb970cd7e2e9d27dbba7520b",
-        "app/Controllers/SakipController.php": "146487db877448cc0f5b0813a5e57ecf727b6265a494762492d78aabed53e499",
-        "app/Controllers/SakipTemplateController.php": "bbac54d147ed8c5a16fe272cd37ef40b1a5c594dadf2e6b543abaa8bd6e058da",
+        "app/Controllers/SakipController.php": "c477a418c1c7246ac649e68238e96d7a39c1b75388c435cb2990923a91943908",
+        "app/Controllers/SakipTemplateController.php": "935dddc43cc06185acc350fba640ab5644730bd654b73909f31256b64c1c37a3",
         "app/Controllers/SopController.php": "56cb1ef900b97a130ffeb6e8a6b5047bebf97979f54a6ca59649bf8feed253f8",
         "app/Controllers/StockController.php": "2c579af82e4467dd0326f5cdd81cd76b5dcc6173cfc7aea77946e8faed9a8cb6",
         "app/Controllers/StrukturController.php": "3f905c8f65b05125ab47cb9d36675314868da9e92ee1932c5010eda2f63be981",
@@ -436,7 +436,7 @@
         "app/Views/install/form.php": "af5ca2df9455810b35c93e0521efab2e94441a3c3facc9b325ac34349d0cfaaa",
         "app/Views/install/requirements.php": "8dcd2cd49ad9435d89dba14064d3d6c2f2b047bb14a6aa58b9d5095ce3b79af4",
         "app/Views/layouts/install.php": "2e05186afe6f00aaac617ce5845b3e1050723756deefb601ca5cc08ba8b6b6a0",
-        "app/Views/layouts/panel.php": "dfd7d9c4776dc45630cf9280b94a39f6f78b1d164913bee8c7453e43ae85888b",
+        "app/Views/layouts/panel.php": "5eda1af11e1df130798bbf01037dfc38d8ee9b9d4184514a9ccca68390e65756",
         "app/Views/panel/adjustments/detail.php": "46086bc3ec0231cbf2b99bd732c6c7c2b5b3ff428efa77f045adaf60b2539b56",
         "app/Views/panel/adjustments/index.php": "a083ae9a9a5c7e29aa57d9e0a4bd8fde4f0dedcd2b379347676c69091679005d",
         "app/Views/panel/approvals/detail.php": "76e4ecd33b8a2ac5dbcf3160b868a082a563be6cebc64348c24d6f3bd5f5f658",

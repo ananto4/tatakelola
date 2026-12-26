@@ -1359,9 +1359,10 @@ class SakipController extends Controller
         $rows = $agreement ? $this->svc->recapRows((int) $agreement['id'], $months) : [];
 
         // Verifikator non-pengelola hanya melihat IKU-nya sendiri di rekap.
-        if (! can('sakip.manage') && $this->employeeId() !== null) {
+        // tanpa data pegawai: tidak menampilkan apa pun (cegah lihat semua).
+        if (! can('sakip.manage')) {
             $empId = $this->employeeId();
-            $rows = array_values(array_filter($rows, static fn ($r) => (int) ($r['target']['verifier_employee_id'] ?? 0) === $empId));
+            $rows = $empId === null ? [] : array_values(array_filter($rows, static fn ($r) => (int) ($r['target']['verifier_employee_id'] ?? 0) === $empId));
         }
 
         return view('panel/sakip/recap', [
@@ -1392,9 +1393,9 @@ class SakipController extends Controller
         $agreement = $this->currentAgreement($year);
         $rows = $agreement ? $this->svc->recapRows((int) $agreement['id'], $months) : [];
 
-        if (! can('sakip.manage') && $this->employeeId() !== null) {
+        if (! can('sakip.manage')) {
             $empId = $this->employeeId();
-            $rows = array_values(array_filter($rows, static fn ($r) => (int) ($r['target']['verifier_employee_id'] ?? 0) === $empId));
+            $rows = $empId === null ? [] : array_values(array_filter($rows, static fn ($r) => (int) ($r['target']['verifier_employee_id'] ?? 0) === $empId));
         }
 
         $lines = [];

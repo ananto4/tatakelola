@@ -1,7 +1,18 @@
 {
-    "build": 122,
-    "name": "1.0.121",
+    "build": 123,
+    "name": "1.0.122",
     "releases": [
+        {
+            "build": 123,
+            "name": "1.0.122",
+            "version": "2026-12-26",
+            "notes": "Update modul sakip",
+            "files": [
+                "app/Controllers/SakipController.php",
+                "app/Controllers/SakipTemplateController.php",
+                "app/Views/layouts/panel.php"
+            ]
+        },
         {
             "build": 122,
             "name": "1.0.121",

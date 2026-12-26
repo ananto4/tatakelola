@@ -28,6 +28,11 @@ class SakipTemplateController extends Controller
     {
         helper(['url', 'form']);
 
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
+        }
+
         $service = new SakipTemplateService();
         $docs    = SakipTemplateService::variableDocs();
         $types   = [];
@@ -81,6 +86,11 @@ class SakipTemplateController extends Controller
     public function upload(string $docType)
     {
         helper(['url', 'form']);
+
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
+        }
         $back = site_url('panel/sakip/templates');
 
         if (! isset(SakipTemplateService::TYPE_LABELS[$docType])) {
@@ -186,6 +196,11 @@ class SakipTemplateController extends Controller
     public function activate(int $versionId)
     {
         helper(['url', 'form']);
+
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
+        }
         $back = site_url('panel/sakip/templates');
 
         $version = (new SakipDocTemplateVersionModel())->find($versionId);
@@ -222,6 +237,11 @@ class SakipTemplateController extends Controller
     public function deactivate(string $docType)
     {
         helper(['url', 'form']);
+
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
+        }
         $back = site_url('panel/sakip/templates');
 
         if (! isset(SakipTemplateService::TYPE_LABELS[$docType])) {
@@ -251,6 +271,11 @@ class SakipTemplateController extends Controller
     /** Unduh berkas versi template (privat, berpermission). */
     public function download(int $versionId)
     {
+
+        $deny = $this->requireManage();
+        if ($deny !== null) {
+            return $deny;
+        }
         $version = (new SakipDocTemplateVersionModel())->find($versionId);
         $full    = $version !== null ? WRITEPATH . ltrim((string) $version['file_path'], '/') : null;
         if ($full === null || ! is_file($full) || ! is_readable($full)) {
@@ -275,6 +300,16 @@ class SakipTemplateController extends Controller
     }
 
     // ------------------------------------------------------------------ helper
+
+    /** Menolak non-pengelola SAKIP: semua aksi template khusus sakip.manage. */
+    private function requireManage(): ?\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (can('sakip.manage')) {
+            return null;
+        }
+
+        return redirect()->to(site_url('panel/sakip'))->with('error', 'Hanya pengelola SAKIP yang dapat mengelola template cetak.');
+    }
 
     private function creatorSnapshot(): array
     {

@@ -406,6 +406,8 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                                 <?= $menuLink('sakip_indicators', site_url('panel/sakip/iku'), 'Indikator Kinerja (IKU)') ?>
                                 <?= $menuLink('sakip_agreements', site_url('panel/sakip/perjanjian-kerja'), 'Perjanjian Kinerja') ?>
                                 <?= $menuLink('sakip_periods', site_url('panel/sakip/periode'), 'Periode Pengumpulan') ?>
+                            <?php endif; ?>
+                            <?php if (can('sakip.manage', 'sakip.verify')): ?>
                                 <?= $menuLink('sakip_recap', site_url('panel/sakip/rekap'), 'Rekap SAKIP') ?>
                             <?php endif; ?>
                         </nav>
