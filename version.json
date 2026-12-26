@@ -1,7 +1,17 @@
 {
-    "build": 120,
-    "name": "1.0.119",
+    "build": 121,
+    "name": "1.0.120",
     "releases": [
+        {
+            "build": 121,
+            "name": "1.0.120",
+            "version": "2026-12-26",
+            "notes": "Update modul monitor fcm",
+            "files": [
+                "app/Controllers/FcmMonitorController.php",
+                "app/Views/panel/system/fcm_monitor.php"
+            ]
+        },
         {
             "build": 120,
             "name": "1.0.119",

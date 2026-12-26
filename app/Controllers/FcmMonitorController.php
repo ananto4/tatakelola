@@ -79,17 +79,88 @@ class FcmMonitorController extends Controller
             ->get()
             ->getResultArray();
 
+        // ---- Daftar pesan FCM: filter status + pencarian + paginasi ----
+        $statusOptions = [
+            Notifier::PUSH_SENT,
+            Notifier::PUSH_PENDING,
+            Notifier::PUSH_FAILED,
+            Notifier::PUSH_INVALID_TOKEN,
+            Notifier::PUSH_NO_TOKEN,
+            Notifier::PUSH_NOT_CONFIGURED,
+            Notifier::PUSH_LEGACY,
+        ];
+
+        $filters = [
+            'status' => trim((string) ($this->request->getGet('status') ?? '')),
+            'q'      => trim((string) ($this->request->getGet('q') ?? '')),
+        ];
+        if ($filters['status'] !== '' && ! in_array($filters['status'], $statusOptions, true)) {
+            $filters['status'] = '';
+        }
+
+        $perPage = 25;
+        $page    = max(1, (int) ($this->request->getGet('page') ?? 1));
+
+        $messageTotal = (int) $this->messagesQuery($db, $filters)->countAllResults();
+        $totalPages   = max(1, (int) ceil($messageTotal / $perPage));
+        if ($page > $totalPages) {
+            $page = $totalPages;
+        }
+
+        $messages = $this->messagesQuery($db, $filters)
+            ->select('n.id, n.user_id, u.username, u.email, n.type, n.title, n.body, n.url, n.push_status, n.push_attempts, n.push_last_error, n.push_sent_at, n.is_read, n.created_at')
+            ->orderBy('n.id', 'DESC')
+            ->limit($perPage, ($page - 1) * $perPage)
+            ->get()
+            ->getResultArray();
+
+        // Hitungan per status (semua waktu) untuk ringkasan filter.
+        $statusCounts = [];
+        foreach ($db->table('notifications')->select('push_status, COUNT(*) AS cnt')->groupBy('push_status')->get()->getResultArray() as $r) {
+            $statusCounts[(string) ($r['push_status'] ?? '')] = (int) $r['cnt'];
+        }
+
         return view('panel/system/fcm_monitor', [
-            'title'       => 'Monitor Status FCM',
-            'pageHeading' => 'Monitor Status FCM',
-            'activeMenu'  => 'fcm_monitor',
-            'config'      => $config,
-            'stats'       => $stats,
-            'devices'     => $devices,
-            'retryQueue'  => $retryQueue,
-            'retryCount'  => $retryCount,
-            'byType'      => $byType,
+            'title'         => 'Monitor Status FCM',
+            'pageHeading'   => 'Monitor Status FCM',
+            'activeMenu'    => 'fcm_monitor',
+            'config'        => $config,
+            'stats'         => $stats,
+            'devices'       => $devices,
+            'retryQueue'    => $retryQueue,
+            'retryCount'    => $retryCount,
+            'byType'        => $byType,
+            'messages'      => $messages,
+            'messageTotal'  => $messageTotal,
+            'page'          => $page,
+            'perPage'       => $perPage,
+            'totalPages'    => $totalPages,
+            'filters'       => $filters,
+            'statusOptions' => $statusOptions,
+            'statusCounts'  => $statusCounts,
         ]);
+    }
+
+    /** Query builder dasar daftar pesan FCM (dipakai hitung total & ambil baris). */
+    private function messagesQuery($db, array $filters)
+    {
+        $builder = $db->table('notifications n')
+            ->join('users u', 'u.id = n.user_id', 'left');
+
+        if (($filters['status'] ?? '') !== '') {
+            $builder->where('n.push_status', $filters['status']);
+        }
+        if (($filters['q'] ?? '') !== '') {
+            $q = $filters['q'];
+            $builder->groupStart()
+                ->like('n.title', $q)
+                ->orLike('n.body', $q)
+                ->orLike('n.type', $q)
+                ->orLike('u.username', $q)
+                ->groupEnd();
+        }
+
+        return $builder;
     }
 
     /** Retry semua push yang gagal (redirect dengan hasil). */

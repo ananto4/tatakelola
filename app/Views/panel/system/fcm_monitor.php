@@ -137,13 +137,130 @@
                                     <span class="badge badge-danger">failed</span>
                                 <?php endif; ?>
                             </td>
-                            <td style="text-align: center;"><?= (int) $item['push_attempts'] ?> / <?= Notifier::PUSH_MAX_ATTEMPTS ?></td>
+                            <td style="text-align: center;"><?= (int) $item['push_attempts'] ?> / <?= \App\Libraries\Notifier::PUSH_MAX_ATTEMPTS ?></td>
                             <td style="white-space: nowrap; font-size: 0.85rem;"><?= esc((string) $item['created_at']) ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
+    <?php endif; ?>
+</section>
+
+<section class="card" style="margin-bottom: 1.25rem;">
+    <h2 style="margin: 0 0 0.5rem; font-size: 1.05rem;">Daftar Pesan FCM</h2>
+    <p style="margin: 0 0 0.75rem; font-size: 0.86rem; color: var(--text-muted);">
+        Riwayat notifikasi FCM: judul/pesan, penerima, status push, tanggal kirim, jumlah percobaan, dan pesan galat.
+        Total data: <strong><?= (int) $messageTotal ?></strong>
+        &mdash; Halaman <strong><?= (int) $page ?></strong> dari <strong><?= (int) $totalPages ?></strong>
+    </p>
+
+    <form method="get" action="<?= site_url('panel/system/fcm-monitor') ?>" class="flex wrap gap-2" style="align-items: end; margin-bottom: 0.9rem;">
+        <div style="flex: 1 1 240px;">
+            <label class="form-label" for="q" style="display: block; margin-bottom: 0.3rem;">Cari judul / pesan / tipe / username</label>
+            <input class="form-control" id="q" name="q" type="text" value="<?= esc($filters['q'] ?? '', 'attr') ?>" placeholder="Ketik kata kunci...">
+        </div>
+        <div style="flex: 0 1 200px;">
+            <label class="form-label" for="status" style="display: block; margin-bottom: 0.3rem;">Status Push</label>
+            <select class="form-control" id="status" name="status">
+                <option value="">Semua Status</option>
+                <?php foreach (($statusOptions ?? []) as $st): ?>
+                    <option value="<?= esc($st, 'attr') ?>" <?= ($filters['status'] ?? '') === $st ? 'selected' : '' ?>>
+                        <?= esc($st) ?> (<?= (int) ($statusCounts[$st] ?? 0) ?>)
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="flex gap-1">
+            <button class="btn btn-primary" type="submit">Filter</button>
+            <a class="btn btn-outline" href="<?= site_url('panel/system/fcm-monitor') ?>">Reset</a>
+        </div>
+    </form>
+
+    <?php if (($messages ?? []) === []): ?>
+        <p style="font-size: 0.9rem; color: var(--text-muted);">Belum ada pesan FCM sesuai filter.</p>
+    <?php else: ?>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Waktu Dibuat</th>
+                        <th>Penerima</th>
+                        <th>Tipe</th>
+                        <th>Judul &amp; Pesan</th>
+                        <th>Status</th>
+                        <th>Tanggal Kirim</th>
+                        <th style="text-align: center;">Percobaan</th>
+                        <th>Galat</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($messages as $m): ?>
+                    <?php
+                    $st = (string) ($m['push_status'] ?? '');
+                    $badgeClass = match ($st) {
+                        'sent'            => 'badge-success',
+                        'pending'         => 'badge-warning',
+                        'failed',
+                        'invalid_token'   => 'badge-danger',
+                        'not_configured'  => 'badge-warning',
+                        'no_token',
+                        'legacy'          => '',
+                        default           => '',
+                    };
+                    ?>
+                    <tr>
+                        <td style="white-space: nowrap; font-size: 0.85rem;"><?= esc((string) ($m['created_at'] ?? '-')) ?></td>
+                        <td>
+                            <div style="font-weight: 600;"><code><?= esc((string) ($m['username'] ?? ('user #' . (int) ($m['user_id'] ?? 0)))) ?></code></div>
+                            <?php if (! empty($m['email'])): ?>
+                                <div style="font-size: 0.78rem; color: var(--text-muted);"><?= esc((string) $m['email']) ?></div>
+                            <?php endif; ?>
+                        </td>
+                        <td><code><?= esc((string) ($m['type'] ?? '-')) ?></code></td>
+                        <td style="max-width: 320px;">
+                            <div style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= esc((string) ($m['title'] ?? ''), 'attr') ?>">
+                                <?= esc((string) ($m['title'] ?? '-')) ?>
+                            </div>
+                            <?php if (! empty($m['body'])): ?>
+                                <div style="font-size: 0.8rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= esc((string) $m['body'], 'attr') ?>">
+                                    <?= esc((string) $m['body']) ?>
+                                </div>
+                            <?php endif; ?>
+                            <?php if (! empty($m['url'])): ?>
+                                <div style="font-size: 0.75rem; color: var(--text-muted);">Tautan: <code><?= esc((string) $m['url']) ?></code></div>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <span class="badge <?= $badgeClass ?>"><?= esc($st !== '' ? $st : '-') ?></span>
+                        </td>
+                        <td style="white-space: nowrap; font-size: 0.85rem;"><?= esc((string) ($m['push_sent_at'] ?: '-')) ?></td>
+                        <td style="text-align: center;"><?= (int) ($m['push_attempts'] ?? 0) ?> / <?= \App\Libraries\Notifier::PUSH_MAX_ATTEMPTS ?></td>
+                        <td style="max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem;" title="<?= esc((string) ($m['push_last_error'] ?? ''), 'attr') ?>">
+                            <?= esc((string) ($m['push_last_error'] ?: '-')) ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+
+        <?php if ($totalPages > 1): ?>
+            <div class="flex gap-1" style="margin-top: 0.75rem; align-items: center; flex-wrap: wrap;">
+                <?php
+                $qsBase = '&q=' . rawurlencode((string) ($filters['q'] ?? '')) . '&status=' . rawurlencode((string) ($filters['status'] ?? ''));
+                $prev = max(1, (int) $page - 1);
+                $next = min((int) $totalPages, (int) $page + 1);
+                ?>
+                <?php if ((int) $page > 1): ?>
+                    <a class="btn btn-outline btn-sm" href="<?= site_url('panel/system/fcm-monitor') ?>?page=<?= $prev . $qsBase ?>">&laquo; Sebelumnya</a>
+                <?php endif; ?>
+                <span style="font-size: 0.85rem; color: var(--text-muted);">Halaman <?= (int) $page ?> / <?= (int) $totalPages ?></span>
+                <?php if ((int) $page < (int) $totalPages): ?>
+                    <a class="btn btn-outline btn-sm" href="<?= site_url('panel/system/fcm-monitor') ?>?page=<?= $next . $qsBase ?>">Selanjutnya &raquo;</a>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
     <?php endif; ?>
 </section>
 
