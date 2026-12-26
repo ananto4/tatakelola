@@ -145,12 +145,59 @@ class ExitPermitController extends Controller
         helper(['approval']);
         $pendingCount = pending_exit_permits_count();
 
+        /* --------------------------------------------------------------
+         | Tab: 'pending' (antrean) | 'riwayat' (sudah saya putuskan)
+         * -------------------------------------------------------------- */
+        $tab = (string) ($this->request->getGet('tab') ?? 'pending');
+        if ($tab !== 'riwayat') {
+            $tab = 'pending';
+        }
+
+        // Riwayat persetujuan = izin yang sudah diputus oleh saya
+        // (decided_by_employee_id = saya) beserta yang kemudian dibatalkan
+        // pemilik setelah diputus, agar jejak keputusan tidak hilang.
+        $historyQuery = static function () use ($db, $employeeId, $canApprove) {
+            $b = $db->table('office_exit_permits p')
+                ->whereIn('p.status', ['approved', 'rejected', 'cancelled'])
+                ->where('p.decided_by_employee_id IS NOT NULL', null, false);
+
+            if ($employeeId !== null) {
+                $b->where('p.decided_by_employee_id', $employeeId);
+            } elseif (! $canApprove) {
+                $b->where('1 = 0', null, false);
+            }
+
+            return $b;
+        };
+
+        $perPage       = 10;
+        $page          = max(1, (int) ($this->request->getGet('page') ?? 1));
+        $historyTotal  = $historyQuery()->countAllResults(false);
+        $historyPages  = max(1, (int) ceil($historyTotal / $perPage));
+        if ($page > $historyPages) {
+            $page = $historyPages;
+        }
+        $offset = ($page - 1) * $perPage;
+
+        $history = $historyQuery()
+            ->select('p.*')
+            ->orderBy('p.decided_at', 'DESC')
+            ->orderBy('p.id', 'DESC')
+            ->limit($perPage, $offset)
+            ->get()->getResultArray();
+
         return view('panel/exit-permits/approvals', [
             'title'        => 'Persetujuan Izin Keluar — Tata Kelola',
             'pageHeading'  => 'Persetujuan Izin Keluar Kantor',
             'activeMenu'   => 'exit_permits_approvals',
             'permits'      => $permits,
             'pendingCount' => $pendingCount,
+            'tab'          => $tab,
+            'history'      => $history,
+            'historyTotal' => $historyTotal,
+            'page'         => $page,
+            'historyPages' => $historyPages,
+            'perPage'      => $perPage,
         ]);
     }
 
