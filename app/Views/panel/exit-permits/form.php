@@ -108,7 +108,7 @@ $safeTime = static function (string $v): string {
     </section>
 
     <div class="flex gap-2">
-        <button class="btn btn-primary" type="submit"><?= $isEdit ? 'Simpan Perubahan' : 'Simpan Draft Izin' ?></button>
+        <button class="btn btn-primary" type="submit"><?= $isEdit ? 'Simpan Perubahan' : 'Ajukan Izin Keluar' ?></button>
         <a class="btn btn-outline" href="<?= site_url('panel/izin-keluar') ?>">Batal</a>
     </div>
 </form>

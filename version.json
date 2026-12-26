@@ -1,7 +1,17 @@
 {
-    "build": 121,
-    "name": "1.0.120",
+    "build": 122,
+    "name": "1.0.121",
     "releases": [
+        {
+            "build": 122,
+            "name": "1.0.121",
+            "version": "2026-12-26",
+            "notes": "Update modul ijin keluar",
+            "files": [
+                "app/Controllers/ExitPermitController.php",
+                "app/Views/panel/exit-permits/form.php"
+            ]
+        },
         {
             "build": 121,
             "name": "1.0.120",

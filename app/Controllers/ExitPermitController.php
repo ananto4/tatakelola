@@ -18,8 +18,9 @@ use Throwable;
 /**
  * Izin Keluar Kantor — versi rencana (tanpa actual keluar/kembali).
  *
- * Alur: draft → diajukan (pending_supervisor, tanpa nomor) →
- * diputuskan atasan langsung (approved/rejected) → batal oleh pemilik.
+ * Alur: form baru langsung diajukan (pending_supervisor, tanpa nomor; notifikasi
+ * terkirim saat simpan) → diputuskan atasan langsung (approved/rejected) →
+ * batal oleh pemilik. Status 'draft' tetap ada untuk data lama/edit.
  * Izin keluar tidak memakai nomor surat.
  * Izin "sementara" wajib jam kembali rencana; "pulang_awal" tanpa jam
  * kembali dan membuat check-out tidak ditandai pulang awal.
@@ -290,9 +291,17 @@ class ExitPermitController extends Controller
         }
 
         $snapshots = $this->buildSnapshots($targetId, $data['supervisor_employee_id'] ?? null);
-        if (! empty($snapshots['on_leave_today'])) {
+
+        // Langsung diajukan setelah form disimpan: cek cuti & tumpang-tindih
+        // (logika sama dengan submit()) sebelum menyimpan.
+        $leave = (new AttendanceService())->leaveStatusToday($targetId, $data['exit_date']);
+        if (! empty($leave['on_leave'])) {
             return redirect()->back()->withInput()
                 ->with('error', 'Pegawai sedang cuti disetujui pada tanggal izin. Izin keluar tidak diperlukan.');
+        }
+        if ($this->overlapsApproved($targetId, $data['exit_date'], $data['exit_time'], $data['expected_return_time'] ?? null, 0)) {
+            return redirect()->back()->withInput()
+                ->with('error', 'Jendela waktu bertumpang-tindih dengan izin keluar lain yang sudah disetujui pada tanggal yang sama.');
         }
 
         $model = new OfficeExitPermitModel();
@@ -312,16 +321,24 @@ class ExitPermitController extends Controller
             'exit_date'                       => $data['exit_date'],
             'exit_time'                       => $data['exit_time'],
             'expected_return_time'            => $data['expected_return_time'],
-            'status'                          => 'draft',
+            'status'                          => 'pending_supervisor',
+            'submitted_at'                    => date('Y-m-d H:i:s'),
         ], true);
 
         AuditLog::record('exitpermit.create', 'office_exit_permit', (int) $id, [
             'employee_id' => $targetId,
             'exit_date'   => $data['exit_date'],
         ]);
+        AuditLog::record('exitpermit.submit', 'office_exit_permit', (int) $id, ['via' => 'form_langsung']);
+
+        // Notifikasi ke atasan (snapshot) / pemegang exitpermit.report.
+        $permitForNotify = $this->findPermit((int) $id);
+        if ($permitForNotify !== null) {
+            $this->notifySubmitted($permitForNotify, (int) $id);
+        }
 
         return redirect()->to(site_url('panel/izin-keluar/' . (int) $id))
-            ->with('success', 'Izin keluar disimpan sebagai draft. Ajukan untuk persetujuan atasan.');
+            ->with('success', 'Izin keluar berhasil diajukan dan menunggu persetujuan atasan.');
     }
 
     public function edit(int $id)
@@ -461,23 +478,7 @@ class ExitPermitController extends Controller
         AuditLog::record('exitpermit.submit', 'office_exit_permit', $id, []);
 
         // Notifikasi ke atasan (snapshot); tanpa atasan → pemegang exitpermit.report.
-        try {
-            $actorId = session()->get('user_id') ? (int) session()->get('user_id') : null;
-            $url     = Notifier::relativePath(site_url('panel/izin-keluar/' . $id));
-            $nama    = trim((string) ($permit['snapshot_employee_name'] ?? 'Pegawai'));
-            $supId   = (int) ($permit['snapshot_supervisor_employee_id'] ?? 0);
-            if ($supId > 0) {
-                Notifier::notifyEmployees([$supId], 'exitpermit.submitted', 'Izin keluar menunggu persetujuan',
-                    $nama . ' mengajukan izin keluar pada ' . $permit['exit_date'] . ' pukul ' . substr((string) $permit['exit_time'], 0, 5) . '. Mohon keputusan Anda.',
-                    $url, $actorId, ['exit_permit_id' => $id]);
-            } else {
-                Notifier::notifyPermissionHolders('exitpermit.report', 'exitpermit.submitted', 'Izin keluar menunggu persetujuan',
-                    $nama . ' mengajukan izin keluar pada ' . $permit['exit_date'] . ' pukul ' . substr((string) $permit['exit_time'], 0, 5) . '. Mohon keputusan atasan terkait.',
-                    $url, $actorId, ['exit_permit_id' => $id]);
-            }
-        } catch (Throwable $e) {
-            log_message('warning', 'Notifikasi exitpermit.submitted gagal: ' . $e->getMessage());
-        }
+        $this->notifySubmitted($permit, $id);
 
         return redirect()->to(site_url('panel/izin-keluar/' . $id))
             ->with('success', 'Izin keluar berhasil diajukan dan menunggu persetujuan atasan.');
@@ -795,6 +796,28 @@ class ExitPermitController extends Controller
         }
 
         return sprintf('%08x-%04x-%04x-%04x-%04x%08x', mt_rand(), mt_rand(0, 0xffff), mt_rand(0, 0x0fff) | 0x4000, mt_rand(0, 0x3fff) | 0x8000, mt_rand(0, 0xffff), mt_rand());
+    }
+
+    /** Kirim notifikasi pengajuan izin keluar ke atasan (snapshot) atau pemegang exitpermit.report. */
+    private function notifySubmitted(array $permit, int $id): void
+    {
+        try {
+            $actorId = session()->get('user_id') ? (int) session()->get('user_id') : null;
+            $url     = Notifier::relativePath(site_url('panel/izin-keluar/' . $id));
+            $nama    = trim((string) ($permit['snapshot_employee_name'] ?? 'Pegawai'));
+            $supId   = (int) ($permit['snapshot_supervisor_employee_id'] ?? 0);
+            if ($supId > 0) {
+                Notifier::notifyEmployees([$supId], 'exitpermit.submitted', 'Izin keluar menunggu persetujuan',
+                    $nama . ' mengajukan izin keluar pada ' . $permit['exit_date'] . ' pukul ' . substr((string) $permit['exit_time'], 0, 5) . '. Mohon keputusan Anda.',
+                    $url, $actorId, ['exit_permit_id' => $id]);
+            } else {
+                Notifier::notifyPermissionHolders('exitpermit.report', 'exitpermit.submitted', 'Izin keluar menunggu persetujuan',
+                    $nama . ' mengajukan izin keluar pada ' . $permit['exit_date'] . ' pukul ' . substr((string) $permit['exit_time'], 0, 5) . '. Mohon keputusan atasan terkait.',
+                    $url, $actorId, ['exit_permit_id' => $id]);
+            }
+        } catch (Throwable $e) {
+            log_message('warning', 'Notifikasi exitpermit.submitted gagal: ' . $e->getMessage());
+        }
     }
 
     /** @param array<string,mixed> $permit */

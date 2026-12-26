@@ -1,6 +1,6 @@
 {
-    "build": 121,
-    "name": "1.0.120",
+    "build": 122,
+    "name": "1.0.121",
     "files": {
         ".gitignore": "3daeeca1fcafffb85099ab03b3efc4a1d93e65f87d35568ea4c807610c658f11",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -84,7 +84,7 @@
         "app/Controllers/DelegationController.php": "5214fd8e36c21af30092cd6e4c7789fc3df2b468ecf650b6ec0cb2a8bc061aa8",
         "app/Controllers/DocumentNumberController.php": "9c5b60ed0f6fb8351f360e93b2e5e544aec6587a4294a3405977222bf67ed854",
         "app/Controllers/EmployeeController.php": "41fd5467a1e423c889fca54bea6a25725d47ec1bfbf1d10ccaaa464fc3e32800",
-        "app/Controllers/ExitPermitController.php": "ae32c124f344651e019d717eefff7eef50e93c54554feb7215f58c4d604e3366",
+        "app/Controllers/ExitPermitController.php": "47a2ddb3612dae73d08fb0c12748fe237803532f4309d88712bac0bd8c46f3bc",
         "app/Controllers/ExitPermitVerifyController.php": "aca1ef1eb2c1a615c214ba33f8b2130734673585e3dc0acda88e1cbb233d7939",
         "app/Controllers/FcmMonitorController.php": "5fa3bf81a885a28835fba4f4901326b2b98978b8fa925fff8a14f2d9a49f59d7",
         "app/Controllers/GenericDocumentController.php": "8ac825607b165031be4d9698be47faca0e5554ccaf888f82a016ed115f647cff",
@@ -476,7 +476,7 @@
         "app/Views/panel/employees/form.php": "e74480ac2bcf4a0491443bd2db816457d9e14d686326e264fdde93d645b9a676",
         "app/Views/panel/employees/index.php": "1a01146dcd0fb25aafe915be563d592a136b780a2e98d38375f2fc93e8c3dbaa",
         "app/Views/panel/exit-permits/approvals.php": "0df3c972cb501501f4fbab53922afa288fbc7ed34d7f989e653267dea447cab0",
-        "app/Views/panel/exit-permits/form.php": "c7a0d748f88556b74cb0cd748fa389743b8f78a332ffb74535496eefa1c83e98",
+        "app/Views/panel/exit-permits/form.php": "7157a0a1cccbfbb7e48b543da7493b9daf8aa0125ff3a4ae1918317604d8cd7c",
         "app/Views/panel/exit-permits/index.php": "725309bf3e8f3e8acdde9735a23c1497b6b456eac5a61debc2a8226f624a745b",
         "app/Views/panel/exit-permits/monitor.php": "2ddd30c03a6a21b3e053f499f81ca68aa1f02c481663f071e4b49398ac5de0d0",
         "app/Views/panel/exit-permits/show.php": "8dd24db27fefba47ea6c4b0e7c45b26ee2a9381afb8c799ac279ef89098f6641",
