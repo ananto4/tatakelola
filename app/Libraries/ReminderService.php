@@ -95,9 +95,9 @@ class ReminderService
         }
         $ids = array_values(array_unique($ids));
 
-        if ($actorUserId !== null && $actorUserId > 0) {
-            $ids = array_values(array_filter($ids, static fn ($uid) => $uid !== $actorUserId));
-        }
+        // Pembuat jadwal TIDAK dikecualikan: pengingat harus sampai ke semua
+        // penerima, termasuk pembuat jadwal. Parameter $actorUserId dipertahankan
+        // hanya demi kompatibilitas pemanggil.
 
         return $ids;
     }
@@ -338,7 +338,8 @@ class ReminderService
                       'due_key'=>$dueKey,
                       'due_at'=>$due->format('Y-m-d H:i:s'),
                       'recipient_user_ids'=>$recipientCache[$scheduleId],
-                      'actor_user_id'=>($actorId>0)?$actorId:null,
+                      // null = pembuat jadwal juga menerima (Notifier men-skip bila actor==penerima)
+                      'actor_user_id'=>null,
                       'data'=>['schedule_id'=>(string)$scheduleId,'message_id'=>(string)$messageId,'sequence'=>(string)$sequence],
                     ];
                 }

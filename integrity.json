@@ -1,6 +1,6 @@
 {
-    "build": 127,
-    "name": "1.0.126",
+    "build": 128,
+    "name": "1.0.127",
     "files": {
         ".gitignore": "3daeeca1fcafffb85099ab03b3efc4a1d93e65f87d35568ea4c807610c658f11",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -283,7 +283,7 @@
         "app/Libraries/OrgTree.php": "e30ed90e54dd449e4bf3d07539b16253b71f071a7bf5276399227e4025e6bb23",
         "app/Libraries/OutgoingLetterDocx.php": "861bfd53f273da274a803495e9261b24c280640a2160b632da4873f1780f5ce9",
         "app/Libraries/PermissionSync.php": "03987fbcdc7d82cfb4e68ce80c4e84d183ab6dd943a431a1ba71476a9919c417",
-        "app/Libraries/ReminderService.php": "e25b5f3403e3c99f1ea22b543437adac89043f249b6926dbb82ec2ba1462200e",
+        "app/Libraries/ReminderService.php": "29c700d9ed8cf3ef8b44ec8993c579a1668995a88ba3accd2338a63503aec671",
         "app/Libraries/ReminderTargets.php": "a1795471a1ff63a3b93502555856081b8d91634b5269914dcaab0a1094c6bcfa",
         "app/Libraries/RenjaTemplateService.php": "789e876b71b4eac077f5cc47763e5f4e8d6c946dad802ebfd46d4e89f35fdac1",
         "app/Libraries/SakipService.php": "50daeeace1abd5062b6d0f70d3a0aa12821bbd6cc8b0bd74bfec436382fc7951",

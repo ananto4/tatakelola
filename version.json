@@ -1,7 +1,16 @@
 {
-    "build": 127,
-    "name": "1.0.126",
+    "build": 128,
+    "name": "1.0.127",
     "releases": [
+        {
+            "build": 128,
+            "name": "1.0.127",
+            "version": "2026-12-27",
+            "notes": "Update modul pengingat",
+            "files": [
+                "app/Libraries/ReminderService.php"
+            ]
+        },
         {
             "build": 127,
             "name": "1.0.126",
@@ -2788,5 +2797,5 @@
             ]
         }
     ],
-    "version": "2026-12-26"
+    "version": "2026-12-27"
 }
