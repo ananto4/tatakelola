@@ -2,6 +2,7 @@
 
 namespace App\Controllers\Api\Wa;
 
+use App\Libraries\AttendanceService;
 use App\Libraries\AuditLog;
 use App\Libraries\Delegations;
 use App\Libraries\LeaveCalculator;
@@ -20,8 +21,9 @@ use Throwable;
  * API WhatsApp bot — integrasi wa-client (whatsapp-client-2) dengan aplikasi.
  *
  * Tahap 1: identifikasi + menu + cek data (read-only).
- * Tahap 2: transaksi via chat — buat tiket helpdesk & pengajuan cuti lewat
- *   state machine percakapan di tabel wa_conversations (kunci nomor WA,
+ * Tahap 2: transaksi via chat — buat tiket helpdesk, pengajuan cuti, dan
+ *   pengajuan izin keluar (SILK) lewat state machine percakapan di tabel
+ *   wa_conversations (kunci nomor WA,
  *   kedaluwarsa 30 menit). Bot tetap pipa tipis: 1 pesan = 1 request
  *   {phone, text} -> {recognized, reply}.
  *
@@ -57,6 +59,24 @@ class WaApiController extends Controller
     private const STEP_CT_DATES    = 'ct_dates';
     private const STEP_CT_REASON   = 'ct_reason';
     private const STEP_CT_ADDRESS  = 'ct_address';
+    private const STEP_EX_TYPE     = 'ex_type';
+    private const STEP_EX_DATE     = 'ex_date';
+    private const STEP_EX_TIME     = 'ex_time';
+    private const STEP_EX_RETURN   = 'ex_return';
+    private const STEP_EX_CATEGORY = 'ex_category';
+    private const STEP_EX_REASON   = 'ex_reason';
+    private const STEP_EX_DEST     = 'ex_dest';
+
+    /** Pilihan jenis & kategori izin keluar (sama dengan OfficeExitPermitModel). */
+    private const EX_TYPES = [
+        'sementara'   => 'Keluar Sementara (kembali pada jam tertentu)',
+        'pulang_awal' => 'Pulang Lebih Awal',
+    ];
+    private const EX_CATEGORIES = [
+        'pribadi'     => 'Pribadi',
+        'dinas_lokal' => 'Dinas Lokal',
+        'lainnya'     => 'Lainnya',
+    ];
 
     /** Umur percakapan (menit) — setelah itu diabaikan (lazy cleanup). */
     private const CONV_TTL_MIN = 30;
@@ -126,6 +146,9 @@ class WaApiController extends Controller
         if (preg_match('/ajukan.*cuti|cuti.*baru|ajuan\s+cuti|pengajuan\s+cuti|mau\s+cuti|izin\s+cuti|pengin\s+cuti/', $text)) {
             return $this->startLeaveFlow($employee, $phone);
         }
+        if (preg_match('/ajukan.*izin\s*keluar|izin\s*keluar.*baru|ajuan\s+izin\s+keluar|pengajuan\s+izin\s+keluar|mau\s+izin\s+keluar|buat\s+izin\s+keluar|ajukan\s+silk|silk\s+baru/', $text)) {
+            return $this->startExitFlow($employee, $phone);
+        }
 
         $service = $this->resolveService($text);
 
@@ -186,6 +209,13 @@ class WaApiController extends Controller
             self::STEP_CT_DATES    => $this->stepCtDates($phone, $payload, $text),
             self::STEP_CT_REASON   => $this->stepCtReason($phone, $payload, $textRaw),
             self::STEP_CT_ADDRESS  => $this->stepCtAddress($phone, $payload, $textRaw, $employee),
+            self::STEP_EX_TYPE     => $this->stepExType($phone, $payload, $text),
+            self::STEP_EX_DATE     => $this->stepExDate($phone, $payload, $textRaw),
+            self::STEP_EX_TIME     => $this->stepExTime($phone, $payload, $textRaw),
+            self::STEP_EX_RETURN   => $this->stepExReturn($phone, $payload, $textRaw),
+            self::STEP_EX_CATEGORY => $this->stepExCategory($phone, $payload, $text),
+            self::STEP_EX_REASON   => $this->stepExReason($phone, $payload, $textRaw),
+            self::STEP_EX_DEST     => $this->stepExDest($phone, $payload, $textRaw, $employee),
             default                => $this->json(true, $this->menuReply($employee)),
         };
     }
@@ -705,6 +735,393 @@ class WaApiController extends Controller
         ));
     }
 
+    // ------------------------------------------------------------------ izin keluar (SILK)
+
+    private function startExitFlow(array $employee, string $phone): mixed
+    {
+        $this->saveConversation($phone, self::STEP_EX_TYPE, ['emp_id' => (int) $employee['id']]);
+
+        $lines = ['Pengajuan izin keluar (SILK) — pilih jenis (balas angka atau nama):'];
+        $i = 1;
+        foreach (self::EX_TYPES as $label) {
+            $lines[] = $i . '. ' . $label;
+            $i++;
+        }
+        $lines[] = '';
+        $lines[] = '(Kirim *batal* untuk membatalkan.)';
+
+        return $this->json(true, implode("\n", $lines));
+    }
+
+    private function stepExType(string $phone, array $payload, string $text): mixed
+    {
+        $compact = preg_replace('/\s+/', '', $text) ?? '';
+        $keys    = array_keys(self::EX_TYPES);
+        $type    = null;
+
+        if (ctype_digit($compact) && isset($keys[(int) $compact - 1])) {
+            $type = $keys[(int) $compact - 1];
+        } else {
+            foreach (self::EX_TYPES as $key => $label) {
+                if (str_contains($text, $key) || str_contains($text, mb_strtolower($label))) {
+                    $type = $key;
+                    break;
+                }
+            }
+            if ($type === null && str_contains($text, 'pulang')) {
+                $type = 'pulang_awal';
+            }
+        }
+
+        if ($type === null) {
+            return $this->json(true, 'Jenis izin tidak dikenali. Balas angka 1-' . count($keys) . " (1 = sementara, 2 = pulang awal).\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        $payload['type'] = $type;
+        $this->saveConversation($phone, self::STEP_EX_DATE, $payload);
+
+        return $this->json(true, 'Jenis: ' . self::EX_TYPES[$type] . ".\n"
+            . "Tulis *tanggal izin keluar* (format YYYY-MM-DD, hari ini atau setelahnya).\n"
+            . "Contoh: " . date('Y-m-d') . "\n"
+            . '(Kirim *batal* untuk membatalkan.)');
+    }
+
+    private function stepExDate(string $phone, array $payload, string $textRaw): mixed
+    {
+        if (! preg_match('/\d{4}-\d{2}-\d{2}/', $textRaw, $m)) {
+            return $this->json(true, "Format tanggal belum tepat. Tulis tanggal YYYY-MM-DD.\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        $date = $m[0];
+        $dt   = \DateTimeImmutable::createFromFormat('Y-m-d', $date);
+        if ($dt === false || $dt->format('Y-m-d') !== $date) {
+            return $this->json(true, "Tanggal tidak valid: {$date}. Gunakan format YYYY-MM-DD.\n(Kirim *batal* untuk membatalkan.)");
+        }
+        if ($date < date('Y-m-d')) {
+            return $this->json(true, "Tanggal izin keluar tidak boleh di masa lalu. Tulis tanggal lain.\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        $payload['exit_date'] = $date;
+        $this->saveConversation($phone, self::STEP_EX_TIME, $payload);
+
+        return $this->json(true, "Tanggal tercatat: {$date}.\n"
+            . "Tulis *jam keluar* (HH:MM). Contoh: 09:30\n"
+            . '(Kirim *batal* untuk membatalkan.)');
+    }
+
+    private function stepExTime(string $phone, array $payload, string $textRaw): mixed
+    {
+        $time = $this->parseHourMinute($textRaw);
+        if ($time === null) {
+            return $this->json(true, "Jam belum tepat. Gunakan format HH:MM (00:00–23:59).\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        $payload['exit_time'] = $time;
+
+        if (($payload['type'] ?? '') === 'sementara') {
+            $this->saveConversation($phone, self::STEP_EX_RETURN, $payload);
+
+            return $this->json(true, "Jam keluar tercatat: " . substr($time, 0, 5) . ".\n"
+                . "Tulis *jam kembali rencana* (HH:MM), harus setelah jam keluar.\n"
+                . "Contoh: 11:30\n"
+                . '(Kirim *batal* untuk membatalkan.)');
+        }
+
+        $payload['expected_return_time'] = null;
+        $this->saveConversation($phone, self::STEP_EX_CATEGORY, $payload);
+
+        return $this->json(true, "Jam keluar tercatat: " . substr($time, 0, 5) . ".\n" . $this->exitCategoryPrompt());
+    }
+
+    private function stepExReturn(string $phone, array $payload, string $textRaw): mixed
+    {
+        $ret = $this->parseHourMinute($textRaw);
+        if ($ret === null) {
+            return $this->json(true, "Jam kembali belum tepat. Gunakan format HH:MM.\n(Kirim *batal* untuk membatalkan.)");
+        }
+        if ($ret <= (string) ($payload['exit_time'] ?? '')) {
+            return $this->json(true, "Jam kembali rencana harus setelah jam keluar (" . substr((string) $payload['exit_time'], 0, 5) . ").\nTulis ulang jam kembali.\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        $payload['expected_return_time'] = $ret;
+        $this->saveConversation($phone, self::STEP_EX_CATEGORY, $payload);
+
+        return $this->json(true, "Jam kembali tercatat: " . substr($ret, 0, 5) . ".\n" . $this->exitCategoryPrompt());
+    }
+
+    private function exitCategoryPrompt(): string
+    {
+        $lines = ['Pilih kategori keperluan (balas angka atau nama):'];
+        $i = 1;
+        foreach (self::EX_CATEGORIES as $label) {
+            $lines[] = $i . '. ' . $label;
+            $i++;
+        }
+        $lines[] = '(Kirim *batal* untuk membatalkan.)';
+
+        return implode("\n", $lines);
+    }
+
+    private function stepExCategory(string $phone, array $payload, string $text): mixed
+    {
+        $compact = preg_replace('/\s+/', '', $text) ?? '';
+        $keys    = array_keys(self::EX_CATEGORIES);
+        $cat     = null;
+
+        if (ctype_digit($compact) && isset($keys[(int) $compact - 1])) {
+            $cat = $keys[(int) $compact - 1];
+        } else {
+            foreach (self::EX_CATEGORIES as $key => $label) {
+                if (str_contains($text, $key) || str_contains($text, mb_strtolower($label))) {
+                    $cat = $key;
+                    break;
+                }
+            }
+            if ($cat === null && str_contains($text, 'dinas')) {
+                $cat = 'dinas_lokal';
+            }
+        }
+
+        if ($cat === null) {
+            return $this->json(true, 'Kategori tidak dikenali. Balas angka 1-' . count($keys) . " atau tulis nama kategori.\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        $payload['category'] = $cat;
+        $this->saveConversation($phone, self::STEP_EX_REASON, $payload);
+
+        return $this->json(true, 'Kategori: ' . self::EX_CATEGORIES[$cat] . ".\n"
+            . "Tulis *alasan / keperluan* izin keluar (5–1000 karakter).\n"
+            . '(Kirim *batal* untuk membatalkan.)');
+    }
+
+    private function stepExReason(string $phone, array $payload, string $textRaw): mixed
+    {
+        $reason = trim($textRaw);
+        if (mb_strlen($reason) < 5 || mb_strlen($reason) > 1000) {
+            return $this->json(true, "Alasan harus 5-1000 karakter. Tulis ulang alasan izin keluar.\n(Kirim *batal* untuk membatalkan.)");
+        }
+
+        $payload['reason'] = $reason;
+        $this->saveConversation($phone, self::STEP_EX_DEST, $payload);
+
+        return $this->json(true, "Alasan tercatat.\n"
+            . "Tulis *tujuan / lokasi* (opsional — kirim *lewati* bila kosong).\n"
+            . '(Kirim *batal* untuk membatalkan.)');
+    }
+
+    private function stepExDest(string $phone, array $payload, string $textRaw, array $employee): mixed
+    {
+        $skip = ['lewati', 'lewat', '-', '--', 'tidak ada', 'nggak ada', 'kosong', 'none'];
+        $dest = null;
+        if (! in_array(mb_strtolower(trim($textRaw)), $skip, true)) {
+            $dest = mb_substr(trim($textRaw), 0, 255);
+            if ($dest === '') {
+                $dest = null;
+            }
+        }
+
+        $payload['destination'] = $dest;
+        $result                = $this->createExitPermit($payload, $employee);
+
+        if (! $result['ok']) {
+            return $this->json(true, "Gagal mengajukan izin keluar: {$result['error']}\n"
+                . 'Data percakapan masih tersimpan — coba ulangi jawaban terakhir, atau kirim *batal*.');
+        }
+
+        $this->clearConversation($phone);
+
+        return $this->json(true, "Pengajuan izin keluar berhasil dikirim.\n"
+            . $result['summary'] . "\n"
+            . "Status: menunggu persetujuan atasan.\n"
+            . 'Pantau lewat chat *keluar* atau panel menu Izin Keluar.');
+    }
+
+    /** HH:MM atau HH:MM:SS -> 'HH:MM:SS'; null bila tidak valid. */
+    private function parseHourMinute(string $raw): ?string
+    {
+        $v = trim($raw);
+        if (preg_match('/\A([01]\d|2[0-3]):([0-5]\d)\z/', $v)) {
+            return $v . ':00';
+        }
+        if (preg_match('/\A([01]\d|2[0-3]):([0-5]\d):([0-5]\d)\z/', $v)) {
+            return $v;
+        }
+
+        return null;
+    }
+
+    /**
+     * Simpan izin keluar langsung sebagai pending_supervisor — meniru
+     * ExitPermitController::store(): cek cuti disetujui + tumpang-tindih izin
+     * approved, snapshot pegawai/atasan (atasan dari struktur jabatan),
+     * audit log, lalu notifikasi ke atasan snapshot / pemegang exitpermit.report.
+     *
+     * @return array{ok: bool, summary?: string, error?: string}
+     */
+    private function createExitPermit(array $payload, array $employee): array
+    {
+        $db     = Database::connect();
+        $empId  = (int) $payload['emp_id'];
+        $type   = (string) $payload['type'];
+        $date   = (string) $payload['exit_date'];
+        $exit   = (string) $payload['exit_time'];
+        $ret    = $payload['expected_return_time'] ?? null;
+        $reason = (string) $payload['reason'];
+        $dest   = $payload['destination'] ?? null;
+        $cat    = (string) $payload['category'];
+
+        if (! in_array($type, array_keys(self::EX_TYPES), true)) {
+            return ['ok' => false, 'error' => 'jenis izin tidak valid'];
+        }
+        if (! in_array($cat, array_keys(self::EX_CATEGORIES), true)) {
+            return ['ok' => false, 'error' => 'kategori tidak valid'];
+        }
+
+        try {
+            $leave = (new AttendanceService())->leaveStatusToday($empId, $date);
+            if (! empty($leave['on_leave'])) {
+                return ['ok' => false, 'error' => 'Anda sedang cuti disetujui pada tanggal tersebut — izin keluar tidak diperlukan'];
+            }
+            if ($this->overlapsApprovedExit($empId, $date, $exit, $ret)) {
+                return ['ok' => false, 'error' => 'jendela waktu bertumpang-tindih dengan izin keluar lain yang sudah disetujui'];
+            }
+
+            $snap = $this->buildExitSnapshots($empId);
+
+            $db->table('office_exit_permits')->insert([
+                'employee_id'                     => $empId,
+                'snapshot_employee_name'          => $snap['employee_name'],
+                'snapshot_employee_nip'           => $snap['employee_nip'],
+                'snapshot_position_name'          => $snap['position_name'],
+                'snapshot_work_unit_name'         => $snap['work_unit_name'],
+                'snapshot_supervisor_employee_id' => $snap['supervisor_employee_id'],
+                'snapshot_supervisor_name'        => $snap['supervisor_name'],
+                'snapshot_supervisor_nip'         => $snap['supervisor_nip'],
+                'category'                        => $cat,
+                'type'                            => $type,
+                'reason'                          => $reason,
+                'destination'                     => $dest,
+                'exit_date'                       => $date,
+                'exit_time'                       => $exit,
+                'expected_return_time'            => $ret,
+                'status'                          => 'pending_supervisor',
+                'submitted_at'                    => date('Y-m-d H:i:s'),
+            ]);
+            $permitId = (int) $db->insertID();
+
+            AuditLog::record('exitpermit.create', 'office_exit_permit', $permitId, [
+                'employee_id' => $empId,
+                'exit_date'   => $date,
+                'via'         => 'whatsapp',
+            ]);
+            AuditLog::record('exitpermit.submit', 'office_exit_permit', $permitId, ['via' => 'whatsapp']);
+
+            try {
+                $url  = Notifier::relativePath(site_url('panel/izin-keluar/' . $permitId));
+                $nama = $this->displayName($employee);
+                $jam  = substr($exit, 0, 5) . ($ret ? ' s/d ' . substr((string) $ret, 0, 5) : ' (pulang awal)');
+                $body = $nama . ' mengajukan izin keluar pada ' . $date . ' pukul ' . $jam . ' (via WhatsApp). Mohon keputusan Anda.';
+
+                if ((int) ($snap['supervisor_employee_id'] ?? 0) > 0) {
+                    Notifier::notifyEmployees(
+                        [(int) $snap['supervisor_employee_id']],
+                        'exitpermit.submitted',
+                        'Izin keluar menunggu persetujuan',
+                        $body,
+                        $url,
+                        null,
+                        ['exit_permit_id' => $permitId]
+                    );
+                } else {
+                    Notifier::notifyPermissionHolders(
+                        'exitpermit.report',
+                        'exitpermit.submitted',
+                        'Izin keluar menunggu persetujuan',
+                        $body . ' Mohon keputusan atasan terkait.',
+                        $url,
+                        null,
+                        ['exit_permit_id' => $permitId]
+                    );
+                }
+            } catch (Throwable $e) {
+                log_message('warning', 'WA izin keluar: notifikasi submitted gagal: ' . $e->getMessage());
+            }
+
+            $summary = 'Tanggal: ' . $date . ', jam ' . substr($exit, 0, 5)
+                . ($ret ? ' s.d. ' . substr((string) $ret, 0, 5) : ' (pulang awal)')
+                . '. Jenis: ' . self::EX_TYPES[$type]
+                . '. Kategori: ' . self::EX_CATEGORIES[$cat] . '.';
+
+            return ['ok' => true, 'summary' => $summary];
+        } catch (Throwable $e) {
+            log_message('error', 'WA izin keluar: createExitPermit gagal: ' . $e->getMessage());
+
+            return ['ok' => false, 'error' => 'terjadi kesalahan — coba lagi sebentar'];
+        }
+    }
+
+    /** Snapshot pegawai + atasan (struktur jabatan via Delegations) — meniru ExitPermitController::buildSnapshots. */
+    private function buildExitSnapshots(int $employeeId): array
+    {
+        $db     = Database::connect();
+        $empRow = $db->table('employees e')
+            ->select('e.id, e.nip, e.full_name, e.front_title, e.back_title, p.name AS position_name, p.parent_position_id, wu.name AS work_unit_name')
+            ->join('positions p', 'p.id = e.position_id', 'left')
+            ->join('work_units wu', 'wu.id = p.work_unit_id', 'left')
+            ->where('e.id', $employeeId)
+            ->get()
+            ->getRowArray();
+
+        $supervisorRow = null;
+        if (! empty($empRow['parent_position_id'])) {
+            $supervisorRow = Delegations::holderOfPosition((int) $empRow['parent_position_id']);
+        }
+
+        $empModel = new EmployeeModel();
+
+        return [
+            'employee_name'          => $empRow ? $empModel->formatDisplayName($empRow) : 'Pegawai',
+            'employee_nip'           => $empRow['nip'] ?? null,
+            'position_name'          => $empRow['position_name'] ?? null,
+            'work_unit_name'         => $empRow['work_unit_name'] ?? null,
+            'supervisor_employee_id' => $supervisorRow ? (int) $supervisorRow['id'] : null,
+            'supervisor_name'        => $supervisorRow ? $empModel->formatDisplayName($supervisorRow) : null,
+            'supervisor_nip'         => $supervisorRow['nip'] ?? null,
+        ];
+    }
+
+    /** Cek tumpang-tindih dengan izin keluar approved lain (hari yang sama). */
+    private function overlapsApprovedExit(int $employeeId, string $date, string $exitTime, ?string $returnTime): bool
+    {
+        $rows = Database::connect()->table('office_exit_permits')
+            ->where('employee_id', $employeeId)
+            ->where('exit_date', $date)
+            ->where('status', 'approved')
+            ->get()
+            ->getResultArray();
+
+        $a1 = strtotime($date . ' ' . $exitTime);
+        $a2 = $returnTime ? strtotime($date . ' ' . $returnTime) : strtotime($date . ' 23:59:59');
+        if ($a1 === false || $a2 === false) {
+            return false;
+        }
+
+        foreach ($rows as $r) {
+            $b1 = strtotime($date . ' ' . (string) $r['exit_time']);
+            $b2 = ! empty($r['expected_return_time'])
+                ? strtotime($date . ' ' . (string) $r['expected_return_time'])
+                : strtotime($date . ' 23:59:59');
+            if ($b1 === false || $b2 === false) {
+                continue;
+            }
+            if ($a1 < $b2 && $b1 < $a2) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Nomor tiket HK-{tahun}-{urut4} — meniru HelpdeskController::nextTicketNumber
      * (counter per tahun; UNIQUE key sebagai jaring pengaman tabrakan).
@@ -908,8 +1325,9 @@ class WaApiController extends Controller
             ->getResultArray();
 
         if ($permits === []) {
-            return "Belum ada pengajuan izin keluar (SILK) atas nama Anda. "
-                . 'Ajukan melalui panel menu Surat Izin Keluar.';
+            return "Belum ada pengajuan izin keluar (SILK) atas nama Anda.\n"
+                . 'Untuk mengajukan lewat chat, balas: *ajukan izin keluar*. '
+                . 'Atau ajukan melalui panel menu Izin Keluar.';
         }
 
         $lines = ['Riwayat izin keluar (SILK) Anda:'];
@@ -918,6 +1336,9 @@ class WaApiController extends Controller
             $lines[] = '- ' . $waktu . ' — ' . $this->exitPermitStatusLabel((string) $p['status'])
                 . ' (' . (($p['category'] ?? '') !== '' ? $p['category'] : '-') . ')';
         }
+
+        $lines[] = '';
+        $lines[] = 'Untuk mengajukan izin keluar baru, balas: *ajukan izin keluar*.';
 
         return implode("\n", $lines);
     }
@@ -968,7 +1389,7 @@ class WaApiController extends Controller
             $menuText .= (int) $item['menu_number'] . '. ' . $item['label'] . "\n";
         }
 
-        $menuText .= "\nTransaksi: ketik *buat tiket* (helpdesk) atau *ajukan cuti*.\n"
+        $menuText .= "\nTransaksi: ketik *buat tiket* (helpdesk), *ajukan cuti*, atau *ajukan izin keluar*.\n"
             . 'Ketik salah satu angka/kata kunci di atas.';
 
         return $menuText;

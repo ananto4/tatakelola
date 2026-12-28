@@ -1,7 +1,16 @@
 {
-    "build": 128,
-    "name": "1.0.127",
+    "build": 129,
+    "name": "1.0.128",
     "releases": [
+        {
+            "build": 129,
+            "name": "1.0.128",
+            "version": "2026-12-28",
+            "notes": "Update WhatsApp bot: pengajuan izin keluar (SILK)",
+            "files": [
+                "app/Controllers/Api/Wa/WaApiController.php"
+            ]
+        },
         {
             "build": 128,
             "name": "1.0.127",
@@ -2797,5 +2806,5 @@
             ]
         }
     ],
-    "version": "2026-12-27"
+    "version": "2026-12-28"
 }

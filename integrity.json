@@ -1,6 +1,6 @@
 {
-    "build": 128,
-    "name": "1.0.127",
+    "build": 129,
+    "name": "1.0.128",
     "files": {
         ".gitignore": "3daeeca1fcafffb85099ab03b3efc4a1d93e65f87d35568ea4c807610c658f11",
         ".htaccess": "be26b2e84a822c9868d4b5d1c3091228f3ad7f4bd8304872c47f7eafaba15d30",
@@ -67,7 +67,7 @@
         "app/Controllers/Api/Agent/JobAnalysisApiController.php": "6b18b441b47209fd467210a3424dcd8800180e7ca92a144867914f79d76bcb6f",
         "app/Controllers/Api/Agent/WorkloadApiController.php": "ab03109ca59bd09564025e0d98e09114b043b39d102b8324f4023321d1a62d36",
         "app/Controllers/Api/Backup/BackupApiController.php": "6dbfb51b5ead7a3e8e60dcd630e1f9ce729b6f185e99d802421a66a6c3bc93e0",
-        "app/Controllers/Api/Wa/WaApiController.php": "481380c97ad707089d0e22cb7fd5a3df2b9b035697a9f9619e72bc6a7c7470a4",
+        "app/Controllers/Api/Wa/WaApiController.php": "ee91d11c1424e7fb0f568101afe1a65e205c54691b5287375d360046396c8294",
         "app/Controllers/ApprovalController.php": "e6f0bbd8d0bcc7b91c97cf0d28ecbf8b726b2a6beafd7062f5ba4f265bf04d39",
         "app/Controllers/AttendanceAdminController.php": "6f0b22119f369d2b41f320cd69bbb4e133169ee2242a68344820c5ace1d93c8f",
         "app/Controllers/AttendanceController.php": "b2473a00f12f3e0c953533476688f7f5a959e0c6470fa04a2d425efa84c10a1d",
