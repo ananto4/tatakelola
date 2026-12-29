@@ -10,6 +10,7 @@ use App\Models\BmnAssetModel;
 use App\Models\BmnAssignmentModel;
 use App\Models\BmnMaintenanceModel;
 use App\Models\BmnRoomModel;
+use App\Models\BmnSkModel;
 use App\Models\EmployeeModel;
 use CodeIgniter\Controller;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -170,6 +171,13 @@ class BmnController extends Controller
             }
         }
 
+        $skOptions = (new BmnSkModel())->orderBy('sk_date', 'DESC')->orderBy('id', 'DESC')->findAll();
+
+        $skById = [];
+        foreach ($skOptions as $skRow) {
+            $skById[(int) $skRow['id']] = $skRow;
+        }
+
         return view('panel/bmn/show', [
             'title'        => 'Detail BMN — Tata Kelola',
             'pageHeading'  => 'Detail BMN',
@@ -178,6 +186,8 @@ class BmnController extends Controller
             'maintenances' => $maintenances,
             'assignments'  => $assignments,
             'activeAssignment' => $active,
+            'skOptions'    => $skOptions,
+            'skById'       => $skById,
             'employees'    => $this->activeEmployees(),
             'signatory'    => $this->defaultSignatory(),
         ]);
@@ -458,71 +468,252 @@ class BmnController extends Controller
             ->countAllResults();
         if ($activeCount > 0) {
             return redirect()->to(site_url('panel/bmn/' . $assetId . '#penugasan'))
-                ->with('error', 'Aset ini masih memiliki pengguna aktif. Kembalikan dulu sebelum membuat SK baru.');
+                ->with('error', 'Aset ini masih memiliki pengguna aktif. Kembalikan dulu sebelum menambahkan ke SK.');
         }
+
+        $skId = (int) ($this->request->getPost('sk_id') ?? 0);
+        $sk   = $skId > 0 ? (new BmnSkModel())->find($skId) : null;
+        if (! $sk) {
+            return redirect()->to(site_url('panel/bmn/' . $assetId . '#penugasan'))
+                ->with('errors', ['sk_id' => 'Pilih SK Pengguna BMN yang valid.'])
+                ->withInput();
+        }
+
+        $userId = (int) ($sk['user_employee_id'] ?? 0);
+        $user   = $this->findActiveEmployee($userId);
+        if (! $user) {
+            return redirect()->to(site_url('panel/bmn/' . $assetId . '#penugasan'))
+                ->with('errors', ['sk_id' => 'Pengguna BMN pada SK ini tidak ditemukan atau sudah nonaktif.']);
+        }
+
+        try {
+            $model = new BmnAssignmentModel();
+            $model->insert($this->assignmentRow($sk, $asset, $user));
+            $assignmentId = (int) $model->getInsertID();
+        } catch (Throwable $e) {
+            log_message('error', 'BMN assignment store error: ' . $e->getMessage());
+
+            return redirect()->to(site_url('panel/bmn/' . $assetId . '#penugasan'))
+                ->with('error', 'Gagal menambahkan aset ke SK pengguna.');
+        }
+
+        AuditLog::record('bmn.assignment.create', 'bmn_assignment', $assignmentId, [
+            'asset_code' => (string) $asset['asset_code'],
+            'sk_number'  => (string) ($sk['sk_number'] ?? ''),
+        ]);
+
+        return redirect()->to(site_url('panel/bmn/sk/' . (int) $sk['id']))
+            ->with('success', 'Aset berhasil ditambahkan ke SK pengguna. Selanjutnya catat BAST penyerahan bila diperlukan.');
+    }
+
+    // ------------------------------------------------------------------
+    // SK Pengguna BMN (dokumen induk: 1 SK banyak aset & banyak BAST)
+    // ------------------------------------------------------------------
+
+    public function skIndex()
+    {
+        helper(['url', 'form']);
+
+        $rows = Database::connect()->table('bmn_sk s')
+            ->select("s.*,
+                (SELECT COUNT(*) FROM bmn_assignments a WHERE a.sk_id = s.id) AS asset_count,
+                (SELECT COUNT(*) FROM bmn_assignments a WHERE a.sk_id = s.id AND a.status = 'active') AS active_count,
+                (SELECT COUNT(*) FROM bmn_assignments a WHERE a.sk_id = s.id AND a.handover_number IS NOT NULL AND a.handover_number <> '') AS handover_count,
+                (SELECT COUNT(*) FROM bmn_assignments a WHERE a.sk_id = s.id AND a.return_number IS NOT NULL AND a.return_number <> '') AS return_count")
+            ->orderBy('s.sk_date', 'DESC')
+            ->orderBy('s.id', 'DESC')
+            ->get()
+            ->getResultArray();
+
+        return view('panel/bmn/sk_index', [
+            'title'       => 'SK Pengguna BMN — Tata Kelola',
+            'pageHeading' => 'SK Pengguna BMN',
+            'activeMenu'  => 'bmn_sk',
+            'skList'      => $rows,
+        ]);
+    }
+
+    public function skCreate()
+    {
+        helper(['url', 'form']);
+
+        $prefillId = (int) ($this->request->getGet('asset_id') ?? 0);
+
+        return view('panel/bmn/sk_form', [
+            'title'       => 'Terbitkan SK Pengguna BMN — Tata Kelola',
+            'pageHeading' => 'Terbitkan SK Pengguna BMN',
+            'activeMenu'  => 'bmn_sk',
+            'employees'   => $this->activeEmployees(),
+            'assets'      => $this->assignableAssets(),
+            'signatory'   => $this->defaultSignatory(),
+            'prefillAssetId' => $prefillId,
+        ]);
+    }
+
+    public function skStore()
+    {
+        helper(['url', 'form']);
 
         $rules = [
             'user_employee_id' => 'required|is_natural_no_zero',
-            'sk_number'        => 'required|max_length[100]|is_unique[bmn_assignments.sk_number]',
+            'sk_number'        => 'required|max_length[100]|is_unique[bmn_sk.sk_number]',
             'sk_date'          => 'required|valid_date[Y-m-d]',
-            'sk_signatory_id'  => 'permit_empty|is_natural_no_zero',
             'notes'            => 'permit_empty|max_length[5000]',
         ];
 
-        if (! $this->validate($rules, $this->assignmentMessages())) {
-            return redirect()->to(site_url('panel/bmn/' . $assetId . '#penugasan'))
-                ->with('errors', $this->validator->getErrors())
-                ->withInput();
+        $messages = $this->assignmentMessages();
+        $messages['sk_number'] = [
+            'required'   => 'Nomor SK wajib diisi.',
+            'is_unique'  => 'Nomor SK ini sudah digunakan.',
+            'max_length' => 'Nomor SK maksimal 100 karakter.',
+        ];
+
+        if (! $this->validate($rules, $messages)) {
+            return redirect()->back()->withInput()
+                ->with('errors', $this->validator->getErrors());
         }
 
         $userId = (int) $this->request->getPost('user_employee_id');
         $user   = $this->findActiveEmployee($userId);
         if (! $user) {
-            return redirect()->to(site_url('panel/bmn/' . $assetId . '#penugasan'))
+            return redirect()->back()->withInput()
                 ->with('errors', ['user_employee_id' => 'Pengguna BMN tidak ditemukan atau sudah nonaktif.']);
+        }
+
+        $assetIds = array_values(array_unique(array_filter(array_map(
+            'intval',
+            (array) ($this->request->getPost('asset_ids') ?? [])
+        ), static fn(int $v): bool => $v > 0)));
+
+        if ($assetIds === []) {
+            return redirect()->back()->withInput()
+                ->with('errors', ['asset_ids' => 'Pilih minimal satu aset BMN untuk SK ini.']);
+        }
+
+        // Hanya aset aktif dan tidak sedang punya penugasan aktif yang boleh
+        // ditautkan ke SK.
+        $assetsById = [];
+        foreach ($this->assignableAssets() as $asset) {
+            $assetsById[(int) $asset['id']] = $asset;
+        }
+
+        $chosen = [];
+        $blocked = [];
+        foreach ($assetIds as $assetId) {
+            if (! isset($assetsById[$assetId])) {
+                $blocked[] = '#' . $assetId;
+                continue;
+            }
+            $chosen[] = $assetsById[$assetId];
+        }
+        if ($blocked !== []) {
+            return redirect()->back()->withInput()
+                ->with('errors', ['asset_ids' => 'Aset berikut tidak dapat dipilih (nonaktif/tidak ada/masih ada pengguna aktif): ' . implode(', ', $blocked) . '.']);
         }
 
         $signatory = $this->resolveSignatory($this->request->getPost('sk_signatory_id'));
 
-        $empModel  = new EmployeeModel();
-        $assetModel = new BmnAssetModel();
+        $empModel = new EmployeeModel();
+        $db = Database::connect();
+        $db->transBegin();
 
         try {
-            (new BmnAssignmentModel())->insert([
-                'asset_id'                => $assetId,
-                'user_employee_id'        => $userId,
-                'status'                  => 'active',
-                'user_full_name'          => $empModel->formatDisplayName($user),
-                'user_nip'                => trim((string) ($user['nip'] ?? '')) !== '' ? (string) $user['nip'] : null,
-                'user_position_name'      => (string) ($user['position_name'] ?? ''),
-                'user_work_unit_name'     => (string) ($user['work_unit_name'] ?? ''),
-                'asset_name_snapshot'     => (string) $asset['name'],
-                'asset_code_snapshot'     => (string) $asset['asset_code'],
-                'asset_detail_snapshot'   => $assetModel->detailLine($asset) !== '' ? $assetModel->detailLine($asset) : null,
-                'room_name_snapshot'      => (string) ($asset['room_name'] ?? ''),
-                'sk_number'               => trim((string) $this->request->getPost('sk_number')),
-                'sk_date'                 => trim((string) $this->request->getPost('sk_date')),
-                'sk_signatory_employee_id'  => $signatory['id'],
-                'sk_signatory_name'          => $signatory['name'],
-                'sk_signatory_nip'          => $signatory['nip'],
-                'sk_signatory_position_name'       => $signatory['position'],
+            $skModel = new BmnSkModel();
+            $skModel->insert([
+                'sk_number'             => trim((string) $this->request->getPost('sk_number')),
+                'sk_date'               => trim((string) $this->request->getPost('sk_date')),
+                'user_employee_id'      => (int) $user['id'],
+                'user_full_name'        => $empModel->formatDisplayName($user),
+                'user_nip'              => trim((string) ($user['nip'] ?? '')) !== '' ? (string) $user['nip'] : null,
+                'user_position_name'    => (string) ($user['position_name'] ?? ''),
+                'user_work_unit_name'   => (string) ($user['work_unit_name'] ?? ''),
+                'sk_signatory_employee_id' => $signatory['id'],
+                'sk_signatory_name' => $signatory['name'],
+                'sk_signatory_nip' => $signatory['nip'],
+                'sk_signatory_position_name' => $signatory['position'],
                 'notes'                 => $this->nullIfEmpty($this->request->getPost('notes')),
             ]);
-            $assignmentId = (int) (new BmnAssignmentModel())->getInsertID();
-        } catch (Throwable $e) {
-            log_message('error', 'BMN assignment store error: ' . $e->getMessage());
+            $skId = (int) $skModel->getInsertID();
+            $sk   = $skModel->find($skId);
 
-            return redirect()->to(site_url('panel/bmn/' . $assetId . '#penugasan'))
+            $assignModel = new BmnAssignmentModel();
+            foreach ($chosen as $asset) {
+                $assignModel->insert($this->assignmentRow($sk, $asset, $user));
+            }
+
+            $db->transCommit();
+        } catch (Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'BMN SK store error: ' . $e->getMessage());
+
+            return redirect()->back()->withInput()
                 ->with('error', 'Gagal menerbitkan SK pengguna. Nomor SK mungkin sudah digunakan.');
         }
 
-        AuditLog::record('bmn.assignment.create', 'bmn_assignment', $assignmentId, [
-            'asset_code' => (string) $asset['asset_code'],
-            'sk_number'  => trim((string) $this->request->getPost('sk_number')),
+        AuditLog::record('bmn.sk.create', 'bmn_sk', $skId, [
+            'sk_number'   => trim((string) $this->request->getPost('sk_number')),
+            'asset_count' => count($chosen),
         ]);
 
-        return redirect()->to(site_url('panel/bmn/' . $assetId . '#penugasan'))
-            ->with('success', 'SK pengguna berhasil diterbitkan. Selanjutnya catat BAST penyerahan bila diperlukan.');
+        return redirect()->to(site_url('panel/bmn/sk/' . $skId))
+            ->with('success', 'SK pengguna berhasil diterbitkan dengan ' . count($chosen) . ' aset. Selanjutnya catat BAST penyerahan per aset bila diperlukan.');
+    }
+
+    public function skShow(int $id)
+    {
+        helper(['url', 'form']);
+
+        $sk = (new BmnSkModel())->find($id);
+        if (! $sk) {
+            throw PageNotFoundException::forPageNotFound('SK Pengguna BMN tidak ditemukan.');
+        }
+
+        $assignments = Database::connect()->table('bmn_assignments ba')
+            ->select('ba.*, a.category AS asset_category, a.asset_code AS asset_code_live, a.name AS asset_name_live, a.room_id AS asset_room_id, r.name AS room_name_live')
+            ->join('bmn_assets a', 'a.id = ba.asset_id', 'left')
+            ->join('bmn_rooms r', 'r.id = a.room_id', 'left')
+            ->where('ba.sk_id', $id)
+            ->orderBy('ba.id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return view('panel/bmn/sk_show', [
+            'title'       => 'Detail SK Pengguna BMN — Tata Kelola',
+            'pageHeading' => 'Detail SK Pengguna BMN',
+            'activeMenu'  => 'bmn_sk',
+            'sk'          => $sk,
+            'assignments' => $assignments,
+        ]);
+    }
+
+    public function skWordBySk(int $skId)
+    {
+        helper(['url']);
+
+        $sk = (new BmnSkModel())->find($skId);
+        if (! $sk) {
+            throw PageNotFoundException::forPageNotFound('SK Pengguna BMN tidak ditemukan.');
+        }
+
+        $assignments = Database::connect()->table('bmn_assignments ba')
+            ->select('ba.*, a.category AS asset_category')
+            ->join('bmn_assets a', 'a.id = ba.asset_id', 'left')
+            ->where('ba.sk_id', $skId)
+            ->orderBy('ba.id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $filename    = 'SK-Pengguna-BMN-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) ($sk['sk_number'] ?? ('ID-' . $skId))) . '.docx';
+        $institution = $this->institutionData();
+
+        $bytes = (new BmnTemplateService())->renderOrNull(BmnTemplateService::TYPE_SK, $sk, $institution, $assignments);
+        if ($bytes !== null) {
+            return $this->docxResponse($bytes, $filename);
+        }
+
+        $docx = (new BmnDocumentDocx())->buildSk($sk, $institution, $assignments);
+
+        return $this->docxResponse($docx, $filename);
     }
 
     public function skWord(int $assignmentId)
@@ -536,11 +727,14 @@ class BmnController extends Controller
 
         $this->assertDocumentAccess($assignment);
 
+        // Baris penugasan baru menunjuk SK induk -> cetak SK lengkap (semua aset).
+        if (! empty($assignment['sk_id'])) {
+            return $this->skWordBySk((int) $assignment['sk_id']);
+        }
+
         $filename    = 'SK-Pengguna-BMN-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) ($assignment['sk_number'] ?? ('ID-' . $assignmentId))) . '.docx';
         $institution = $this->institutionData();
 
-        // Template DOCX custom bila ada versi aktif; selain itu fallback
-        // ke layout bawaan (renderOrNull tidak pernah melempar).
         $bytes = (new BmnTemplateService())->renderOrNull(BmnTemplateService::TYPE_SK, $assignment, $institution);
         if ($bytes !== null) {
             return $this->docxResponse($bytes, $filename);
@@ -785,6 +979,64 @@ class BmnController extends Controller
             ->where('ba.id', $id)
             ->get()
             ->getRowArray();
+    }
+
+    /**
+     * Susun baris bmn_assignments untuk satu aset berdasarkan SK induk.
+     * Snapshot pengguna diambil dari SK (terkunci) dan snapshot aset dari
+     * data aset saat ini; kolom sk_* tetap diisi agar dokumen/BAST lama
+     * yang membaca bmn_assignments.sk_* tetap benar.
+     *
+     * @param array<string,mixed> $sk
+     * @param array<string,mixed> $asset
+     * @param array<string,mixed> $user
+     *
+     * @return array<string,mixed>
+     */
+    private function assignmentRow(array $sk, array $asset, array $user): array
+    {
+        $assetModel = new BmnAssetModel();
+        $detail     = $assetModel->detailLine($asset);
+
+        return [
+            'sk_id'                     => (int) $sk['id'],
+            'asset_id'                  => (int) $asset['id'],
+            'user_employee_id'          => (int) ($sk['user_employee_id'] ?? 0),
+            'status'                    => 'active',
+            'user_full_name'            => (string) ($sk['user_full_name'] ?? ''),
+            'user_nip'                  => $sk['user_nip'] ?? null,
+            'user_position_name'        => (string) ($sk['user_position_name'] ?? ''),
+            'user_work_unit_name'       => (string) ($sk['user_work_unit_name'] ?? ''),
+            'asset_name_snapshot'       => (string) ($asset['name'] ?? ''),
+            'asset_code_snapshot'       => (string) ($asset['asset_code'] ?? ''),
+            'asset_detail_snapshot'     => $detail !== '' ? $detail : null,
+            'room_name_snapshot'        => (string) ($asset['room_name'] ?? ''),
+            'sk_number'                 => (string) ($sk['sk_number'] ?? ''),
+            'sk_date'                   => (string) ($sk['sk_date'] ?? ''),
+            'sk_signatory_employee_id'  => $sk['sk_signatory_employee_id'] ?? null,
+            'sk_signatory_name'         => $sk['sk_signatory_name'] ?? null,
+            'sk_signatory_nip'          => $sk['sk_signatory_nip'] ?? null,
+            'sk_signatory_position_name' => $sk['sk_signatory_position_name'] ?? null,
+            'notes'                     => $sk['notes'] ?? null,
+        ];
+    }
+
+    /**
+     * Aset aktif yang belum memiliki penugasan aktif (layak dimasukkan ke SK).
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function assignableAssets(): array
+    {
+        return Database::connect()->table('bmn_assets a')
+            ->select('a.id, a.asset_code, a.name, a.category, a.brand, a.model_type, a.serial_number, a.vehicle_plate, a.room_id, r.name AS room_name')
+            ->join('bmn_rooms r', 'r.id = a.room_id', 'left')
+            ->where('a.is_active', 1)
+            ->where("a.id NOT IN (SELECT asset_id FROM bmn_assignments WHERE status = 'active')", null, false)
+            ->orderBy('a.name', 'ASC')
+            ->orderBy('a.asset_code', 'ASC')
+            ->get()
+            ->getResultArray();
     }
 
     /**

@@ -69,6 +69,12 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
     // BMN & Perawatan — tanpa approval; satu permission untuk CRUD + cetak.
     $routes->group('bmn', ['filter' => 'permission:bmn.manage'], static function ($routes) {
         $routes->get('/', 'BmnController::index');
+        // SK Pengguna BMN — dokumen induk (1 SK banyak aset/BAST).
+        $routes->get('sk', 'BmnController::skIndex');
+        $routes->get('sk/tambah', 'BmnController::skCreate');
+        $routes->post('sk/simpan', 'BmnController::skStore');
+        $routes->get('sk/(:num)', 'BmnController::skShow/$1');
+        $routes->get('sk/(:num)/word', 'BmnController::skWordBySk/$1');
         $routes->get('tambah', 'BmnController::create');
         $routes->post('simpan', 'BmnController::store');
         $routes->get('(:num)', 'BmnController::show/$1');

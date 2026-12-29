@@ -70,6 +70,8 @@ class DocumentTemplateDocxRenderer
         'nomor_sk', 'tanggal_sk',
         'nama_pengguna', 'nip_pengguna', 'jabatan_pengguna', 'unit_kerja_pengguna',
         'kode_bmn', 'nama_barang', 'detail_barang', 'ruangan_barang',
+        'jumlah_aset',
+        'aset.no', 'aset.kode_bmn', 'aset.nama_barang', 'aset.detail_barang', 'aset.ruangan',
         'nama_penandatangan', 'nip_penandatangan', 'jabatan_penandatangan',
         'nama_satker', 'unit_n1_satker', 'unit_n2_satker', 'alamat_satker', 'kota_satker',
     ];

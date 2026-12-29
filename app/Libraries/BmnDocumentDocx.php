@@ -29,8 +29,19 @@ class BmnDocumentDocx
      * @param array<string,mixed> $a bmn_assignments bergabung
      * @param array{name:string,address:string,city:string,logo_path:string} $institution
      */
-    public function buildSk(array $a, array $institution): string
+    /**
+     * SK Pengguna BMN — 1 SK dapat memuat banyak aset (lampiran daftar aset).
+     *
+     * @param array<string,mixed>                $a  baris bmn_sk (header SK)
+     * @param array{name:string,address:string,city:string} $institution
+     * @param list<array<string,mixed>>          $assignments baris bmn_assignments milik SK ini
+     */
+    public function buildSk(array $a, array $institution, array $assignments = []): string
     {
+        $assets = $assignments !== []
+            ? $assignments
+            : ((isset($a['asset_code_snapshot']) || isset($a['asset_name_snapshot'])) ? [$a] : []);
+
         $lines = [];
         $lines[] = $this->p([$this->r('KEPUTUSAN SATUAN KERJA', ['b' => true, 'sz' => 24])], ['jc' => 'center', 'after' => 60]);
         $lines[] = $this->p([$this->r('TENTANG PENGGUNAAN BARANG MILIK NEGARA', ['b' => true, 'sz' => 24])], ['jc' => 'center', 'after' => 1400]);
@@ -39,7 +50,7 @@ class BmnDocumentDocx
         $lines[] = $this->p([$this->r('Tanggal: ' . $this->dash(self::formatDate((string) ($a['sk_date'] ?? ''))))], ['after' => 200]);
 
         $lines[] = $this->h('Menimbang');
-        $lines[] = $this->p([$this->r('Bahwa untuk kelancaran pelaksanaan tugas diperlukan penggunaan Barang Milik Negara sebagaimana dimaksud di bawah ini oleh pegawai yang ditunjuk; bahwa berdasarkan pertimbangan tersebut perlu menetapkan keputusan tentang pengguna BMN.')], ['indent' => 720, 'after' => 200]);
+        $lines[] = $this->p([$this->r('Bahwa untuk kelancaran pelaksanaan tugas diperlukan penggunaan Barang Milik Negara sebagaimana dimaksud di bawah ini oleh pegawai yang ditunjuk; bahwa berdasarkan pertimbangan tersebut perlu menetapkan keputusan tentang pengguna BMN.')], ['ind' => 720, 'after' => 200]);
 
         $lines[] = $this->h('Mengingat');
         $lines[] = $this->p([$this->r('1. Peraturan perundang-undangan di bidang pengelolaan Barang Milik Negara;')]);
@@ -53,10 +64,29 @@ class BmnDocumentDocx
         $lines[] = $this->kv('Unit Kerja', (string) ($a['user_work_unit_name'] ?? ''));
         $lines[] = $this->spacer();
         $lines[] = $this->p([$this->r('Untuk menggunakan BMN berikut:')], ['after' => 120]);
-        $lines[] = $this->kv('Kode BMN', (string) ($a['asset_code_snapshot'] ?? ''));
-        $lines[] = $this->kv('Nama Barang', (string) ($a['asset_name_snapshot'] ?? ''));
-        $lines[] = $this->kv('Detail', (string) ($a['asset_detail_snapshot'] ?? ''));
-        $lines[] = $this->kv('Ruangan', (string) ($a['room_name_snapshot'] ?? ''));
+
+        if ($assets === []) {
+            $lines[] = $this->p([$this->r('—')], ['after' => 60, 'ind' => 360]);
+        } else {
+            $no = 1;
+            foreach ($assets as $asset) {
+                $kode   = trim((string) ($asset['asset_code_snapshot'] ?? ''));
+                $nama   = trim((string) ($asset['asset_name_snapshot'] ?? ''));
+                $detail = trim((string) ($asset['asset_detail_snapshot'] ?? ''));
+                $ruang  = trim((string) ($asset['room_name_snapshot'] ?? ''));
+
+                $line = $no . '. ' . ($kode !== '' ? $kode : '—') . ' — ' . ($nama !== '' ? $nama : '—');
+                if ($detail !== '') {
+                    $line .= ' (' . $detail . ')';
+                }
+                if ($ruang !== '') {
+                    $line .= ' — ' . $ruang;
+                }
+                $lines[] = $this->p([$this->r($line)], ['after' => 60, 'ind' => 360]);
+                $no++;
+            }
+        }
+
         $lines[] = $this->spacer();
         $lines[] = $this->p([$this->r('Pengguna wajib menjaga, menggunakan sesuai ketentuan, dan mengembalikan BMN dimaksud beserta kelengkapannya pada saat penugasan berakhir atau diminta sewaktu-waktu.')]);
 

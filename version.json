@@ -1,7 +1,28 @@
 {
-    "build": 130,
-    "name": "1.0.129",
+    "build": 131,
+    "name": "1.0.130",
     "releases": [
+        {
+            "build": 131,
+            "name": "1.0.130",
+            "version": "2026-12-29",
+            "notes": "Update modul BMN",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/BmnController.php",
+                "app/Database/Migrations/2026-12-29-000094_CreateBmnSkTable.php",
+                "app/Libraries/BmnDocumentDocx.php",
+                "app/Libraries/BmnTemplateService.php",
+                "app/Libraries/DocumentTemplateDocxRenderer.php",
+                "app/Models/BmnAssignmentModel.php",
+                "app/Models/BmnSkModel.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/bmn/show.php",
+                "app/Views/panel/bmn/sk_form.php",
+                "app/Views/panel/bmn/sk_index.php",
+                "app/Views/panel/bmn/sk_show.php"
+            ]
+        },
         {
             "build": 130,
             "name": "1.0.129",

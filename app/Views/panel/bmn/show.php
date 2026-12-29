@@ -154,50 +154,25 @@
     <h2 style="margin: 0 0 0.35rem; font-size: 1.05rem;">SK Pengguna &amp; BAST</h2>
     <p style="margin: 0 0 1rem; font-size: 0.86rem; color: var(--text-muted);">
         Tanpa approval. Nomor SK/BAST diinput petugas dan terkunci sesudah disimpan. BAST hanya untuk laptop dan kendaraan.
-        <?php if (empty($activeAssignment)): ?>Saat ini aset belum memiliki pengguna aktif.<?php endif; ?>
-    </p>
-
-    <?php if (empty($activeAssignment)): ?>
+        <?php if (empty($activeAssignment)): ?>
         <form method="post" action="<?= site_url('panel/bmn/' . (int) $asset['id'] . '/sk/simpan') ?>" style="margin-bottom: 1.5rem;">
             <?= csrf_field() ?>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
-                <div class="form-group">
-                    <label class="form-label" for="as_user">Pengguna BMN *</label>
-                    <select class="form-control" id="as_user" name="user_employee_id" required>
-                        <option value="">— Pilih pegawai —</option>
-                        <?php foreach ($employees ?? [] as $emp): ?>
-                            <option value="<?= (int) $emp['id'] ?>" <?= (string) old('user_employee_id', '') === (string) $emp['id'] ? 'selected' : '' ?>>
-                                <?= esc(trim((string) ($emp['front_title'] ?? '') . ' ' . (string) ($emp['full_name'] ?? ''))) ?><?= ! empty($emp['back_title']) ? ', ' . esc((string) $emp['back_title']) : '' ?><?= ! empty($emp['nip']) ? ' (' . esc((string) $emp['nip']) . ')' : '' ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="as_sknum">Nomor SK *</label>
-                    <input class="form-control" id="as_sknum" name="sk_number" type="text" value="<?= esc((string) old('sk_number', ''), 'attr') ?>" required maxlength="100" placeholder="Terunci sesudah disimpan">
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="as_skdate">Tanggal SK *</label>
-                    <input class="form-control" id="as_skdate" name="sk_date" type="date" value="<?= esc((string) old('sk_date', date('Y-m-d')), 'attr') ?>" required>
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="as_sig">Penandatangan SK</label>
-                    <select class="form-control" id="as_sig" name="***">
-                        <option value="">Tetap: <?= esc((string) ($signatory['name'] ?? 'PPK dari Pengaturan') ?: 'PPK dari Pengaturan') ?><?= ! empty($signatory['position']) ? ' — ' . esc((string) $signatory['position']) : '' ?></option>
-                        <?php foreach ($employees ?? [] as $emp): ?>
-                            <option value="<?= (int) $emp['id'] ?>" <?= (string) old('sk_signatory_employee_id', '') === (string) $emp['id'] ? 'selected' : '' ?>>
-                                <?= esc(trim((string) ($emp['front_title'] ?? '') . ' ' . (string) ($emp['full_name'] ?? ''))) ?><?= ! empty($emp['back_title']) ? ', ' . esc((string) $emp['back_title']) : '' ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                    <p style="margin: 0.35rem 0 0; font-size: 0.82rem; color: var(--text-muted);">Kosong = PPK aktif dari Pengaturan Satker.</p>
-                </div>
-            </div>
             <div class="form-group">
-                <label class="form-label" for="as_notes">Catatan SK</label>
-                <textarea class="form-control" id="as_notes" name="notes" rows="2"><?= esc((string) old('notes', '')) ?></textarea>
+                <label class="form-label" for="as_sk">Tambahkan ke SK Pengguna BMN yang sudah ada</label>
+                <select class="form-control" id="as_sk" name="sk_id" required>
+                    <option value="">— Pilih SK Pengguna BMN —</option>
+                    <?php foreach (($skOptions ?? []) as $skRow): ?>
+                        <option value="<?= (int) $skRow['id'] ?>">
+                            <?= esc((string) $skRow['sk_number']) ?> — <?= esc((string) $skRow['user_full_name']) ?> — <?= esc((string) ($skRow['sk_date'] ?? '')) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <p style="margin: 0.35rem 0 0; font-size: 0.82rem; color: var(--text-muted);">
+                    Satu SK dapat memuat banyak aset. Aset ini akan ditambahkan sebagai baris baru di SK terpilih (snapshot pengguna mengikuti SK).
+                </p>
             </div>
-            <button class="btn btn-primary btn-sm" type="submit">Terbitkan SK Pengguna</button>
+            <button class="btn btn-primary btn-sm" type="submit" <?= (($skOptions ?? []) === []) ? 'disabled' : '' ?>>Tambahkan ke SK</button>
+            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/bmn/sk/tambah?asset_id=' . (int) $asset['id']) ?>">+ Terbitkan SK Baru dengan Aset Ini</a>
         </form>
     <?php endif; ?>
 
@@ -215,7 +190,14 @@
                             &bull; Status: <strong><?= ($asg['status'] ?? '') === 'returned' ? 'Sudah Dikembalikan' : 'Aktif' ?></strong>
                         </div>
                     </div>
-                    <a class="btn btn-outline btn-sm" href="<?= site_url('panel/bmn/penugasan/' . (int) $asg['id'] . '/sk/word') ?>">Unduh SK Word</a>
+                    <div class="flex gap-1">
+                        <?php if (! empty($asg['sk_id'])): ?>
+                            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/bmn/sk/' . (int) $asg['sk_id']) ?>">Detail SK</a>
+                            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/bmn/sk/' . (int) $asg['sk_id'] . '/word') ?>">Unduh SK Word</a>
+                        <?php else: ?>
+                            <a class="btn btn-outline btn-sm" href="<?= site_url('panel/bmn/penugasan/' . (int) $asg['id'] . '/sk/word') ?>">Unduh SK Word</a>
+                        <?php endif; ?>
+                    </div>
                 </div>
 
                 <?php if (($asset['category'] ?? '') !== 'other'): ?>

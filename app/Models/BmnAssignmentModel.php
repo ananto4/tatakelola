@@ -14,6 +14,7 @@ class BmnAssignmentModel extends Model
 
     protected $allowedFields = [
         'asset_id',
+        'sk_id',
         'user_employee_id',
         'status',
         'user_full_name',
@@ -48,6 +49,7 @@ class BmnAssignmentModel extends Model
     protected array $casts = [
         'id'                        => 'integer',
         'asset_id'                  => 'integer',
+        'sk_id'                     => '?integer',
         'user_employee_id'          => 'integer',
         'sk_signatory_employee_id'  => '?integer',
         'handover_by_employee_id'   => '?integer',

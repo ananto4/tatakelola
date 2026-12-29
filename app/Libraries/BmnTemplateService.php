@@ -85,7 +85,7 @@ class BmnTemplateService
      * @param array<string,mixed>                    $assignment baris bmn_assignments (snapshot)
      * @param array{name:string,address:string,city:string} $institution
      */
-    public function renderOrNull(string $docType, array $assignment, array $institution): ?string
+    public function renderOrNull(string $docType, array $data, array $institution, array $assignments = []): ?string
     {
         try {
             $version = $this->activeVersion($docType);
@@ -93,9 +93,29 @@ class BmnTemplateService
                 return null;
             }
 
-            $values = $this->valuesFor($docType, $assignment, $institution);
+            $values = $this->valuesFor($docType, $data, $institution);
+            $prefix = '';
+            $rows   = [];
+            if ($docType === self::TYPE_SK) {
+                $values['jumlah_aset'] = (string) count($assignments);
+                if ($assignments === [] && (isset($data['asset_code_snapshot']) || isset($data['asset_name_snapshot']))) {
+                    $assignments = [$data];
+                }
+                $prefix = 'aset';
+                $no = 1;
+                foreach ($assignments as $a) {
+                    $rows[] = [
+                        'aset.no'            => (string) $no,
+                        'aset.kode_bmn'      => trim((string) ($a['asset_code_snapshot'] ?? '')),
+                        'aset.nama_barang'   => trim((string) ($a['asset_name_snapshot'] ?? '')),
+                        'aset.detail_barang' => trim((string) ($a['asset_detail_snapshot'] ?? '')),
+                        'aset.ruangan'       => trim((string) ($a['room_name_snapshot'] ?? '')),
+                    ];
+                    $no++;
+                }
+            }
             $bytes = (new DocumentTemplateDocxRenderer())
-                ->renderWithValues(WRITEPATH . ltrim((string) $version['file_path'], '/'), $values);
+                ->renderWithValues(WRITEPATH . ltrim((string) $version['file_path'], '/'), $values, $prefix, $rows);
 
             return $bytes !== '' ? $bytes : null;
         } catch (Throwable $e) {
@@ -192,7 +212,13 @@ class BmnTemplateService
                 'nip_pengguna'          => 'NIP pengguna',
                 'jabatan_pengguna'      => 'Jabatan pengguna',
                 'unit_kerja_pengguna'   => 'Unit kerja pengguna',
-                'ruangan_barang'        => 'Nama ruangan penempatan',
+                'ruangan_barang'        => 'Nama ruangan penempatan (aset pertama)',
+                'jumlah_aset'           => 'Jumlah aset pada SK',
+                'aset.no'               => 'Baris tabel: nomor urut aset',
+                'aset.kode_bmn'         => 'Baris tabel: kode BMN aset',
+                'aset.nama_barang'      => 'Baris tabel: nama barang aset',
+                'aset.detail_barang'    => 'Baris tabel: serial/nopol ringkas',
+                'aset.ruangan'          => 'Baris tabel: ruangan penempatan',
                 'nama_penandatangan'    => 'Nama penandatangan (PPK)',
                 'nip_penandatangan'    => 'NIP penandatangan (PPK)',
                 'jabatan_penandatangan' => 'Jabatan penandatangan (PPK)',
