@@ -59,7 +59,17 @@ $activeAllocations = array_filter($allocations ?? [], static fn ($a) => in_array
                     <?php foreach ($lines as $idx => $line): ?>
                         <tr>
                             <td><?= esc((string) ($idx + 1)) ?></td>
-                            <td><strong><?= esc((string) ($line['item_name_snapshot'] ?? '')) ?></strong><br><span style="color: var(--text-muted); font-size: 0.85rem;"><?= esc((string) ($line['item_code_snapshot'] ?? '')) ?></span></td>
+                            <td>
+                                <strong><?= esc((string) ($line['item_name_snapshot'] ?? '')) ?></strong><br>
+                                <span style="color: var(--text-muted); font-size: 0.85rem;"><?= esc((string) ($line['item_code_snapshot'] ?? '')) ?></span>
+                                <?php if (($line['item_source'] ?? 'master') === 'new'): ?>
+                                    <?php $ps = (string) ($line['proposal_status'] ?? 'pending'); ?>
+                                    <?php $psLabel = ['pending' => 'Barang baru — menunggu keputusan', 'mapped' => 'Barang baru — dipetakan ke master', 'approved' => 'Barang baru — dibuat di master', 'rejected' => 'Barang baru — ditolak'][$ps] ?? $ps; ?>
+                                    <br><span class="badge <?= $ps === 'rejected' ? 'badge-danger' : ($ps === 'pending' ? 'badge-warning' : 'badge-success') ?>"><?= esc($psLabel) ?></span>
+                                    <?php if (! empty($line['proposal_note'])): ?><br><span style="color: var(--text-muted); font-size: 0.8rem;"><?= esc((string) $line['proposal_note']) ?></span><?php endif; ?>
+                                <?php endif; ?>
+                                <?php if (! empty($line['requested_name']) && ($line['item_source'] ?? 'master') === 'master'): ?><br><span style="color: var(--text-muted); font-size: 0.8rem;">Usulan awal: <?= esc((string) $line['requested_name']) ?></span><?php endif; ?>
+                            </td>
                             <td><?= esc($qty($line['qty_requested'] ?? 0)) ?> <?= esc((string) ($line['unit_snapshot'] ?? '')) ?></td>
                             <td><?= esc($qty($line['qty_approved'] ?? 0)) ?></td>
                             <td><?= esc($qty($line['qty_issued'] ?? 0)) ?></td>
@@ -109,6 +119,62 @@ $activeAllocations = array_filter($allocations ?? [], static fn ($a) => in_array
         </div>
         <button class="btn btn-primary" type="submit" style="margin-top: 1rem;">Ajukan Bon</button>
     </form>
+</section>
+<?php endif; ?>
+
+<?php
+$pendingProposals = array_values(array_filter($lines ?? [], static fn ($l) => ($l['item_source'] ?? 'master') === 'new' && ($l['proposal_status'] ?? 'none') === 'pending'));
+?>
+<?php if ($canManage && $isSubmitted && $pendingProposals !== []): ?>
+<section class="card" style="margin-bottom: 1.25rem;">
+    <h3 style="margin-top: 0;">Keputusan Barang Belum Terdaftar</h3>
+    <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0;">
+        Barang berikut belum ada di daftar barang persediaan. Petakan ke barang master yang sudah ada (hindari duplikat), buat sebagai barang baru,
+        atau tolak. Setelah dipetakan/dibuat, klik <em>Siapkan Barang</em>; bila stoknya belum ada, kekurangan masuk Usulan Pembelian.
+    </p>
+    <?php foreach ($pendingProposals as $line): ?>
+        <div class="card" style="margin: 0 0 1rem; padding: 1rem;">
+            <p style="margin: 0 0 0.75rem;">
+                <strong><?= esc((string) ($line['item_name_snapshot'] ?? '')) ?></strong>
+                — <?= esc($qty($line['qty_requested'] ?? 0)) ?> <?= esc((string) ($line['unit_snapshot'] ?? '')) ?>
+                <?php if (! empty($line['requested_category'])): ?><span class="badge badge-primary"><?= esc((string) $line['requested_category']) ?></span><?php endif; ?>
+            </p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
+                <form method="post" action="<?= site_url('panel/persediaan/permintaan/' . (int) $request['id'] . '/usulan/' . (int) $line['id']) ?>">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="decision" value="map">
+                    <label class="form-label" for="map-<?= (int) $line['id'] ?>">Petakan ke barang master</label>
+                    <select class="form-control" id="map-<?= (int) $line['id'] ?>" name="map_item_id" required>
+                        <option value="">— Pilih barang —</option>
+                        <?php foreach ($items ?? [] as $it): ?>
+                            <option value="<?= (int) $it['id'] ?>"><?= esc((string) $it['name']) ?> (<?= esc((string) $it['code']) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                    <button class="btn btn-primary btn-sm" type="submit" style="margin-top: 0.5rem;">Petakan</button>
+                </form>
+
+                <form method="post" action="<?= site_url('panel/persediaan/permintaan/' . (int) $request['id'] . '/usulan/' . (int) $line['id']) ?>">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="decision" value="create">
+                    <label class="form-label" for="new-name-<?= (int) $line['id'] ?>">Buat barang baru di master</label>
+                    <input class="form-control" id="new-name-<?= (int) $line['id'] ?>" name="new_item_name" type="text" value="<?= esc((string) ($line['requested_name'] ?? $line['item_name_snapshot'] ?? ''), 'attr') ?>" required>
+                    <div class="flex gap-1" style="margin-top: 0.5rem;">
+                        <input class="form-control" name="new_item_code" type="text" placeholder="Kode (kosong = otomatis)" aria-label="Kode barang baru">
+                        <input class="form-control" name="new_item_unit" type="text" value="<?= esc((string) ($line['requested_unit'] ?? $line['unit_snapshot'] ?? 'pcs'), 'attr') ?>" placeholder="Satuan" aria-label="Satuan barang baru">
+                    </div>
+                    <button class="btn btn-primary btn-sm" type="submit" style="margin-top: 0.5rem;">Buat Barang Baru</button>
+                </form>
+
+                <form method="post" action="<?= site_url('panel/persediaan/permintaan/' . (int) $request['id'] . '/usulan/' . (int) $line['id']) ?>">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="decision" value="reject">
+                    <label class="form-label" for="rej-<?= (int) $line['id'] ?>">Tolak usulan barang</label>
+                    <input class="form-control" id="rej-<?= (int) $line['id'] ?>" name="note" type="text" placeholder="Alasan penolakan">
+                    <button class="btn btn-outline btn-sm" type="submit" style="margin-top: 0.5rem; color: var(--danger); border-color: #fecaca;">Tolak Baris</button>
+                </form>
+            </div>
+        </div>
+    <?php endforeach; ?>
 </section>
 <?php endif; ?>
 
@@ -168,6 +234,31 @@ $activeAllocations = array_filter($allocations ?? [], static fn ($a) => in_array
                         <td><?= esc($qty($a['qty_reserved'] ?? 0)) ?></td>
                         <td><?= esc($qty($a['qty_issued'] ?? 0)) ?></td>
                         <td><?= esc((string) ($a['status'] ?? '')) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</section>
+<?php endif; ?>
+
+<?php if (($needs ?? []) !== []): ?>
+<section class="card" style="margin-bottom: 1.25rem;">
+    <h3 style="margin-top: 0;">Kekurangan Stok (Usulan Pembelian)</h3>
+    <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0;">
+        Barang yang belum tersedia saat bon disiapkan. Penerimaan barang dengan barang yang sama akan memenuhi usulan ini dan mereservasi bon otomatis.
+    </p>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead><tr><th>Barang</th><th>Kurang</th><th>Sudah Diterima</th><th>Status</th><th>Referensi Pengadaan</th></tr></thead>
+            <tbody>
+                <?php foreach ($needs as $n): ?>
+                    <tr>
+                        <td><?= esc((string) ($n['item_name'] ?? '')) ?> <span style="color: var(--text-muted); font-size: 0.85rem;"><?= esc((string) ($n['item_code'] ?? '')) ?></span></td>
+                        <td><?= esc($qty($n['qty_needed'] ?? 0)) ?> <?= esc((string) ($n['unit'] ?? '')) ?></td>
+                        <td><?= esc($qty($n['qty_received'] ?? 0)) ?></td>
+                        <td><?= esc((string) (['open' => 'Belum Dibeli', 'in_purchase' => 'Dalam Pembelian', 'received' => 'Sudah Diterima', 'closed' => 'Ditutup', 'cancelled' => 'Dibatalkan'][$n['status'] ?? ''] ?? ($n['status'] ?? ''))) ?></td>
+                        <td><?= esc((string) ($n['purchase_ref'] ?? '-')) ?></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>

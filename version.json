@@ -1,7 +1,24 @@
 {
-    "build": 132,
-    "name": "1.0.131",
+    "build": 133,
+    "name": "1.0.132",
     "releases": [
+        {
+            "build": 133,
+            "name": "1.0.132",
+            "version": "2026-12-29",
+            "notes": "Persediaan: usulan barang baru pada bon + daftar usulan pembelian (kekurangan stok, stok minimum, katalog, manual), penandaan pengadaan, penerimaan memenuhi usulan & reservasi otomatis bon backorder, notifikasi pemohon (fix Notifier::notifyUser)",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Controllers/StockController.php",
+                "app/Database/Migrations/2026-12-30-000095_AddStockNeedsAndProposals.php",
+                "app/Libraries/StockService.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/persediaan/catalog.php",
+                "app/Views/panel/persediaan/needs_index.php",
+                "app/Views/panel/persediaan/request_form.php",
+                "app/Views/panel/persediaan/request_show.php"
+            ]
+        },
         {
             "build": 132,
             "name": "1.0.131",

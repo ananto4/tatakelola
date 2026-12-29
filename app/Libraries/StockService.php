@@ -533,4 +533,167 @@ class StockService
             throw $e;
         }
     }
+
+    // ------------------------------------------------------------------ usulan pembelian
+
+    /**
+     * Catat kekurangan satu baris bon ke daftar usulan pembelian.
+     * Satu baris bon hanya punya satu baris usulan bersumber 'shortage'
+     * (di-upsert). Kekurangan 0 menutup usulan yang masih terbuka.
+     */
+    public function recordShortage(int $requestId, int $requestLineId, float $shortage): void
+    {
+        $db  = Database::connect();
+        $now = date('Y-m-d H:i:s');
+
+        $line = $db->table('stock_request_lines')->where('id', $requestLineId)->get()->getRowArray();
+        if (! $line || (int) ($line['item_id'] ?? 0) <= 0) {
+            // Barang usulan belum dipetakan ke master → belum bisa dibelanjakan.
+            return;
+        }
+        $req = $db->table('stock_requests')->where('id', $requestId)->get()->getRowArray();
+        $existing = $db->table('stock_purchase_needs')
+            ->where('request_line_id', $requestLineId)->where('source', 'shortage')
+            ->get()->getRowArray();
+
+        if ($shortage <= 0.0005) {
+            if ($existing && in_array((string) $existing['status'], ['open', 'in_purchase'], true)) {
+                $db->table('stock_purchase_needs')->where('id', (int) $existing['id'])->update([
+                    'qty_needed' => 0,
+                    'status'     => 'closed',
+                    'notes'      => 'Tertutup otomatis: stok mencukupi saat bon disiapkan ulang.',
+                    'updated_at' => $now,
+                ]);
+            }
+            return;
+        }
+
+        $data = [
+            'item_id'      => (int) $line['item_id'],
+            'item_code'    => (string) ($line['item_code_snapshot'] ?? ''),
+            'item_name'    => (string) $line['item_name_snapshot'],
+            'unit'         => (string) ($line['unit_snapshot'] ?? 'pcs'),
+            'location_id'  => $req['location_id'] ?? null,
+            'request_id'   => $requestId,
+            'request_line_id' => $requestLineId,
+            'qty_needed'   => $shortage,
+            'needed_date'  => $req['needed_date'] ?? null,
+            'updated_at'   => $now,
+        ];
+
+        if ($existing) {
+            // Kekurangan muncul lagi setelah usulan ditutup/diterima → buka kembali.
+            if (in_array((string) $existing['status'], ['received', 'closed', 'cancelled'], true)) {
+                $data['status']       = 'open';
+                $data['qty_received'] = 0;
+            }
+            $db->table('stock_purchase_needs')->where('id', (int) $existing['id'])->update($data);
+            return;
+        }
+
+        $data += [
+            'source'            => 'shortage',
+            'status'            => 'open',
+            'qty_received'      => 0,
+            'requested_by_name' => $req['requester_name'] ?? null,
+            'created_at'        => $now,
+        ];
+        $db->table('stock_purchase_needs')->insert($data);
+    }
+
+    /**
+     * Terapkan hasil penerimaan ke daftar usulan pembelian: usulan item
+     * yang sama dipenuhi berurutan (tanggal butuh lalu id), lalu bon yang
+     * kekurangannya tercatat direservasi otomatis.
+     *
+     * @param list<array{id:int,item_id:int,qty:float}> $receiptLines
+     * @return array<int,float> request_id => qty yang berhasil direservasi otomatis
+     */
+    public function applyReceiptToNeeds(int $receiptId, array $receiptLines): array
+    {
+        $db  = Database::connect();
+        $now = date('Y-m-d H:i:s');
+
+        $affectedRequests = [];
+        foreach ($receiptLines as $rl) {
+            $itemId = (int) ($rl['item_id'] ?? 0);
+            $qty    = (float) ($rl['qty'] ?? 0);
+            if ($itemId <= 0 || $qty <= 0) {
+                continue;
+            }
+            $needs = $db->table('stock_purchase_needs')
+                ->where('item_id', $itemId)
+                ->whereIn('status', ['open', 'in_purchase'])
+                ->orderBy('needed_date IS NULL', 'ASC', false)
+                ->orderBy('needed_date', 'ASC')
+                ->orderBy('id', 'ASC')
+                ->get()->getResultArray();
+
+            $remain = $qty;
+            foreach ($needs as $need) {
+                if ($remain <= 0.0005) {
+                    break;
+                }
+                $needQty = (float) $need['qty_needed'] - (float) $need['qty_received'];
+                if ($needQty <= 0.0005) {
+                    continue;
+                }
+                $take = min($remain, $needQty);
+                $newReceived = (float) $need['qty_received'] + $take;
+                $fully = $newReceived + 0.0005 >= (float) $need['qty_needed'];
+
+                $db->table('stock_purchase_needs')->where('id', (int) $need['id'])->update([
+                    'qty_received'    => $newReceived,
+                    'receipt_line_id' => (int) ($rl['id'] ?? 0) ?: null,
+                    'status'          => $fully ? 'received' : (string) $need['status'],
+                    'updated_at'      => $now,
+                ]);
+                $remain -= $take;
+                if (! empty($need['request_id'])) {
+                    $affectedRequests[(int) $need['request_id']] = true;
+                }
+            }
+        }
+
+        $reserved = [];
+        if ($affectedRequests === []) {
+            return $reserved;
+        }
+
+        // Reservasi otomatis bon yang tadi kekurangan stok.
+        $today = date('Y-m-d');
+        foreach (array_keys($affectedRequests) as $reqId) {
+            $req = $db->table('stock_requests')->where('id', $reqId)->get()->getRowArray();
+            if (! $req || ! in_array((string) $req['status'], ['submitted', 'reserved', 'partially_issued'], true)) {
+                continue;
+            }
+            $lines = $db->table('stock_request_lines')
+                ->where('request_id', $reqId)
+                ->where('qty_approved >', 0)
+                ->whereNotIn('status', ['rejected', 'cancelled', 'fulfilled'])
+                ->get()->getResultArray();
+            $totalReserved = 0.0;
+            foreach ($lines as $line) {
+                if ((int) ($line['item_id'] ?? 0) <= 0) {
+                    continue;
+                }
+                $res = $this->reserveForLine((int) $line['id'], $today);
+                $totalReserved += $res['reserved'];
+            }
+            if ($totalReserved <= 0) {
+                continue;
+            }
+            $this->refreshRequestStatus($db, $reqId);
+            $fresh = $db->table('stock_requests')->where('id', $reqId)->get()->getRowArray();
+            if ($fresh && (string) $fresh['status'] === 'submitted') {
+                $db->table('stock_requests')->where('id', $reqId)->update([
+                    'status'     => 'reserved',
+                    'updated_at' => $now,
+                ]);
+            }
+            $reserved[$reqId] = $totalReserved;
+        }
+
+        return $reserved;
+    }
 }

@@ -378,6 +378,14 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('permintaan/(:num)/kembalikan', 'StockController::returnRequest/$1');
         $routes->post('permintaan/(:num)/tolak', 'StockController::rejectRequest/$1');
         $routes->post('permintaan/(:num)/batalkan', 'StockController::cancelRequest/$1');
+        // Keputusan barang usulan (belum ada di master) pada baris bon: petakan/buat baru/tolak.
+        $routes->post('permintaan/(:num)/usulan/(:num)', 'StockController::resolveProposal/$1/$2');
+        // Usulan pembelian (kekurangan stok, stok minimum, barang baru) untuk pengadaan berikutnya.
+        $routes->get('usulan-belanja', 'StockController::purchaseNeeds');
+        $routes->get('usulan-belanja.csv', 'StockController::purchaseNeedsCsv');
+        $routes->post('usulan-belanja/tambah', 'StockController::storePurchaseNeed');
+        $routes->post('usulan-belanja/tandai', 'StockController::markPurchaseNeeds');
+        $routes->post('usulan-belanja/(:num)/batal', 'StockController::cancelPurchaseNeed/$1');
         // Cetak bon
         $routes->get('permintaan/(:num)/bon/pdf', 'StockController::bonPdf/$1');
         $routes->get('permintaan/(:num)/bon/word', 'StockController::bonWord/$1');

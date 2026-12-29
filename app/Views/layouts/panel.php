@@ -751,7 +751,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
             <?php endif; ?>
             <?php if (can('stock.manage', 'stock.request')): ?>
                 <?php
-                $stockKeys = ['stock', 'stock_locations', 'stock_items', 'stock_requests', 'stock_catalog', 'stock_cart', 'stock_receipt_create', 'stock_opnames'];
+                $stockKeys = ['stock', 'stock_locations', 'stock_items', 'stock_requests', 'stock_catalog', 'stock_cart', 'stock_receipt_create', 'stock_needs', 'stock_opnames'];
                 $stockOpen = $hasActiveChild($stockKeys);
                 $stockCartMenu = function_exists('stock_cart_count') ? stock_cart_count() : 0;
                 ?>
@@ -782,6 +782,7 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
                                 <?= $menuLink('stock_locations', site_url('panel/persediaan/gudang'), 'Gudang') ?>
                                 <?= $menuLink('stock_items', site_url('panel/persediaan/barang'), 'Jenis Barang') ?>
                                 <?= $menuLink('stock_receipt_create', site_url('panel/persediaan/penerimaan/tambah'), 'Terima Barang') ?>
+                                <?= $menuLink('stock_needs', site_url('panel/persediaan/usulan-belanja'), 'Usulan Pembelian') ?>
                                 <?= $menuLink('stock_opnames', site_url('panel/persediaan/opname'), 'Stock Opname') ?>
                             <?php endif; ?>
                         </nav>

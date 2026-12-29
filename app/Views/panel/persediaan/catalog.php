@@ -90,18 +90,35 @@
                         <span class="badge badge-success">Tersedia <?= esc(\App\Libraries\StockService::qty($avail)) ?> <?= esc((string) ($it['unit'] ?? '')) ?></span>
                     <?php endif; ?>
                 </p>
-                <form method="post" action="<?= site_url('panel/persediaan/keranjang/tambah') ?>" style="margin-top: auto;">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="item_id" value="<?= (int) $it['id'] ?>">
-                    <input type="hidden" name="location_id" value="<?= (int) ($locationId ?? 0) ?>">
-                    <div class="flex gap-1" style="align-items: end;">
-                        <div style="flex: 1;">
-                            <label class="form-label" for="qty-<?= (int) $it['id'] ?>">Jumlah</label>
-                            <input class="form-control" id="qty-<?= (int) $it['id'] ?>" name="qty" type="number" step="0.001" min="0.001" value="1" <?= $habis ? 'disabled' : '' ?>>
+                <?php if ($habis): ?>
+                    <form method="post" action="<?= site_url('panel/persediaan/usulan-belanja/tambah') ?>" style="margin-top: auto;">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="item_id" value="<?= (int) $it['id'] ?>">
+                        <input type="hidden" name="source" value="catalog">
+                        <input type="hidden" name="return_to" value="katalog">
+                        <input type="hidden" name="notes" value="Diajukan pegawai dari katalog (stok habis)">
+                        <div class="flex gap-1" style="align-items: end;">
+                            <div style="flex: 1;">
+                                <label class="form-label" for="need-qty-<?= (int) $it['id'] ?>">Jumlah dibutuhkan</label>
+                                <input class="form-control" id="need-qty-<?= (int) $it['id'] ?>" name="qty" type="number" step="0.001" min="0.001" value="1">
+                            </div>
+                            <button class="btn btn-outline btn-sm" type="submit">Ajukan ke Pembelian</button>
                         </div>
-                        <button class="btn btn-primary btn-sm" type="submit" <?= $habis ? 'disabled title="Stok habis di gudang terpilih"' : '' ?>>+ Keranjang</button>
-                    </div>
-                </form>
+                    </form>
+                <?php else: ?>
+                    <form method="post" action="<?= site_url('panel/persediaan/keranjang/tambah') ?>" style="margin-top: auto;">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="item_id" value="<?= (int) $it['id'] ?>">
+                        <input type="hidden" name="location_id" value="<?= (int) ($locationId ?? 0) ?>">
+                        <div class="flex gap-1" style="align-items: end;">
+                            <div style="flex: 1;">
+                                <label class="form-label" for="qty-<?= (int) $it['id'] ?>">Jumlah</label>
+                                <input class="form-control" id="qty-<?= (int) $it['id'] ?>" name="qty" type="number" step="0.001" min="0.001" value="1">
+                            </div>
+                            <button class="btn btn-primary btn-sm" type="submit">+ Keranjang</button>
+                        </div>
+                    </form>
+                <?php endif; ?>
             </div>
         <?php endforeach; ?>
     </div>

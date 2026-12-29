@@ -531,6 +531,18 @@ class StockController extends Controller
                 }
             }
 
+            // Terapkan penerimaan ke daftar usulan pembelian + reservasi
+            // otomatis bon yang kekurangannya tercatat.
+            $needLines = [];
+            foreach ($receiptLineRows as $row) {
+                $needLines[] = [
+                    'id'      => (int) $row['id'],
+                    'item_id' => (int) $row['item_id'],
+                    'qty'     => (float) $row['qty_received'],
+                ];
+            }
+            $autoReserved = $this->stock->applyReceiptToNeeds($receiptId, $needLines);
+
             $db->transComplete();
             if ($db->transStatus() === false) {
                 throw new \RuntimeException('Transaksi penerimaan gagal.');
@@ -541,8 +553,26 @@ class StockController extends Controller
         }
 
         AuditLog::record('stock.receipt.create', 'stock_receipt', $receiptId, ['lines' => count($lines)]);
+
+        $autoReserved = $autoReserved ?? [];
+        foreach ($autoReserved as $reqId => $qtyReserved) {
+            $reqRow = $db->table('stock_requests')->where('id', (int) $reqId)->get()->getRowArray();
+            if ($reqRow) {
+                $this->notifyRequester(
+                    $reqRow,
+                    'Stok tersedia untuk bon Anda',
+                    'Barang yang kurang untuk bon ' . ($reqRow['number_text'] ?? ('#' . $reqId)) . ' sudah diterima. '
+                        . StockService::qty($qtyReserved) . ' unit telah direservasi otomatis dan siap diambil.'
+                );
+            }
+        }
+
+        $successMsg = 'Penerimaan barang berhasil dicatat. Batch dan kartu stok telah diperbarui.';
+        if ($autoReserved !== []) {
+            $successMsg .= ' ' . count($autoReserved) . ' bon yang menunggu stok direservasi otomatis.';
+        }
         return redirect()->to(site_url('panel/persediaan/penerimaan/' . $receiptId))
-            ->with('success', 'Penerimaan barang berhasil dicatat. Batch dan kartu stok telah diperbarui.');
+            ->with('success', $successMsg);
     }
 
     public function showReceipt(int $id)
@@ -1011,12 +1041,13 @@ class StockController extends Controller
             [$id]
         )->getResultArray();
         $issues = $db->table('stock_issues')->where('request_id', $id)->orderBy('issue_date', 'ASC')->orderBy('id', 'ASC')->get()->getResultArray();
+        $needs  = $db->table('stock_purchase_needs')->where('request_id', $id)->orderBy('id', 'ASC')->get()->getResultArray();
 
         return view('panel/persediaan/request_show', [
             'title' => 'Detail Bon Permintaan — Tata Kelola', 'pageHeading' => 'Detail Bon Permintaan',
             'activeMenu' => 'stock_requests',
             'request' => $bundle['request'], 'lines' => $bundle['lines'],
-            'allocations' => $allocations, 'issues' => $issues,
+            'allocations' => $allocations, 'issues' => $issues, 'needs' => $needs,
             'items' => $this->itemOptions(), 'employees' => $this->employeeOptions(),
             'patterns' => $this->activePatterns(),
             'canManage' => can('stock.manage'),
@@ -1157,6 +1188,11 @@ class StockController extends Controller
         try {
             foreach ($bundle['lines'] as $line) {
                 $lineId = (int) $line['id'];
+                // Barang usulan yang belum diputuskan pengelola dilewati:
+                // qty disetujui menunggu keputusan pemetaan/pembuatan barang.
+                if (($line['item_source'] ?? 'master') === 'new' && ($line['proposal_status'] ?? 'none') === 'pending') {
+                    continue;
+                }
                 $raw = str_replace(',', '.', trim((string) ($approved[$lineId] ?? $approved[$line['sequence_no']] ?? '')));
                 $qtyApproved = is_numeric($raw) ? max(0.0, (float) $raw) : 0.0;
                 $qtyApproved = min($qtyApproved, (float) $line['qty_requested']);
@@ -1203,14 +1239,22 @@ class StockController extends Controller
         $today = date('Y-m-d');
         $totalShort = 0.0;
         $totalReserved = 0.0;
+        $pendingNew = 0;
         try {
             foreach ($bundle['lines'] as $line) {
                 if ((float) $line['qty_approved'] <= 0 || in_array($line['status'], ['rejected', 'cancelled', 'fulfilled'], true)) {
                     continue;
                 }
+                // Barang usulan belum punya barang master → belum bisa direservasi.
+                if ((int) ($line['item_id'] ?? 0) <= 0) {
+                    $pendingNew++;
+                    continue;
+                }
                 $result = $this->stock->reserveForLine((int) $line['id'], $today);
                 $totalReserved += $result['reserved'];
                 $totalShort += $result['shortage'];
+                // Kekurangan dicatat permanen ke daftar usulan pembelian.
+                $this->stock->recordShortage($id, (int) $line['id'], (float) $result['shortage']);
             }
         } catch (Throwable $e) {
             return redirect()->to(site_url('panel/persediaan/permintaan/' . $id))->with('error', 'Gagal menyiapkan barang: ' . $e->getMessage());
@@ -1235,7 +1279,10 @@ class StockController extends Controller
         AuditLog::record('stock.request.prepare', 'stock_request', $id, ['reserved' => $totalReserved, 'shortage' => $totalShort]);
         $msg = 'Reservasi batch selesai: ' . StockService::qty($totalReserved) . ' unit direservasi.';
         if ($totalShort > 0) {
-            $msg .= ' Kurang ' . StockService::qty($totalShort) . ' unit dari stok tersedia (backorder).';
+            $msg .= ' Kurang ' . StockService::qty($totalShort) . ' unit dari stok tersedia — dicatat di Usulan Pembelian untuk pengadaan berikutnya.';
+        }
+        if ($pendingNew > 0) {
+            $msg .= ' ' . $pendingNew . ' baris barang baru belum dipetakan ke barang master (putuskan di tabel barang bon).';
         }
         return redirect()->to(site_url('panel/persediaan/permintaan/' . $id))->with('success', $msg);
     }
@@ -1712,6 +1759,423 @@ class StockController extends Controller
         return redirect()->to(site_url('panel/persediaan'))->with('success', 'Penghapusan persediaan berhasil dicatat.');
     }
 
+    // ------------------------------------------------------------------ usulan pembelian & barang baru
+
+    /** Halaman daftar usulan pembelian: usulan tercatat + saran dari stok minimum. */
+    public function purchaseNeeds()
+    {
+        helper(['url', 'form']);
+        $this->requireManage();
+        $db = Database::connect();
+
+        $status = trim((string) ($this->request->getGet('status') ?? ''));
+        $source = trim((string) ($this->request->getGet('sumber') ?? ''));
+
+        $builder = $db->table('stock_purchase_needs n')
+            ->select('n.*, l.name AS location_name, q.number_text AS request_number')
+            ->join('stock_locations l', 'l.id = n.location_id', 'left')
+            ->join('stock_requests q', 'q.id = n.request_id', 'left')
+            ->orderBy('n.id', 'DESC');
+        if (in_array($status, ['open', 'in_purchase', 'received', 'closed', 'cancelled'], true)) {
+            $builder->where('n.status', $status);
+        }
+        if (in_array($source, ['shortage', 'min_stock', 'catalog', 'new_item', 'manual'], true)) {
+            $builder->where('n.source', $source);
+        }
+        $needs = $builder->get()->getResultArray();
+
+        // Saran: barang aktif stok nol / di bawah minimum yang belum punya usulan terbuka.
+        $openRows = $db->query("SELECT DISTINCT item_id FROM stock_purchase_needs WHERE status IN ('open','in_purchase') AND item_id IS NOT NULL")->getResultArray();
+        $openItemIds = array_map('intval', array_column($openRows, 'item_id'));
+        $suggestions = [];
+        $itemRows = $db->query(
+            'SELECT i.id, i.code, i.name, i.unit, i.min_stock,
+                    COALESCE(SUM(b.qty_on_hand),0) AS on_hand,
+                    COALESCE(SUM(b.qty_reserved),0) AS reserved
+             FROM stock_items i LEFT JOIN stock_batches b ON b.item_id = i.id
+             WHERE i.is_active = 1
+             GROUP BY i.id, i.code, i.name, i.unit, i.min_stock
+             ORDER BY i.name ASC'
+        )->getResultArray();
+        foreach ($itemRows as $it) {
+            if (in_array((int) $it['id'], $openItemIds, true)) {
+                continue;
+            }
+            $avail = (float) $it['on_hand'] - (float) $it['reserved'];
+            $min   = (float) $it['min_stock'];
+            if ($avail <= 0 || ($min > 0 && $avail < $min)) {
+                $it['available']  = $avail;
+                $it['suggest_qty'] = $min > 0 ? max($min - $avail, 1) : 1;
+                $suggestions[] = $it;
+            }
+        }
+
+        return view('panel/persediaan/needs_index', [
+            'title'        => 'Usulan Pembelian Persediaan — Tata Kelola',
+            'pageHeading'  => 'Usulan Pembelian Persediaan',
+            'activeMenu'   => 'stock_needs',
+            'needs'        => $needs,
+            'suggestions'  => $suggestions,
+            'filters'      => ['status' => $status, 'sumber' => $source],
+            'statusLabels' => $this->needStatusLabels(),
+            'sourceLabels' => $this->needSourceLabels(),
+        ]);
+    }
+
+    /**
+     * Tambah usulan pembelian: dari katalog (stok habis), dari saran stok
+     * minimum, atau manual oleh pengelola untuk barang yang belum ada di master.
+     */
+    public function storePurchaseNeed()
+    {
+        helper(['url', 'form']);
+        $db       = Database::connect();
+        $emp      = $this->currentEmployee();
+        $returnTo = trim((string) ($this->request->getPost('return_to') ?? ''));
+        $back     = $returnTo === 'katalog'
+            ? site_url('panel/persediaan/katalog')
+            : site_url('panel/persediaan/usulan-belanja');
+
+        $itemId = (int) ($this->request->getPost('item_id') ?? 0);
+        $qtyRaw = str_replace(',', '.', trim((string) ($this->request->getPost('qty') ?? '1')));
+        $qty    = is_numeric($qtyRaw) ? (float) $qtyRaw : 1.0;
+        if ($qty <= 0) {
+            $qty = 1.0;
+        }
+        $source = trim((string) ($this->request->getPost('source') ?? 'catalog'));
+        if (! in_array($source, ['catalog', 'min_stock', 'manual', 'new_item'], true)) {
+            $source = 'catalog';
+        }
+        $now      = date('Y-m-d H:i:s');
+        $userName = $emp['display_name'] ?? (string) (session()->get('user_name') ?? '');
+        $note     = $this->nullIfEmpty($this->request->getPost('notes'));
+
+        if ($itemId > 0) {
+            $item = $this->findItem($itemId);
+            if (! $item || ! (int) ($item['is_active'] ?? 1)) {
+                return redirect()->to($back)->with('error', 'Barang tidak ditemukan atau tidak aktif.');
+            }
+            $existing = $db->table('stock_purchase_needs')
+                ->where('item_id', $itemId)->whereIn('status', ['open', 'in_purchase'])
+                ->get()->getRowArray();
+            if ($existing) {
+                $db->table('stock_purchase_needs')->where('id', (int) $existing['id'])->update([
+                    'qty_needed' => (float) $existing['qty_needed'] + $qty,
+                    'updated_at' => $now,
+                ]);
+                AuditLog::record('stock.need.add', 'stock_purchase_need', (int) $existing['id'], ['item_id' => $itemId, 'qty' => $qty, 'mode' => 'merge']);
+                return redirect()->to($back)
+                    ->with('success', 'Usulan "' . $item['name'] . '" digabung ke usulan yang sudah terbuka (+' . StockService::qty($qty) . ' ' . $item['unit'] . ').');
+            }
+            $db->table('stock_purchase_needs')->insert([
+                'item_id'           => $itemId,
+                'item_code'         => (string) $item['code'],
+                'item_name'         => (string) $item['name'],
+                'unit'              => (string) $item['unit'],
+                'category'          => $item['category'] ?? null,
+                'location_id'       => ($this->request->getPost('location_id') ? (int) $this->request->getPost('location_id') : null),
+                'source'            => $source === 'min_stock' ? 'min_stock' : 'catalog',
+                'qty_needed'        => $qty,
+                'qty_received'      => 0,
+                'needed_date'       => $this->nullIfEmpty($this->request->getPost('needed_date')),
+                'status'            => 'open',
+                'requested_by_name' => $userName !== '' ? $userName : null,
+                'created_by_user_id' => session()->get('user_id') ? (int) session()->get('user_id') : null,
+                'notes'             => $note,
+                'created_at'        => $now,
+                'updated_at'        => $now,
+            ]);
+            $newId = (int) $db->insertID();
+            AuditLog::record('stock.need.add', 'stock_purchase_need', $newId, ['item_id' => $itemId, 'qty' => $qty, 'source' => $source]);
+            return redirect()->to($back)
+                ->with('success', 'Usulan pembelian "' . $item['name'] . '" (' . StockService::qty($qty) . ' ' . $item['unit'] . ') tercatat untuk pengadaan berikutnya.');
+        }
+
+        // Barang belum ada di master — hanya pengelola.
+        if (! can('stock.manage')) {
+            return redirect()->to($back)->with('error', 'Hanya pengelola persediaan yang dapat menambah usulan barang baru.');
+        }
+        $name = trim((string) ($this->request->getPost('name') ?? ''));
+        if ($name === '') {
+            return redirect()->to($back)->with('error', 'Nama barang wajib diisi untuk usulan barang baru.');
+        }
+        $unit = trim((string) ($this->request->getPost('unit') ?? '')) ?: 'pcs';
+        $cat  = $this->nullIfEmpty($this->request->getPost('category'));
+        $db->table('stock_purchase_needs')->insert([
+            'item_id'            => null,
+            'item_name'          => $name,
+            'unit'               => $unit,
+            'category'           => $cat,
+            'location_id'        => ($this->request->getPost('location_id') ? (int) $this->request->getPost('location_id') : null),
+            'source'             => 'manual',
+            'qty_needed'         => $qty,
+            'qty_received'       => 0,
+            'needed_date'        => $this->nullIfEmpty($this->request->getPost('needed_date')),
+            'status'             => 'open',
+            'requested_by_name'  => $userName !== '' ? $userName : null,
+            'created_by_user_id' => session()->get('user_id') ? (int) session()->get('user_id') : null,
+            'notes'              => $note,
+            'created_at'         => $now,
+            'updated_at'         => $now,
+        ]);
+        $newId = (int) $db->insertID();
+        AuditLog::record('stock.need.add', 'stock_purchase_need', $newId, ['item_name' => $name, 'qty' => $qty, 'source' => 'manual']);
+        return redirect()->to($back)
+            ->with('success', 'Usulan barang baru "' . $name . '" tercatat di daftar pembelian.');
+    }
+
+    /** Tandai usulan terpilih sebagai "dalam pembelian" (satu nomor dokumen pengadaan). */
+    public function markPurchaseNeeds()
+    {
+        helper(['url', 'form']);
+        $this->requireManage();
+        $back = site_url('panel/persediaan/usulan-belanja');
+        $ids  = array_values(array_filter(array_map('intval', (array) ($this->request->getPost('need_ids') ?? []))));
+        if ($ids === []) {
+            return redirect()->to($back)->with('error', 'Pilih minimal satu usulan untuk ditandai.');
+        }
+        $ref = $this->nullIfEmpty($this->request->getPost('purchase_ref'));
+        if ($ref === null) {
+            return redirect()->to($back)->with('error', 'Isi nomor dokumen pengadaan/kontrak (referensi pembelian).');
+        }
+        $date  = $this->nullIfEmpty($this->request->getPost('purchase_date')) ?? date('Y-m-d');
+        $notes = $this->nullIfEmpty($this->request->getPost('purchase_notes'));
+        $db    = Database::connect();
+        $db->table('stock_purchase_needs')
+            ->whereIn('id', $ids)
+            ->whereIn('status', ['open', 'in_purchase'])
+            ->update([
+                'status'         => 'in_purchase',
+                'purchase_ref'   => $ref,
+                'purchase_date'  => $date,
+                'purchase_notes' => $notes,
+                'updated_at'     => date('Y-m-d H:i:s'),
+            ]);
+        AuditLog::record('stock.need.purchase', 'stock_purchase_need', $ids[0], ['ids' => $ids, 'ref' => $ref]);
+        return redirect()->to($back)->with('success', count($ids) . ' usulan ditandai dalam pembelian (' . $ref . ').');
+    }
+
+    /** Batalkan satu usulan. */
+    public function cancelPurchaseNeed(int $id)
+    {
+        helper(['url', 'form']);
+        $this->requireManage();
+        $db  = Database::connect();
+        $row = $db->table('stock_purchase_needs')->where('id', $id)->get()->getRowArray();
+        if (! $row) {
+            return redirect()->to(site_url('panel/persediaan/usulan-belanja'))->with('error', 'Usulan tidak ditemukan.');
+        }
+        if (! in_array((string) $row['status'], ['open', 'in_purchase'], true)) {
+            return redirect()->to(site_url('panel/persediaan/usulan-belanja'))->with('error', 'Hanya usulan terbuka/dalam pembelian yang dapat dibatalkan.');
+        }
+        $reason = $this->nullIfEmpty($this->request->getPost('reason'));
+        $db->table('stock_purchase_needs')->where('id', $id)->update([
+            'status'     => 'cancelled',
+            'notes'      => $reason ?? $row['notes'],
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+        AuditLog::record('stock.need.cancel', 'stock_purchase_need', $id, ['reason' => $reason]);
+        return redirect()->to(site_url('panel/persediaan/usulan-belanja'))->with('success', 'Usulan dibatalkan.');
+    }
+
+    /** Ekspor daftar usulan pembelian (CSV) untuk lampiran pengadaan. */
+    public function purchaseNeedsCsv()
+    {
+        $this->requireManage();
+        $db = Database::connect();
+        $rows = $db->table('stock_purchase_needs n')
+            ->select('n.*, l.name AS location_name, q.number_text AS request_number')
+            ->join('stock_locations l', 'l.id = n.location_id', 'left')
+            ->join('stock_requests q', 'q.id = n.request_id', 'left')
+            ->orderBy('n.id', 'ASC')->get()->getResultArray();
+
+        $statusLabels = $this->needStatusLabels();
+        $sourceLabels = $this->needSourceLabels();
+        $out = fopen('php://temp', 'r+');
+        fputcsv($out, ['Kode', 'Nama Barang', 'Satuan', 'Kategori', 'Dibutuhkan', 'Sudah Diterima', 'Sumber', 'Status', 'Tgl Butuh', 'No. Bon', 'Referensi Pengadaan', 'Tgl Pengadaan', 'Pemohon/Pengusul', 'Catatan']);
+        foreach ($rows as $r) {
+            fputcsv($out, [
+                $r['item_code'] ?? '', $r['item_name'], $r['unit'], $r['category'] ?? '',
+                StockService::qty($r['qty_needed']), StockService::qty($r['qty_received']),
+                $sourceLabels[$r['source']] ?? $r['source'], $statusLabels[$r['status']] ?? $r['status'],
+                $r['needed_date'] ?? '', $r['request_number'] ?? '', $r['purchase_ref'] ?? '', $r['purchase_date'] ?? '',
+                $r['requested_by_name'] ?? '', $r['notes'] ?? '',
+            ]);
+        }
+        rewind($out);
+        $csv = stream_get_contents($out);
+        fclose($out);
+        return $this->response
+            ->setHeader('Content-Type', 'text/csv; charset=UTF-8')
+            ->setHeader('Content-Disposition', 'attachment; filename="usulan-pembelian.csv"')
+            ->setBody("\xEF\xBB\xBF" . (string) $csv);
+    }
+
+    /**
+     * Putuskan barang usulan (belum ada di master) pada satu baris bon:
+     * dipetakan ke barang master, dibuat sebagai barang baru, atau ditolak.
+     */
+    public function resolveProposal(int $id, int $lineId)
+    {
+        helper(['url', 'form']);
+        $this->requireManage();
+        $back   = site_url('panel/persediaan/permintaan/' . $id);
+        $bundle = $this->requestBundle($id);
+        $req    = $bundle['request'];
+        if (! in_array((string) $req['status'], ['submitted', 'reserved', 'partially_issued'], true)) {
+            return redirect()->to($back)->with('error', 'Keputusan barang baru hanya dapat diambil saat bon diajukan/disiapkan.');
+        }
+        $line = null;
+        foreach ($bundle['lines'] as $l) {
+            if ((int) $l['id'] === $lineId) {
+                $line = $l;
+                break;
+            }
+        }
+        if (! $line || ($line['item_source'] ?? 'master') !== 'new') {
+            return redirect()->to($back)->with('error', 'Baris barang usulan tidak ditemukan.');
+        }
+        if (($line['proposal_status'] ?? 'pending') !== 'pending') {
+            return redirect()->to($back)->with('error', 'Baris ini sudah diputuskan sebelumnya.');
+        }
+
+        $decision = trim((string) ($this->request->getPost('decision') ?? ''));
+        $note     = $this->nullIfEmpty($this->request->getPost('note'));
+        $db       = Database::connect();
+        $emp      = $this->currentEmployee();
+        $byName   = $emp['display_name'] ?? (string) (session()->get('user_name') ?? '');
+        $now      = date('Y-m-d H:i:s');
+        $qtyAppr  = (float) $line['qty_approved'] > 0 ? (float) $line['qty_approved'] : (float) $line['qty_requested'];
+
+        if ($decision === 'reject') {
+            $db->table('stock_request_lines')->where('id', $lineId)->update([
+                'proposal_status' => 'rejected',
+                'proposal_note'   => ($note ?? 'Ditolak pengelola') . ' — oleh ' . $byName,
+                'status'          => 'rejected',
+                'qty_approved'    => 0,
+                'updated_at'      => $now,
+            ]);
+            AuditLog::record('stock.request.proposal', 'stock_request_line', $lineId, ['decision' => 'reject']);
+            return redirect()->to($back)->with('success', 'Usulan barang "' . $line['item_name_snapshot'] . '" ditolak.');
+        }
+
+        $db->transStart();
+        try {
+            if ($decision === 'map') {
+                $item = $this->findItem((int) ($this->request->getPost('map_item_id') ?? 0));
+                if (! $item || ! (int) ($item['is_active'] ?? 1)) {
+                    throw new \RuntimeException('Pilih barang master yang valid untuk pemetaan.');
+                }
+                $proposalStatus = 'mapped';
+                $upd = [
+                    'item_id'            => (int) $item['id'],
+                    'item_name_snapshot' => (string) $item['name'],
+                    'item_code_snapshot' => (string) $item['code'],
+                    'unit_snapshot'      => (string) $item['unit'],
+                ];
+                $label = 'Dipetakan ke ' . $item['name'] . ' (' . $item['code'] . ')';
+            } elseif ($decision === 'create') {
+                $name = trim((string) ($this->request->getPost('new_item_name') ?? ($line['requested_name'] ?? $line['item_name_snapshot'])));
+                if ($name === '') {
+                    throw new \RuntimeException('Nama barang baru wajib diisi.');
+                }
+                $code = trim((string) ($this->request->getPost('new_item_code') ?? ''));
+                if ($code === '') {
+                    $code = $this->nextItemCode($line['requested_category'] ?? null);
+                } elseif ($db->table('stock_items')->where('code', $code)->countAllResults() > 0) {
+                    throw new \RuntimeException('Kode barang sudah dipakai.');
+                }
+                $unit = trim((string) ($this->request->getPost('new_item_unit') ?? '')) ?: ((string) ($line['requested_unit'] ?? $line['unit_snapshot'] ?? 'pcs'));
+                $cat  = $this->nullIfEmpty($this->request->getPost('new_item_category')) ?? ($line['requested_category'] ?? null);
+                $db->table('stock_items')->insert([
+                    'code'      => $code,
+                    'name'      => $name,
+                    'category'  => $cat,
+                    'unit'      => $unit,
+                    'min_stock' => 0,
+                    'is_active' => 1,
+                    'notes'     => 'Dibuat dari usulan barang baru bon #' . $id . ' (' . ($req['number_text'] ?? 'draft') . ')',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $itemId = (int) $db->insertID();
+                $item = $this->findItem($itemId);
+                $proposalStatus = 'approved';
+                $upd = [
+                    'item_id'            => $itemId,
+                    'item_name_snapshot' => $name,
+                    'item_code_snapshot' => $code,
+                    'unit_snapshot'      => $unit,
+                ];
+                $label = 'Dibuat barang baru ' . $name . ' (' . $code . ')';
+            } else {
+                throw new \RuntimeException('Pilih keputusan yang valid (petakan, buat barang baru, atau tolak).');
+            }
+
+            $db->table('stock_request_lines')->where('id', $lineId)->update(array_merge($upd, [
+                'requested_name'     => $line['requested_name'] ?? $line['item_name_snapshot'],
+                'requested_unit'     => $line['requested_unit'] ?? $line['unit_snapshot'],
+                'item_source'        => 'master',
+                'proposal_status'    => $proposalStatus,
+                'proposal_note'      => $label . ($note !== null ? ' — ' . $note : '') . ' (oleh ' . $byName . ')',
+                'qty_approved'       => $qtyAppr,
+                'status'             => 'open',
+                'updated_at'         => $now,
+            ]));
+            $db->transComplete();
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Transaksi keputusan barang usulan gagal.');
+            }
+        } catch (Throwable $e) {
+            $db->transRollback();
+            return redirect()->to($back)->with('error', 'Gagal menyimpan keputusan: ' . $e->getMessage());
+        }
+
+        AuditLog::record('stock.request.proposal', 'stock_request_line', $lineId, ['decision' => $decision, 'item_id' => $upd['item_id']]);
+        return redirect()->to($back)
+            ->with('success', 'Keputusan tersimpan: ' . $label . ' — qty disetujui ' . StockService::qty($qtyAppr) . '. Klik Siapkan Barang untuk mereservasi (kekurangan otomatis masuk Usulan Pembelian).');
+    }
+
+    private function needStatusLabels(): array
+    {
+        return [
+            'open'        => 'Belum Dibeli',
+            'in_purchase' => 'Dalam Pembelian',
+            'received'    => 'Sudah Diterima',
+            'closed'      => 'Ditutup',
+            'cancelled'   => 'Dibatalkan',
+        ];
+    }
+
+    private function needSourceLabels(): array
+    {
+        return [
+            'shortage'  => 'Kekurangan Bon',
+            'min_stock' => 'Stok Minimum',
+            'catalog'   => 'Ajukan via Katalog',
+            'new_item'  => 'Barang Baru',
+            'manual'    => 'Manual Pengelola',
+        ];
+    }
+
+    /** Kode barang baru berikutnya: prefix kategori (3 huruf/angka) atau BRG. */
+    private function nextItemCode(?string $category): string
+    {
+        $prefix = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) $category));
+        $prefix = substr($prefix, 0, 3);
+        if ($prefix === '') {
+            $prefix = 'BRG';
+        }
+        $db = Database::connect();
+        $i = 1;
+        do {
+            $code = $prefix . '-' . str_pad((string) $i, 3, '0', STR_PAD_LEFT);
+            $exists = $db->table('stock_items')->where('code', $code)->countAllResults() > 0;
+            $i++;
+        } while ($exists && $i < 10000);
+        return $code;
+    }
+
     public function inventoryCsv()
     {
         $this->requireManage();
@@ -1965,6 +2429,43 @@ class StockController extends Controller
                 'item_code_snapshot'  => $item['code'],
                 'unit_snapshot'       => $item['unit'],
                 'qty_requested'       => $qty,
+                'requested_name'      => null,
+                'requested_unit'      => null,
+                'requested_category'  => null,
+                'item_source'         => 'master',
+                'proposal_status'     => 'none',
+            ];
+        }
+
+        // Barang yang belum terdaftar di master: diminta sebagai usulan;
+        // pengelola memetakan ke barang master atau membuat barang baru.
+        $newNames = (array) ($this->request->getPost('new_name') ?? []);
+        $newUnits = (array) ($this->request->getPost('new_unit') ?? []);
+        $newCats  = (array) ($this->request->getPost('new_category') ?? []);
+        $newQtys  = (array) ($this->request->getPost('new_qty') ?? []);
+        foreach ($newNames as $idx => $nameRaw) {
+            $name = trim((string) $nameRaw);
+            if ($name === '') {
+                continue;
+            }
+            $qtyRaw = str_replace(',', '.', trim((string) ($newQtys[$idx] ?? '')));
+            $qty = is_numeric($qtyRaw) ? (float) $qtyRaw : 0.0;
+            if ($qty <= 0) {
+                continue;
+            }
+            $unit = trim((string) ($newUnits[$idx] ?? '')) ?: 'pcs';
+            $cat  = trim((string) ($newCats[$idx] ?? ''));
+            $lines[] = [
+                'item_id'             => null,
+                'item_name_snapshot'  => $name,
+                'item_code_snapshot'  => '',
+                'unit_snapshot'       => $unit,
+                'qty_requested'       => $qty,
+                'requested_name'      => $name,
+                'requested_unit'      => $unit,
+                'requested_category'  => $cat !== '' ? $cat : null,
+                'item_source'         => 'new',
+                'proposal_status'     => 'pending',
             ];
         }
         if ($lines === []) {
@@ -2017,6 +2518,11 @@ class StockController extends Controller
                 'qty_issued'           => 0,
                 'qty_returned'         => 0,
                 'status'               => 'open',
+                'requested_name'       => $line['requested_name'] ?? null,
+                'requested_unit'       => $line['requested_unit'] ?? null,
+                'requested_category'   => $line['requested_category'] ?? null,
+                'item_source'          => $line['item_source'] ?? 'master',
+                'proposal_status'      => $line['proposal_status'] ?? 'none',
                 'created_at'           => date('Y-m-d H:i:s'),
                 'updated_at'           => date('Y-m-d H:i:s'),
             ]);
@@ -2237,7 +2743,7 @@ class StockController extends Controller
                 ['hr_verifier']
             )->getResultArray();
             foreach ($userIds as $row) {
-                Notifier::notify((int) $row['user_id'], $title, $body, $refType, $refId);
+                Notifier::notifyUser((int) $row['user_id'], 'stock.request', $title, $body, site_url('panel/persediaan/permintaan/' . $refId));
             }
         } catch (Throwable $e) {
             log_message('error', 'Stock notify managers failed: ' . $e->getMessage());
@@ -2253,7 +2759,7 @@ class StockController extends Controller
             }
             $user = Database::connect()->table('users')->where('employee_id', (int) $empId)->select('id')->get()->getRowArray();
             if ($user) {
-                Notifier::notify((int) $user['id'], $title, $body, 'stock_request', (int) $request['id']);
+                Notifier::notifyUser((int) $user['id'], 'stock.request', $title, $body, site_url('panel/persediaan/permintaan/' . (int) $request['id']));
             }
         } catch (Throwable $e) {
             log_message('error', 'Stock notify requester failed: ' . $e->getMessage());
