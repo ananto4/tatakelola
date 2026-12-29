@@ -5,7 +5,6 @@ namespace App\Controllers;
 use App\Libraries\AuditLog;
 use App\Libraries\DocumentNumberService;
 use App\Libraries\OutgoingLetterDocx;
-use App\Models\EmployeeModel;
 use App\Models\OutgoingLetterModel;
 use CodeIgniter\Controller;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -15,14 +14,14 @@ use Throwable;
 /**
  * Surat Keluar — tanpa approval.
  *
- * Surat dibuat sebagai draft (status=draft, belum bernomor, dapat
- * diedit). Penerbitan nomor dilakukan SEKALI dari halaman detail:
- * petugas memilih pola penomoran + nilai segmen (mis. {klasifikasi}),
- * lalu DocumentNumberService menerbitkan nomor final dalam transaksi
- * terkunci. Nomor_text tersimpan dan terkunci; draft yang diterbitkan
- * tidak dapat diedit ulang (controller menolak update/delete issued).
- * Hapus hanya untuk draft; nomor yang sudah terbit tidak pernah
- * dipakai ulang walau surat draft lain dihapus.
+ * Saat surat disimpan, nomor surat LANGSUNG diterbitkan secara otomatis
+ * lewat DocumentNumberService (pola aktif ber-jenis outgoing_letter; bila
+ * belum ada, satu pola bawaan dibuat otomatis). Nomor_text tersimpan dan
+ * terkunci; surat yang sudah terbit tidak dapat diedit ulang (controller
+ * menolak update/delete issued). Draft tanpa nomor hanya tersisa dari data
+ * lama dan masih dapat diterbitkan manual dari halaman detail.
+ * Nomor yang sudah terbit tidak pernah dipakai ulang.
+ * Penandatangan tidak lagi diisi dari form (field dihapus).
  *
  * Permission tunggal outgoing.manage (route sudah berfilter).
  */
@@ -35,8 +34,36 @@ class OutgoingLetterController extends Controller
         $q      = trim((string) ($this->request->getGet('q') ?? ''));
         $status = trim((string) ($this->request->getGet('status') ?? ''));
         $year   = trim((string) ($this->request->getGet('tahun') ?? ''));
+        $pola   = trim((string) ($this->request->getGet('pola') ?? ''));
 
         $db      = Database::connect();
+
+        // Tab per pola penomoran: SEMUA pola yang terdaftar di menu Penomoran.
+        $countsByPattern = [];
+        foreach ($db->table('outgoing_letters')
+            ->select('number_pattern_id, COUNT(*) AS n')
+            ->where('number_pattern_id IS NOT NULL', null, false)
+            ->groupBy('number_pattern_id')
+            ->get()->getResultArray() as $row) {
+            $countsByPattern[(int) $row['number_pattern_id']] = (int) $row['n'];
+        }
+
+        $patternTabs = [];
+        foreach ($db->table('document_number_patterns')
+            ->select('id, name, code, template, document_type, is_active')
+            ->orderBy('id', 'ASC')
+            ->get()->getResultArray() as $p) {
+            $pid = (int) $p['id'];
+            $p['letter_count'] = $countsByPattern[$pid] ?? 0;
+            $patternTabs[$pid] = $p;
+        }
+
+        if ($pola !== '') {
+            if (! ctype_digit($pola) || ! isset($patternTabs[(int) $pola])) {
+                $pola = '';
+            }
+        }
+
         $builder = $db->table('outgoing_letters l')
             ->select('l.*, p.name AS pattern_name, p.code AS pattern_code')
             ->join('document_number_patterns p', 'p.id = l.number_pattern_id', 'left')
@@ -57,15 +84,22 @@ class OutgoingLetterController extends Controller
         if ($year !== '' && preg_match('/^\d{4}$/', $year)) {
             $builder->where('YEAR(l.letter_date)', (int) $year);
         }
+        if ($pola !== '') {
+            $builder->where('l.number_pattern_id', (int) $pola);
+        }
 
         $letters = $builder->get()->getResultArray();
+        $totalLetters = (int) $db->table('outgoing_letters')->countAllResults();
 
         return view('panel/outgoing/index', [
-            'title'       => 'Surat Keluar — Tata Kelola',
-            'pageHeading' => 'Surat Keluar',
-            'activeMenu'  => 'outgoing',
-            'letters'     => $letters,
-            'filters'     => ['q' => $q, 'status' => $status, 'tahun' => $year],
+            'title'        => 'Surat Keluar — Tata Kelola',
+            'pageHeading'  => 'Surat Keluar',
+            'activeMenu'   => 'outgoing',
+            'letters'      => $letters,
+            'patternTabs'  => $patternTabs,
+            'pola'         => $pola,
+            'totalLetters' => $totalLetters,
+            'filters'      => ['q' => $q, 'status' => $status, 'tahun' => $year, 'pola' => $pola],
         ]);
     }
 
@@ -73,14 +107,13 @@ class OutgoingLetterController extends Controller
     {
         helper(['url', 'form']);
 
-        return view('panel/outgoing/form', [
+        return view('panel/outgoing/form', array_merge([
             'title'       => 'Tambah Surat Keluar — Tata Kelola',
             'pageHeading' => 'Tambah Surat Keluar',
             'activeMenu'  => 'outgoing',
             'mode'        => 'create',
             'letter'      => null,
-            'employees'   => $this->activeEmployees(),
-        ]);
+        ], $this->patternFormData()));
     }
 
     public function store()
@@ -92,13 +125,13 @@ class OutgoingLetterController extends Controller
                 ->with('errors', $this->validator->getErrors());
         }
 
-        $signatory = $this->resolveSignatory($this->request->getPost('signature_employee_id'));
-        $creator   = $this->creatorSnapshot();
+        $letterDate = trim((string) $this->request->getPost('letter_date'));
+        $creator    = $this->creatorSnapshot();
 
         try {
             $model = new OutgoingLetterModel();
             $model->insert([
-                'letter_date' => trim((string) $this->request->getPost('letter_date')),
+                'letter_date' => $letterDate,
                 'status' => 'draft',
                 'subject' => trim((string) $this->request->getPost('subject')),
                 'destination_text' => trim((string) $this->request->getPost('destination_text')),
@@ -107,10 +140,6 @@ class OutgoingLetterController extends Controller
                 'legal_basis' => $this->nullIfEmpty($this->request->getPost('legal_basis')),
                 'attachment_note' => $this->nullIfEmpty($this->request->getPost('attachment_note')),
                 'notes' => $this->nullIfEmpty($this->request->getPost('notes')),
-                'signature_employee_id' => $signatory['id'],
-                'signature_name' => $signatory['name'] !== '' ? $signatory['name'] : null,
-                'signature_nip' => $signatory['nip'],
-                'signature_position' => $signatory['position'] !== '' ? $signatory['position'] : null,
                 'created_by_employee_id' => $creator['id'],
                 'created_by_name' => $creator['name'],
             ]);
@@ -122,13 +151,40 @@ class OutgoingLetterController extends Controller
                 ->with('error', 'Gagal menyimpan surat keluar.');
         }
 
+        // Nomor surat langsung diterbitkan saat data disimpan. Bila gagal,
+        // baris surat dibatalkan agar tidak ada draft tanpa nomor.
+        $chosenPattern = $this->request->getPost('number_pattern_id');
+        $chosenPattern = is_numeric($chosenPattern) && (int) $chosenPattern > 0 ? (int) $chosenPattern : null;
+
+        try {
+            $issued = $this->issueNumberForLetter($letterId, $letterDate, $chosenPattern);
+        } catch (Throwable $e) {
+            try {
+                (new OutgoingLetterModel())->delete($letterId);
+            } catch (Throwable) {
+                // abaikan; kegagalan utama sudah dilaporkan di bawah
+            }
+            log_message('error', 'Outgoing auto issue error: ' . $e->getMessage());
+
+            return redirect()->back()->withInput()
+                ->with('error', 'Gagal menyimpan surat keluar: nomor surat tidak dapat diterbitkan — ' . $e->getMessage());
+        }
+
         AuditLog::record('outgoing.create', 'outgoing_letter', $letterId, [
             'subject' => trim((string) $this->request->getPost('subject')),
-            'letter_date' => trim((string) $this->request->getPost('letter_date')),
+            'letter_date' => $letterDate,
+        ]);
+
+        AuditLog::record('outgoing.issue', 'outgoing_letter', $letterId, [
+            'number_text' => $issued['number_text'],
+            'pattern_id' => (int) $issued['pattern_id'],
+            'sequence_no' => (int) $issued['sequence_no'],
+            'year' => (int) $issued['year'],
+            'auto' => true,
         ]);
 
         return redirect()->to(site_url('panel/surat-keluar/' . $letterId))
-            ->with('success', 'Draft surat keluar berhasil ditambahkan. Terbitkan nomor dari halaman detail.');
+            ->with('success', 'Surat keluar berhasil disimpan dengan nomor ' . $issued['number_text'] . ' (urutan ' . $issued['sequence_no'] . ' tahun ' . $issued['year'] . '). Nomor ini terkunci dan tercantum permanen.');
     }
 
     public function show(int $id)
@@ -174,7 +230,6 @@ class OutgoingLetterController extends Controller
             'pageHeading'        => 'Detail Surat Keluar',
             'activeMenu'         => 'outgoing',
             'letter'             => $letter,
-            'employees'          => $this->activeEmployees(),
             'patterns'           => $patterns,
             'segTokensByPattern' => $segTokensByPattern,
             'segmentsByPattern'  => $segmentsByPattern,
@@ -196,14 +251,13 @@ class OutgoingLetterController extends Controller
                 ->with('error', 'Surat yang sudah diterbitkan tidak dapat diubah. Nomor dan isinya terkunci.');
         }
 
-        return view('panel/outgoing/form', [
+        return view('panel/outgoing/form', array_merge([
             'title'       => 'Edit Surat Keluar — Tata Kelola',
             'pageHeading' => 'Edit Surat Keluar',
             'activeMenu'  => 'outgoing',
             'mode'        => 'edit',
             'letter'      => $letter,
-            'employees'   => $this->activeEmployees(),
-        ]);
+        ], $this->patternFormData()));
     }
 
     public function update(int $id)
@@ -224,8 +278,6 @@ class OutgoingLetterController extends Controller
                 ->with('errors', $this->validator->getErrors());
         }
 
-        $signatory = $this->resolveSignatory($this->request->getPost('signature_employee_id'));
-
         try {
             (new OutgoingLetterModel())->update($id, [
                 'letter_date' => trim((string) $this->request->getPost('letter_date')),
@@ -236,10 +288,6 @@ class OutgoingLetterController extends Controller
                 'legal_basis' => $this->nullIfEmpty($this->request->getPost('legal_basis')),
                 'attachment_note' => $this->nullIfEmpty($this->request->getPost('attachment_note')),
                 'notes' => $this->nullIfEmpty($this->request->getPost('notes')),
-                'signature_employee_id' => $signatory['id'],
-                'signature_name' => $signatory['name'] !== '' ? $signatory['name'] : null,
-                'signature_nip' => $signatory['nip'],
-                'signature_position' => $signatory['position'] !== '' ? $signatory['position'] : null,
             ]);
         } catch (Throwable $e) {
             log_message('error', 'Outgoing update error: ' . $e->getMessage());
@@ -408,62 +456,229 @@ class OutgoingLetterController extends Controller
 
     // ------------------------------------------------------------------ helper
 
-    private function findLetter(int $id): ?array
+    /**
+     * Terbitkan nomor surat secara otomatis (dipakai saat surat disimpan).
+     *
+     * Pola diambil dari pola aktif ber-jenis `outgoing_letter`; bila belum
+     * ada, satu pola bawaan dibuat sekali agar nomor selalu dapat terbit.
+     * Nilai segmen diambil dari nilai segmen aktif pola (bila tunggal) atau
+     * dari input `seg_<token>`/`classification_code` bila tersedia.
+     *
+     * @return array<string,mixed> hasil DocumentNumberService::issue()
+     */
+    private function issueNumberForLetter(int $letterId, string $letterDate, ?int $chosenPatternId = null): array
     {
-        return (new OutgoingLetterModel())->find($id);
-    }
+        $db = Database::connect();
 
-    private function activeEmployees(): array
-    {
-        return Database::connect()->table('employees e')
-            ->select('e.id, e.nip, e.full_name, e.front_title, e.back_title, e.rank_grade, p.name AS position_name, wu.name AS work_unit_name')
-            ->join('positions p', 'p.id = e.position_id', 'left')
-            ->join('work_units wu', 'wu.id = p.work_unit_id', 'left')
-            ->where('e.is_active', 1)
-            ->orderBy('e.full_name', 'ASC')
-            ->get()
-            ->getResultArray();
-    }
-
-    private function findActiveEmployee(int $id): ?array
-    {
-        if ($id <= 0) {
-            return null;
+        if ($chosenPatternId !== null && $chosenPatternId > 0) {
+            $pattern = $db->table('document_number_patterns')
+                ->where('id', $chosenPatternId)
+                ->get()->getRowArray();
+            if (! $pattern) {
+                throw new \RuntimeException('Pola penomoran tidak ditemukan.');
+            }
+            if ((int) ($pattern['is_active'] ?? 0) !== 1) {
+                throw new \RuntimeException('Pola penomoran "' . (string) $pattern['name'] . '" tidak aktif.');
+            }
+        } else {
+            $pattern = $this->resolveOutgoingPattern($db);
         }
 
-        return Database::connect()->table('employees e')
-            ->select('e.id, e.nip, e.full_name, e.front_title, e.back_title, e.rank_grade, p.name AS position_name, wu.name AS work_unit_name')
-            ->join('positions p', 'p.id = e.position_id', 'left')
-            ->join('work_units wu', 'wu.id = p.work_unit_id', 'left')
-            ->where('e.id', $id)
-            ->where('e.is_active', 1)
-            ->get()
-            ->getRowArray();
+        $patternId = (int) $pattern['id'];
+        $segments  = $this->resolveAutoSegments($db, $pattern);
+
+        $issued = (new DocumentNumberService())->issue(
+            $patternId,
+            $letterDate,
+            $segments,
+            'outgoing_letter',
+            $letterId
+        );
+
+        $session    = session();
+        $issuerName = trim((string) ($session->get('user_name') ?? ''));
+        $issuerId   = $session->get('user_id') ? (int) $session->get('user_id') : null;
+
+        $classification = $segments['klasifikasi']
+            ?? $this->nullIfEmpty($this->request->getPost('classification_code'));
+
+        $db->table('outgoing_letters')->where('id', $letterId)->update([
+            'number_pattern_id' => $patternId,
+            'number_text' => $issued['number_text'],
+            'number_year' => $issued['year'],
+            'number_sequence_no' => $issued['sequence_no'],
+            'number_issue_id' => $issued['issue_id'],
+            'segments_snapshot' => $issued['segments_snapshot'],
+            'classification_code' => $classification,
+            'status' => 'issued',
+            'issued_at' => date('Y-m-d H:i:s'),
+            'issued_by_user_id' => $issuerId,
+            'issued_by_name' => $issuerName !== '' ? $issuerName : null,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return $issued;
     }
 
     /**
-     * Penandatangan dipilih manual; kosong = tanpa penandatangan.
+     * Data pola penomoran untuk form (select pola + input nilai segmen).
      *
-     * @return array{id:int|null,name:string,nip:?string,position:string}
+     * @return array{patterns:list<array<string,mixed>>,segTokensByPattern:array<int,list<string>>,segmentsByPattern:array<int,list<array<string,mixed>>>,selectedPatternId:int}
      */
-    private function resolveSignatory(mixed $chosenId): array
+    private function patternFormData(): array
     {
-        $chosenId = is_numeric($chosenId) ? (int) $chosenId : 0;
-        if ($chosenId <= 0) {
-            return ['id' => null, 'name' => '', 'nip' => null, 'position' => ''];
+        $db = Database::connect();
+
+        $patterns = $db->table('document_number_patterns')
+            ->where('is_active', 1)
+            ->orderBy('id', 'ASC')
+            ->get()->getResultArray();
+
+        $segTokensByPattern = [];
+        $segmentsByPattern  = [];
+        $defaultId          = 0;
+
+        foreach ($patterns as $p) {
+            $pid    = (int) $p['id'];
+            $tokens = DocumentNumberService::segmentTokens((string) $p['template']);
+            $segTokensByPattern[$pid] = $tokens;
+
+            if ($tokens !== []) {
+                $segmentsByPattern[$pid] = $db->table('document_number_segments')
+                    ->where('pattern_id', $pid)
+                    ->where('is_active', 1)
+                    ->orderBy('segment_code', 'ASC')
+                    ->orderBy('value_code', 'ASC')
+                    ->get()->getResultArray();
+            }
+
+            if ($defaultId === 0 && (string) ($p['document_type'] ?? '') === 'outgoing_letter') {
+                $defaultId = $pid;
+            }
+        }
+        if ($defaultId === 0 && $patterns !== []) {
+            $defaultId = (int) $patterns[0]['id'];
         }
 
-        $emp = $this->findActiveEmployee($chosenId);
-        if (! $emp) {
-            return ['id' => null, 'name' => '', 'nip' => null, 'position' => ''];
+        // Pola terpilih: old() → ?pola= dari tab daftar → default pola surat keluar.
+        $selected = $defaultId;
+        $old = session()->getFlashdata('_ci_old_input');
+        $posted = is_array($old) && isset($old['post']['number_pattern_id']) ? (int) $old['post']['number_pattern_id'] : 0;
+        $polaParam = (int) ($this->request->getGet('pola') ?? 0);
+        $validIds = array_map(static fn (array $p): int => (int) $p['id'], $patterns);
+
+        if ($posted > 0 && in_array($posted, $validIds, true)) {
+            $selected = $posted;
+        } elseif ($polaParam > 0 && in_array($polaParam, $validIds, true)) {
+            $selected = $polaParam;
         }
 
         return [
-            'id' => (int) $emp['id'],
-            'name' => (new EmployeeModel())->formatDisplayName($emp),
-            'nip' => trim((string) ($emp['nip'] ?? '')) !== '' ? (string) $emp['nip'] : null,
-            'position' => trim((string) ($emp['position_name'] ?? '')) !== '' ? (string) ($emp['position_name'] ?? 'Pejabat yang Berwenang') : 'Pejabat yang Berwenang',
+            'patterns'           => $patterns,
+            'segTokensByPattern' => $segTokensByPattern,
+            'segmentsByPattern'  => $segmentsByPattern,
+            'selectedPatternId'  => $selected,
         ];
+    }
+
+    /** Pola penomoran surat keluar aktif; dibuat otomatis bila belum ada. */
+    private function resolveOutgoingPattern(object $db): array
+    {
+        $pattern = $db->table('document_number_patterns')
+            ->where('is_active', 1)
+            ->where('document_type', 'outgoing_letter')
+            ->orderBy('id', 'ASC')
+            ->get()->getRowArray();
+
+        if ($pattern) {
+            return $pattern;
+        }
+
+        $defaultCode = 'surat_keluar_otomatis';
+        $existing = $db->table('document_number_patterns')
+            ->where('code', $defaultCode)
+            ->get()->getRowArray();
+
+        if ($existing) {
+            if ((int) ($existing['is_active'] ?? 0) !== 1) {
+                throw new \RuntimeException('Pola penomoran "' . (string) $existing['name'] . '" tidak aktif. Aktifkan di menu Penomoran Dokumen.');
+            }
+
+            return $existing;
+        }
+
+        $now = date('Y-m-d H:i:s');
+        try {
+            $db->table('document_number_patterns')->insert([
+                'code' => $defaultCode,
+                'name' => 'Surat Keluar (otomatis)',
+                'template' => '{seq:03}/OUT/{bulan_romawi}/{tahun}',
+                'document_type' => 'outgoing_letter',
+                'notes' => 'Dibuat otomatis oleh modul Surat Keluar agar nomor langsung terbit saat surat disimpan.',
+                'is_active' => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        } catch (Throwable $e) {
+            log_message('error', 'Outgoing default pattern insert: ' . $e->getMessage());
+        }
+
+        $created = $db->table('document_number_patterns')
+            ->where('code', $defaultCode)
+            ->get()->getRowArray();
+
+        if (! $created) {
+            throw new \RuntimeException('Pola penomoran surat keluar tidak tersedia. Buat di menu Penomoran Dokumen.');
+        }
+
+        return $created;
+    }
+
+    /**
+     * Nilai segmen pola secara otomatis.
+     *
+     * @return array<string,string>
+     */
+    private function resolveAutoSegments(object $db, array $pattern): array
+    {
+        $segments = [];
+
+        foreach (DocumentNumberService::segmentTokens((string) $pattern['template']) as $token) {
+            $posted = trim((string) ($this->request->getPost('seg_' . $token) ?? ''));
+            if ($posted !== '') {
+                $segments[$token] = $posted;
+                continue;
+            }
+
+            $rows = $db->table('document_number_segments')
+                ->where('pattern_id', (int) $pattern['id'])
+                ->where('segment_code', $token)
+                ->where('is_active', 1)
+                ->orderBy('id', 'ASC')
+                ->get()->getResultArray();
+
+            if (count($rows) === 1) {
+                $segments[$token] = (string) $rows[0]['value_code'];
+                continue;
+            }
+
+            if ($token === 'klasifikasi') {
+                $cls = trim((string) ($this->request->getPost('classification_code') ?? ''));
+                if ($cls !== '') {
+                    $segments[$token] = $cls;
+                    continue;
+                }
+            }
+
+            throw new \RuntimeException('Nilai segmen {' . $token . '} untuk pola "' . (string) $pattern['name'] . '" wajib diisi (isi di form atau tambahkan nilai segmennya di menu Penomoran Dokumen).');
+        }
+
+        return $segments;
+    }
+
+    private function findLetter(int $id): ?array
+    {
+        return (new OutgoingLetterModel())->find($id);
     }
 
     /** @return array{id:int|null,name:?string} */
@@ -510,7 +725,6 @@ class OutgoingLetterController extends Controller
             'summary' => 'permit_empty|max_length[10000]',
             'legal_basis' => 'permit_empty|max_length[5000]',
             'attachment_note' => 'permit_empty|max_length[255]',
-            'signature_employee_id' => 'permit_empty|is_natural_no_zero',
             'notes' => 'permit_empty|max_length[5000]',
         ];
     }
@@ -523,7 +737,6 @@ class OutgoingLetterController extends Controller
             'subject' => ['required' => 'Perihal wajib diisi.', 'min_length' => 'Perihal minimal 3 karakter.'],
             'destination_text' => ['required' => 'Tujuan surat wajib diisi.'],
             'classification_code' => ['max_length' => 'Kode klasifikasi maksimal 150 karakter.'],
-            'signature_employee_id' => ['is_natural_no_zero' => 'Penandatangan tidak valid.'],
         ];
     }
 

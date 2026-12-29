@@ -82,9 +82,9 @@ class DocumentNumberController extends Controller
         }
 
         try {
-            (new DocumentNumberPatternModel())->insert($data);
             $model = new DocumentNumberPatternModel();
-            $id    = (int) $model->getInsertID();
+            $model->insert($data);
+            $id = (int) $model->getInsertID();
         } catch (Throwable $e) {
             log_message('error', 'DocumentNumber store error: ' . $e->getMessage());
 
@@ -276,15 +276,15 @@ class DocumentNumberController extends Controller
         }
 
         try {
-            (new DocumentNumberSegmentModel())->insert([
+            $segModel = new DocumentNumberSegmentModel();
+            $segModel->insert([
                 'pattern_id'   => $patternId,
                 'segment_code' => $segmentCode,
                 'value_code'   => trim((string) $this->request->getPost('value_code')),
                 'value_name'   => $this->nullIfEmpty($this->request->getPost('value_name')),
                 'is_active'    => $this->request->getPost('is_active') ? 1 : 0,
             ]);
-            $segModel = new DocumentNumberSegmentModel();
-            $segId    = (int) $segModel->getInsertID();
+            $segId = (int) $segModel->getInsertID();
         } catch (Throwable $e) {
             log_message('error', 'DocumentNumber segment store error: ' . $e->getMessage());
 

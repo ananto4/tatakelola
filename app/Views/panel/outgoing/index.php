@@ -10,20 +10,54 @@
     <div class="alert alert-danger" role="alert"><?= esc((string) session()->getFlashdata('error')) ?></div>
 <?php endif; ?>
 
+<?php
+$patternTabs  = $patternTabs ?? [];
+$pola         = (string) ($pola ?? '');
+$totalLetters = (int) ($totalLetters ?? 0);
+$tabUrl = static function (string $polaId) use ($filters): string {
+    $params = [];
+    foreach (['q', 'status', 'tahun'] as $key) {
+        if (($filters[$key] ?? '') !== '') {
+            $params[$key] = $filters[$key];
+        }
+    }
+    if ($polaId !== '') {
+        $params['pola'] = $polaId;
+    }
+    return site_url('panel/surat-keluar') . ($params !== [] ? '?' . http_build_query($params) : '');
+};
+?>
+
 <section class="card" style="margin-bottom: 1.25rem;">
     <div class="flex-between wrap gap-2" style="margin-bottom: 1rem;">
         <div>
             <h2 style="margin: 0; font-size: 1.15rem;">Surat Keluar</h2>
             <p style="margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
-                Surat dibuat sebagai draft, lalu nomor diterbitkan otomatis dari pola penomoran. Tanpa approval — petugas langsung mencatat, menerbitkan, dan mencetak Word.
+                Nomor surat diterbitkan otomatis dari pola penomoran saat data disimpan. Tanpa approval — petugas langsung mencatat dan mencetak Word.
             </p>
         </div>
         <div class="flex gap-1">
-            <a class="btn btn-primary btn-sm" href="<?= site_url('panel/surat-keluar/tambah') ?>">+ Tambah Surat Keluar</a>
+            <a class="btn btn-primary btn-sm" href="<?= site_url('panel/surat-keluar/tambah') . ($pola !== '' ? '?pola=' . rawurlencode($pola) : '') ?>">+ Tambah Surat Keluar</a>
         </div>
     </div>
 
+    <div class="flex gap-1 wrap" style="margin-bottom: 1rem;">
+        <a class="btn btn-sm <?= $pola === '' ? 'btn-primary' : 'btn-outline' ?>" href="<?= $tabUrl('') ?>">
+            Semua (<?= $totalLetters ?>)
+        </a>
+        <?php foreach ($patternTabs as $pid => $tab): ?>
+            <a class="btn btn-sm <?= $pola === (string) $pid ? 'btn-primary' : 'btn-outline' ?>"
+               href="<?= $tabUrl((string) $pid) ?>"
+               title="<?= esc((string) ($tab['template'] ?? ''), 'attr') ?>">
+                <?= esc((string) ($tab['name'] ?? 'Tanpa nama')) ?><?php if ((int) ($tab['is_active'] ?? 1) !== 1): ?> (nonaktif)<?php endif; ?> (<?= (int) ($tab['letter_count'] ?? 0) ?>)
+            </a>
+        <?php endforeach; ?>
+    </div>
+
     <form method="get" action="<?= site_url('panel/surat-keluar') ?>" class="flex wrap gap-2" style="align-items: end;">
+        <?php if ($pola !== ''): ?>
+            <input type="hidden" name="pola" value="<?= esc($pola, 'attr') ?>">
+        <?php endif; ?>
         <div style="flex: 1 1 240px;">
             <label class="form-label" for="q">Cari Nomor / Perihal / Tujuan / Klasifikasi</label>
             <input class="form-control" id="q" name="q" type="text" value="<?= esc($filters['q'] ?? '', 'attr') ?>" placeholder="Contoh: 001, undangan, HK.1.1">
@@ -42,7 +76,7 @@
         </div>
         <div class="flex gap-1">
             <button class="btn btn-primary" type="submit">Filter</button>
-            <a class="btn btn-outline" href="<?= site_url('panel/surat-keluar') ?>">Reset</a>
+            <a class="btn btn-outline" href="<?= site_url('panel/surat-keluar') . ($pola !== '' ? '?pola=' . rawurlencode($pola) : '') ?>">Reset</a>
         </div>
     </form>
 </section>
@@ -62,7 +96,7 @@
             <?php if (($letters ?? []) === []): ?>
                 <tr>
                     <td colspan="5" style="text-align: center; padding: 1.75rem; color: var(--text-muted);">
-                        Belum ada surat keluar.
+                        <?= $pola !== '' ? 'Belum ada nomor terbit dari pola penomoran ini.' : 'Belum ada surat keluar.' ?>
                     </td>
                 </tr>
             <?php else: ?>

@@ -1,7 +1,20 @@
 {
-    "build": 129,
-    "name": "1.0.128",
+    "build": 130,
+    "name": "1.0.129",
     "releases": [
+        {
+            "build": 130,
+            "name": "1.0.129",
+            "version": "2026-12-29",
+            "notes": "Update modul surat keluar",
+            "files": [
+                "app/Controllers/DocumentNumberController.php",
+                "app/Controllers/OutgoingLetterController.php",
+                "app/Views/panel/outgoing/form.php",
+                "app/Views/panel/outgoing/index.php",
+                "app/Views/panel/outgoing/show.php"
+            ]
+        },
         {
             "build": 129,
             "name": "1.0.128",
@@ -2806,5 +2819,5 @@
             ]
         }
     ],
-    "version": "2026-12-28"
+    "version": "2026-12-29"
 }

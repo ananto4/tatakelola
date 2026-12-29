@@ -39,7 +39,7 @@ $val = static function (string $field, string $fallback = '') use ($l): string {
             <div>
                 <h2 style="margin: 0; font-size: 1.1rem;"><?= $isEdit ? 'Edit Surat Keluar' : 'Tambah Surat Keluar' ?></h2>
                 <p style="margin: 0.25rem 0 0; font-size: 0.86rem; color: var(--text-muted);">
-                    Simpan sebagai draft dulu. Nomor diterbitkan dari halaman detail setelah isi surat final.
+                    Nomor surat langsung diterbitkan dan terkunci saat data disimpan.
                 </p>
             </div>
             <a class="btn btn-outline btn-sm" href="<?= $isEdit ? site_url('panel/surat-keluar/' . (int) $l['id']) : site_url('panel/surat-keluar') ?>">Batal</a>
@@ -49,28 +49,97 @@ $val = static function (string $field, string $fallback = '') use ($l): string {
             <div>
                 <label class="form-label" for="letter_date">Tanggal Surat *</label>
                 <input class="form-control" id="letter_date" name="letter_date" type="date" value="<?= $val('letter_date', date('Y-m-d')) ?>" required>
-                <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">Tahun tanggal ini menentukan tahun counter nomor saat diterbitkan.</div>
+                <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">Nomor surat terbit otomatis saat disimpan; tahun tanggal ini menentukan tahun counter nomor.</div>
             </div>
             <div>
                 <label class="form-label" for="destination_text">Tujuan Surat *</label>
                 <input class="form-control" id="destination_text" name="destination_text" type="text" value="<?= $val('destination_text') ?>" required maxlength="255" placeholder="Instansi / orang tujuan">
             </div>
-            <div>
-                <label class="form-label" for="signature_employee_id">Penandatangan</label>
-                <select class="form-control" id="signature_employee_id" name="signature_employee_id">
-                    <option value="">— Pilih penandatangan —</option>
-                    <?php foreach ($employees ?? [] as $emp): ?>
-                        <option value="<?= (int) $emp['id'] ?>" <?= (string) ($l['signature_employee_id'] ?? '') === (string) $emp['id'] ? 'selected' : '' ?>>
-                            <?= esc(trim((string) ($emp['full_name'] ?? ''))) ?><?php if (! empty($emp['position_name'])): ?> — <?= esc((string) $emp['position_name']) ?><?php endif; ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">Dipilih manual per surat. Kosongkan bila belum ditentukan.</div>
-            </div>
             <?php /* Field disembunyikan (permintaan pengguna): tetap dikirim sebagai
                    hidden agar nilai existing di form edit tidak hilang. */ ?>
             <input type="hidden" id="classification_code" name="classification_code" value="<?= $val('classification_code') ?>">
             <input type="hidden" id="attachment_note" name="attachment_note" value="<?= $val('attachment_note') ?>">
+        </div>
+
+        <div style="margin-top: 1rem;">
+            <label class="form-label" for="number_pattern_id">Pola Penomoran *</label>
+            <?php if (($patterns ?? []) === []): ?>
+                <p style="font-size: 0.86rem; color: var(--text-muted); margin: 0.25rem 0 0;">
+                    Belum ada pola penomoran aktif. Pola bawaan akan dibuat otomatis saat surat disimpan.
+                </p>
+            <?php else: ?>
+                <select class="form-control" id="number_pattern_id" name="number_pattern_id" required>
+                    <?php foreach ($patterns as $p): ?>
+                        <option value="<?= (int) $p['id'] ?>" <?= (int) $p['id'] === (int) ($selectedPatternId ?? 0) ? 'selected' : '' ?>>
+                            <?= esc((string) $p['name']) ?> &mdash; <?= esc((string) $p['template']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">
+                    Nilai segmen di bawah menyesuaikan pola yang dipilih.
+                </div>
+
+                <?php foreach ($patterns as $p): ?>
+                    <?php $pid = (int) $p['id']; ?>
+                    <div class="outgoing-segments" data-pattern="<?= $pid ?>" <?= $pid === (int) ($selectedPatternId ?? 0) ? '' : 'hidden' ?> style="margin-top: 0.85rem;">
+                        <?php $tokens = $segTokensByPattern[$pid] ?? []; ?>
+                        <?php if ($tokens === []): ?>
+                            <p style="font-size: 0.86rem; color: var(--text-muted); margin: 0;">
+                                Pola ini tidak memakai segmen khusus (hanya urutan/bulan/tahun bawaan).
+                            </p>
+                        <?php else: ?>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+                                <?php foreach ($tokens as $token): ?>
+                                    <?php
+                                    $options = [];
+                                    foreach (($segmentsByPattern[$pid] ?? []) as $seg) {
+                                        if ((string) $seg['segment_code'] === $token) {
+                                            $options[] = $seg;
+                                        }
+                                    }
+                                    $segOld = old('seg_' . $token);
+                                    ?>
+                                    <div class="form-group">
+                                        <label class="form-label" for="seg_<?= $pid ?>_<?= esc($token, 'attr') ?>">Segmen {<?= esc($token) ?>} *</label>
+                                        <?php if ($options !== []): ?>
+                                            <select class="form-control outgoing-seg" id="seg_<?= $pid ?>_<?= esc($token, 'attr') ?>" name="seg_<?= esc($token, 'attr') ?>" data-pattern="<?= $pid ?>" data-token="<?= esc($token, 'attr') ?>">
+                                                <option value="">— Pilih nilai —</option>
+                                                <?php foreach ($options as $opt): ?>
+                                                    <option value="<?= esc((string) $opt['value_code'], 'attr') ?>" <?= (string) $segOld === (string) $opt['value_code'] ? 'selected' : '' ?>>
+                                                        <?= esc((string) $opt['value_code']) ?><?php if (! empty($opt['value_name']) && (string) $opt['value_name'] !== (string) $opt['value_code']): ?> — <?= esc((string) $opt['value_name']) ?><?php endif; ?>
+                                                    </option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        <?php else: ?>
+                                            <input class="form-control outgoing-seg" id="seg_<?= $pid ?>_<?= esc($token, 'attr') ?>" name="seg_<?= esc($token, 'attr') ?>" type="text" maxlength="150" placeholder="Ketik kode segmen" data-pattern="<?= $pid ?>" data-token="<?= esc($token, 'attr') ?>" value="<?= esc((string) $segOld, 'attr') ?>">
+                                        <?php endif; ?>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+
+                <script>
+                (function () {
+                    var sel = document.getElementById('number_pattern_id');
+                    if (!sel) { return; }
+                    function apply() {
+                        var pid = sel.value;
+                        document.querySelectorAll('.outgoing-segments').forEach(function (box) {
+                            box.hidden = box.getAttribute('data-pattern') !== pid;
+                        });
+                        document.querySelectorAll('.outgoing-seg').forEach(function (el) {
+                            var active = el.getAttribute('data-pattern') === pid;
+                            el.disabled = !active;
+                            el.required = active;
+                        });
+                    }
+                    sel.addEventListener('change', apply);
+                    apply();
+                })();
+                </script>
+            <?php endif; ?>
         </div>
 
         <div style="margin-top: 1rem;">
@@ -89,7 +158,7 @@ $val = static function (string $field, string $fallback = '') use ($l): string {
         </div>
 
         <div class="flex gap-1" style="margin-top: 1.5rem;">
-            <button class="btn btn-primary" type="submit">Simpan Draft Surat</button>
+            <button class="btn btn-primary" type="submit">Simpan Surat</button>
             <a class="btn btn-outline" href="<?= $isEdit ? site_url('panel/surat-keluar/' . (int) $l['id']) : site_url('panel/surat-keluar') ?>">Batal</a>
         </div>
     </form>

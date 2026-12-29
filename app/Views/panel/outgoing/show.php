@@ -62,12 +62,12 @@
         <?php if (! empty($letter['attachment_note'])): ?>
             <dt style="color: var(--text-muted);">Lampiran</dt><dd style="margin:0;"><?= esc((string) $letter['attachment_note']) ?></dd>
         <?php endif; ?>
-        <dt style="color: var(--text-muted);">Penandatangan</dt>
-        <dd style="margin:0;">
-            <?php if (! empty($letter['signature_name'])): ?>
+        <?php if (! empty($letter['signature_name'])): ?>
+            <dt style="color: var(--text-muted);">Penandatangan</dt>
+            <dd style="margin:0;">
                 <?= esc((string) $letter['signature_name']) ?><?php if (! empty($letter['signature_position'])): ?> — <?= esc((string) $letter['signature_position']) ?><?php endif; ?><?php if (! empty($letter['signature_nip'])): ?> <span style="color: var(--text-muted);">(NIP <?= esc((string) $letter['signature_nip']) ?>)</span><?php endif; ?>
-            <?php else: ?>—<?php endif; ?>
-        </dd>
+            </dd>
+        <?php endif; ?>
         <?php if (! empty($letter['created_by_name'])): ?>
             <dt style="color: var(--text-muted);">Dibuat Oleh</dt><dd style="margin:0;"><?= esc((string) $letter['created_by_name']) ?></dd>
         <?php endif; ?>
