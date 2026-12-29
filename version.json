@@ -1,7 +1,18 @@
 {
-    "build": 131,
-    "name": "1.0.130",
+    "build": 132,
+    "name": "1.0.131",
     "releases": [
+        {
+            "build": 132,
+            "name": "1.0.131",
+            "version": "2026-12-29",
+            "notes": "Update modul cuti",
+            "files": [
+                "app/Config/Permissions.php",
+                "app/Controllers/LeaveController.php",
+                "app/Views/panel/leaves/form.php"
+            ]
+        },
         {
             "build": 131,
             "name": "1.0.130",

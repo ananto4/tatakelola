@@ -34,6 +34,51 @@
             <a class="btn btn-outline btn-sm" href="<?= site_url('panel/cuti') ?>">&larr; Kembali</a>
         </div>
 
+        <?php if (! empty($canCreateAll)): ?>
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label class="form-label" for="employee_id">Pegawai yang Mengajukan *</label>
+                <?php $selEmp = (string) old('employee_id', (string) ($targetEmployeeId ?? '')); ?>
+                <select class="form-control" id="employee_id" name="employee_id">
+                    <?php foreach (($employees ?? []) as $emp): ?>
+                        <option value="<?= (int) $emp['id'] ?>" <?= $selEmp === (string) $emp['id'] ? 'selected' : '' ?>>
+                            <?= esc((string) $emp['display_name']) ?><?= ! empty($emp['nip']) ? ' (' . esc((string) $emp['nip']) . ')' : '' ?> — <?= esc((string) ($emp['position_name'] ?? '-')) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <p style="margin: 0.35rem 0 0; font-size: 0.82rem; color: var(--text-muted);">
+                    Anda memiliki izin membuat cuti untuk pegawai lain. Pilih pegawai untuk memuat ulang halaman dengan sisa kuota cuti tahunan pegawai tersebut.
+                </p>
+            </div>
+            <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css">
+            <style>
+                .select2-container--default .select2-selection--single { height: 38px; padding: 4px 8px; border: 1px solid #d1d5db; border-radius: 8px; }
+                .select2-container--default .select2-selection--single .select2-selection__rendered { line-height: 28px; padding-left: 0; }
+                .select2-container--default .select2-selection--single .select2-selection__arrow { height: 36px; }
+            </style>
+            <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+            <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+            <script>
+            (function () {
+                if (!window.jQuery || !window.jQuery.fn.select2) { return; }
+                var $ = window.jQuery;
+                var $emp = $('#employee_id');
+                if (!$emp.length) { return; }
+                $emp.select2({
+                    width: '100%',
+                    placeholder: '-- Cari & pilih pegawai --',
+                    allowClear: false,
+                    language: {
+                        noResults: function () { return 'Pegawai tidak ditemukan'; },
+                        searching: function () { return 'Mencari...'; }
+                    }
+                });
+                $emp.on('change', function () {
+                    window.location = '<?= site_url('panel/cuti/ajukan') ?>?employee_id=' + encodeURIComponent(this.value);
+                });
+            })();
+            </script>
+        <?php endif; ?>
+
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
             <div class="form-group">
                 <label class="form-label" for="leave_type_id">Jenis Cuti *</label>

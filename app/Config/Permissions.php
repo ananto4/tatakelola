@@ -28,6 +28,7 @@ class Permissions extends BaseConfig
     public array $catalog = [
         // ---- Cuti
         'leave.request'            => ['module' => 'Cuti', 'label' => 'Mengajukan dan melihat cuti sendiri', 'roles' => ['employee', 'hr_verifier', 'approver']],
+        'create.leave.all'         => ['module' => 'Cuti', 'label' => 'Membuat pengajuan cuti tahunan untuk pegawai lain (semua pegawai aktif)', 'roles' => ['hr_verifier']],
         'leave.list.all'           => ['module' => 'Cuti', 'label' => 'Melihat daftar seluruh pengajuan cuti di menu Pengajuan Cuti', 'roles' => ['hr_verifier']],
         'leave.view.all'           => ['module' => 'Cuti', 'label' => 'Membuka detail dan mengunduh formulir pengajuan cuti pegawai lain', 'roles' => ['hr_verifier', 'approver']],
         'leave.permit.view'        => ['module' => 'Cuti', 'label' => 'Membuka Surat Izin Cuti resmi (halaman cetak) untuk cuti sendiri yang disetujui', 'roles' => ['employee', 'hr_verifier', 'approver']],

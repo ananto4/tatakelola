@@ -86,19 +86,33 @@ class LeaveController extends Controller
                 ->with('error', 'Akun Anda belum terhubung ke data pegawai (employees).');
         }
 
+        // create.leave.all: boleh membuat pengajuan cuti untuk pegawai lain
+        // (pilih pegawai di form; kuota & atasan mengikuti pegawai terpilih).
+        $canCreateForAll  = can('create.leave.all');
+        $targetEmployeeId = $employeeId;
+        if ($canCreateForAll) {
+            $reqEmpId = (int) ($this->request->getGet('employee_id') ?? 0);
+            if ($reqEmpId > 0 && $reqEmpId !== $employeeId) {
+                $targetEmpFound = (new EmployeeModel())->where('is_active', 1)->find($reqEmpId);
+                if ($targetEmpFound) {
+                    $targetEmployeeId = $reqEmpId;
+                }
+            }
+        }
+
         $calc           = new LeaveCalculator();
         $year           = (int) date('Y');
         $leaveTypes     = (new LeaveTypeModel())->where('is_active', 1)->orderBy('id', 'ASC')->findAll();
-        $balanceSummary = $calc->getAvailableAnnualBalance($employeeId, $year);
+        $balanceSummary = $calc->getAvailableAnnualBalance($targetEmployeeId, $year);
         $pejabatList    = $this->getActiveEmployees($employeeId);
 
         // Determine the current user's direct supervisor from position hierarchy
         $selectedSupervisorId = null;
         $autoSupervisor       = null;
-        if ($employeeId) {
+        if ($targetEmployeeId) {
             $db = Database::connect();
             $empMode = new EmployeeModel();
-            $userEmp = $empMode->find($employeeId);
+            $userEmp = $empMode->find($targetEmployeeId);
             if ($userEmp && isset($userEmp['position_id']) && $userEmp['position_id'] > 0) {
                 // Find the position's parent (supervisor position)
                 $supPosition = $db->table('positions')
@@ -178,6 +192,9 @@ class LeaveController extends Controller
             'selectedSupervisorId' => $selectedSupervisorId,
             'autoSupervisor'  => $autoSupervisor,
             'autoApprover'    => $autoApprover,
+            'canCreateAll'    => $canCreateForAll,
+            'employees'       => $canCreateForAll ? $this->getActiveEmployees(0) : [],
+            'targetEmployeeId' => $targetEmployeeId,
         ]);
     }
 
@@ -190,6 +207,21 @@ class LeaveController extends Controller
         if (! $employeeId) {
             return redirect()->to(site_url('panel/cuti'))
                 ->with('error', 'Akun Anda belum terhubung ke data pegawai.');
+        }
+
+        // create.leave.all: buat pengajuan atas nama pegawai lain (pegawai aktif).
+        $postEmployeeId = (int) ($this->request->getPost('employee_id') ?? 0);
+        if ($postEmployeeId > 0 && $postEmployeeId !== $employeeId) {
+            if (! can('create.leave.all')) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'Anda tidak memiliki izin membuat pengajuan cuti untuk pegawai lain.');
+            }
+            $targetEmpRow = (new EmployeeModel())->where('is_active', 1)->find($postEmployeeId);
+            if (! $targetEmpRow) {
+                return redirect()->back()->withInput()
+                    ->with('error', 'Pegawai yang dipilih tidak ditemukan atau tidak aktif.');
+            }
+            $employeeId = $postEmployeeId;
         }
 
         $rules = [
@@ -344,7 +376,10 @@ class LeaveController extends Controller
         // (bukan draft). Kegagalan notifikasi tidak menggagalkan pengajuan.
         if ($submitAction === 'submit' && isset($reqId) && $reqId) {
             try {
-                $nama    = trim((string) (session()->get('user_name') ?? 'Pegawai'));
+                $empRowNotif = (new EmployeeModel())->find($employeeId);
+                $nama        = $empRowNotif
+                    ? (new EmployeeModel())->formatDisplayName($empRowNotif)
+                    : trim((string) (session()->get('user_name') ?? 'Pegawai'));
                 $actorId = session()->get('user_id') ? (int) session()->get('user_id') : null;
                 $url     = Notifier::relativePath(site_url('panel/persetujuan/' . (int) $reqId));
 
