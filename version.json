@@ -1,7 +1,18 @@
 {
-    "build": 134,
-    "name": "1.0.133",
+    "build": 135,
+    "name": "1.0.134",
     "releases": [
+        {
+            "build": 135,
+            "name": "1.0.134",
+            "version": "2026-12-31",
+            "notes": "Notifikasi: perbaiki 403 CSRF pada tombol Tandai semua dibaca (sinkronisasi token CSRF ke semua form di layout + endpoint panel/csrf-token + bfcache)",
+            "files": [
+                "app/Config/Routes.php",
+                "app/Views/layouts/panel.php",
+                "app/Views/panel/notifications/index.php"
+            ]
+        },
         {
             "build": 134,
             "name": "1.0.133",

@@ -726,6 +726,11 @@ $routes->group('panel', ['filter' => 'auth'], static function ($routes) {
         $routes->post('simpan', 'InstitutionController::update');
     });
 
+    // Token CSRF aktif (JSON) — dipakai skrip layout untuk menyegarkan input
+    // tersembunyi setelah token berotasi (POST AJAX) atau halaman dipulihkan
+    // dari bfcache. Auth-only (grup panel sudah berfilter auth).
+    $routes->get('csrf-token', 'NotificationController::csrfToken');
+
     // Inbox notifikasi pengguna yang login (semua role yang login; data per user).
     $routes->group('notifikasi', static function ($routes) {
         $routes->get('/', 'NotificationController::index');

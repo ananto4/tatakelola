@@ -158,10 +158,17 @@
         var el = document.querySelector('input[name="csrf_test_name"]');
         return { inputName: el ? el.name : 'csrf_test_name', token: el ? el.value : '' };
     }
+    // Setelah token berotasi, SEMUA input csrf di halaman wajib disegarkan —
+    // bukan hanya yang pertama (tombol "Tandai semua dibaca" dan form lain
+    // masih memegang token lama -> 403 "The action you requested is not allowed.").
+    function syncCsrfToken(t) {
+        if (!t) return;
+        if (typeof window.appSetCsrfToken === 'function') { window.appSetCsrfToken(t); return; }
+        var els = document.querySelectorAll('input[name="csrf_test_name"]');
+        for (var i = 0; i < els.length; i++) { els[i].value = t; }
+    }
     function refreshFcmCsrf(res) {
-        var t = res.headers.get('X-CSRF-TOKEN');
-        var el = document.querySelector('input[name="csrf_test_name"]');
-        if (t && el) el.value = t;
+        syncCsrfToken(res.headers.get('X-CSRF-TOKEN'));
     }
     // Pemulihan token: server merotasi CSRF tiap POST sukses (Security cookie
     // + regenerate=true). Bila POST kena 403 karena token DOM usang, ambil
@@ -173,8 +180,7 @@
             credentials: 'same-origin'
         }).then(function (r) { return r.json(); }).then(function (j) {
             if (j && j.ok && j.token) {
-                var el = document.querySelector('input[name="' + (j.tokenName || 'csrf_test_name') + '"]');
-                if (el) el.value = j.token;
+                syncCsrfToken(j.token);
                 return j.token;
             }
             return null;

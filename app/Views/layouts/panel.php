@@ -1074,5 +1074,51 @@ $hasActiveChild = static function (array $keys) use ($activeMenu): bool {
         observer.observe(document.body, { childList: true, subtree: true });
     })();
 </script>
+<script>
+    /* Sinkronisasi token CSRF untuk form POST biasa.
+       Config\Security memakai strategi cookie + regenerate=true: setiap POST
+       sukses (termasuk POST AJAX seperti pendaftaran perangkat FCM) merotasi
+       token, sedangkan input tersembunyi di halaman masih memegang token lama
+       -> POST form berikutnya ditolak 403 "The action you requested is not
+       allowed.". Hook fetch di bawah menyalin X-CSRF-TOKEN dari setiap respons
+       ke SEMUA input csrf di halaman; pageshow() menyegarkan token saat halaman
+       dibuka kembali dari bfcache (tombol Back). */
+    (function () {
+        var INPUT_SELECTOR = 'input[name="csrf_test_name"]';
+        var TOKEN_URL = '<?= site_url('panel/csrf-token') ?>';
+
+        function setCsrfToken(token) {
+            if (!token || typeof token !== 'string') { return; }
+            var inputs = document.querySelectorAll(INPUT_SELECTOR);
+            for (var i = 0; i < inputs.length; i++) {
+                if (inputs[i].value !== token) { inputs[i].value = token; }
+            }
+        }
+        window.appSetCsrfToken = setCsrfToken;
+
+        if (window.fetch) {
+            var nativeFetch = window.fetch;
+            window.fetch = function () {
+                return nativeFetch.apply(this, arguments).then(function (res) {
+                    try {
+                        var fresh = res.headers.get('X-CSRF-TOKEN');
+                        if (fresh) { setCsrfToken(fresh); }
+                    } catch (e) { /* abaikan */ }
+                    return res;
+                });
+            };
+        }
+
+        window.addEventListener('pageshow', function (ev) {
+            if (!ev.persisted || !window.fetch) { return; }
+            window.fetch(TOKEN_URL, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin'
+            }).then(function (r) { return r.json(); }).then(function (j) {
+                if (j && j.ok) { setCsrfToken(j.token); }
+            }).catch(function () { /* abaikan */ });
+        });
+    })();
+</script>
 </body>
 </html>
