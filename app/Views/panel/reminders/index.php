@@ -105,6 +105,26 @@
                         <td>
                             <div><strong><?= esc((string) $s['name']) ?></strong></div>
                             <div style="font-size: 0.82rem; color: var(--text-muted);"><?= esc($audienceLabel) ?></div>
+                            <?php
+                            $skipBadges = [];
+                            if (! empty($s['skip_holidays'])) {
+                                $skipBadges[] = 'Libur';
+                            }
+                            if (! empty($s['skip_leave'])) {
+                                $skipBadges[] = 'Cuti';
+                            }
+                            if (! empty($s['skip_travel'])) {
+                                $skipBadges[] = 'Dinas luar';
+                            }
+                            ?>
+                            <?php if ($skipBadges !== []): ?>
+                                <div style="margin-top: 0.25rem; font-size: 0.78rem;">
+                                    <span style="color: var(--text-muted);">Lewati:</span>
+                                    <?php foreach ($skipBadges as $skipBadge): ?>
+                                        <span class="badge badge-warning"><?= esc($skipBadge) ?></span>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
                         </td>
                         <td style="font-size: 0.85rem;">
                             <div><?= $repeatLabel ?></div>

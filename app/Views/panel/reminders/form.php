@@ -149,6 +149,37 @@ $weekNames = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Juma
                 <span>Aktif</span>
             </label>
         </div>
+
+        <?php
+        // Nilai checkbox opsi lewati: saat validasi gagal pakai old(), selain itu
+        // pakai data jadwal (edit) atau default tidak dicentang (buat baru).
+        $skipChecked = static function (string $key) use ($s, $isEdit): bool {
+            if (old('name') !== null) {
+                return old($key) !== null && old($key) !== '' && old($key) !== '0';
+            }
+            return $isEdit ? !empty($s[$key]) : false;
+        };
+        ?>
+        <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border, #e5e7eb);">
+            <label class="form-label" style="margin-bottom: 0.35rem;">Lewati Pengiriman (opsional)</label>
+            <p style="margin: 0 0 0.6rem; font-size: 0.82rem; color: var(--text-muted);">
+                Tanpa centang: pengingat selalu dikirim sesuai jadwal. Centang bila pengingat tidak perlu dikirim pada kondisi tersebut.
+            </p>
+            <div class="flex wrap gap-3" style="flex-direction: column; gap: 0.45rem;">
+                <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+                    <input type="checkbox" name="skip_holidays" value="1" <?= $skipChecked('skip_holidays') ? 'checked' : '' ?>>
+                    <span><strong>Hari libur</strong> — tidak dikirim bila tanggal jatuh pada hari libur / cuti bersama (data Hari Libur)</span>
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+                    <input type="checkbox" name="skip_leave" value="1" <?= $skipChecked('skip_leave') ? 'checked' : '' ?>>
+                    <span><strong>Cuti</strong> — pegawai yang sedang cuti disetujui tidak menerima pengingat hari itu</span>
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 0.45rem; cursor: pointer;">
+                    <input type="checkbox" name="skip_travel" value="1" <?= $skipChecked('skip_travel') ? 'checked' : '' ?>>
+                    <span><strong>Dinas luar</strong> — pegawai yang sedang mengikuti Surat Tugas (masa tugas mencakup hari itu) tidak menerima pengingat</span>
+                </label>
+            </div>
+        </div>
     </section>
 
     <?php if (!$isEdit): ?>

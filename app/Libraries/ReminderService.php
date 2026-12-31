@@ -55,6 +55,31 @@ class ReminderService
      */
     public function recipientUserIds(array $schedule, ?int $actorUserId = null): array
     {
+        $rows = $this->recipientRows($schedule);
+
+        $ids = [];
+        foreach ($rows as $row) {
+            if ($row['user_id'] > 0) {
+                $ids[] = $row['user_id'];
+            }
+        }
+        $ids = array_values(array_unique($ids));
+
+        // Pembuat jadwal TIDAK dikecualikan: pengingat harus sampai ke semua
+        // penerima, termasuk pembuat jadwal. Parameter $actorUserId dipertahankan
+        // hanya demi kompatibilitas pemanggil.
+
+        return $ids;
+    }
+
+    /**
+     * Pasangan user_id + employee_id seluruh penerima sasaran jadwal (sebelum
+     * pengecualian cuti / dinas luar).
+     *
+     * @return list<array{user_id:int,employee_id:int}>
+     */
+    private function recipientRows(array $schedule): array
+    {
         $employeeIds = [];
         $audienceType = (string) ($schedule['audience_type'] ?? self::AUDIENCE_ALL);
 
@@ -67,10 +92,13 @@ class ReminderService
                     }
                 }
             }
+            if ($employeeIds === []) {
+                return [];
+            }
         }
 
         $builder = $this->db->table('employees e')
-            ->select('u.id')
+            ->select('u.id AS user_id, e.id AS employee_id')
             ->join('users u', 'u.employee_id = e.id AND u.is_active = 1', 'inner')
             ->where('e.is_active', 1)
             ->where('u.id >', 0);
@@ -79,27 +107,128 @@ class ReminderService
         // hr_verifier, approver, dan admin (tidak lagi dibatasi
         // system_role = 'employee').
         if ($audienceType === self::AUDIENCE_SELECTED) {
-            if ($employeeIds === []) {
-                return [];
-            }
             $builder->whereIn('e.id', $employeeIds);
         }
 
-        $rows = $builder->orderBy('u.id', 'ASC')->get()->getResultArray();
-        $ids = [];
+        $rows  = $builder->orderBy('u.id', 'ASC')->get()->getResultArray();
+        $out   = [];
+        $seen  = [];
         foreach ($rows as $row) {
-            $uid = (int) ($row['id'] ?? 0);
-            if ($uid > 0) {
-                $ids[] = $uid;
+            $uid = (int) ($row['user_id'] ?? 0);
+            if ($uid <= 0 || isset($seen[$uid])) {
+                continue;
+            }
+            $seen[$uid] = true;
+            $out[]      = ['user_id' => $uid, 'employee_id' => (int) ($row['employee_id'] ?? 0)];
+        }
+
+        return $out;
+    }
+
+    // ----------------------------------------------------------------- pengecualian
+
+    /** Apakah tanggal termasuk hari libur (tabel holidays, termasuk cuti bersama). */
+    public function isHoliday(string $date): bool
+    {
+        try {
+            $row = $this->db->table('holidays')
+                ->select('id')
+                ->where('holiday_date', $date)
+                ->limit(1)
+                ->get()->getRowArray();
+        } catch (Throwable $e) {
+            return false;
+        }
+
+        return $row !== null;
+    }
+
+    /**
+     * Employee id yang sedang cuti disetujui pada tanggal tertentu.
+     *
+     * @return array<int,bool> map employee_id => true
+     */
+    private function onLeaveEmployeeIds(string $date): array
+    {
+        $rows = $this->db->table('leave_requests')
+            ->select('employee_id')
+            ->where('status', 'approved')
+            ->where('start_date <=', $date)
+            ->where('end_date >=', $date)
+            ->get()->getResultArray();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $eid = (int) ($row['employee_id'] ?? 0);
+            if ($eid > 0) {
+                $map[$eid] = true;
             }
         }
-        $ids = array_values(array_unique($ids));
 
-        // Pembuat jadwal TIDAK dikecualikan: pengingat harus sampai ke semua
-        // penerima, termasuk pembuat jadwal. Parameter $actorUserId dipertahankan
-        // hanya demi kompatibilitas pemanggil.
+        return $map;
+    }
 
-        return $ids;
+    /**
+     * Employee id peserta Surat Tugas (dinas luar) yang masa tugasnya mencakup
+     * tanggal tertentu.
+     *
+     * @return array<int,bool> map employee_id => true
+     */
+    private function onTravelEmployeeIds(string $date): array
+    {
+        $rows = $this->db->table('travel_participants p')
+            ->select('p.employee_id')
+            ->join('travel_orders o', 'o.id = p.travel_order_id', 'inner')
+            ->where('o.departure_date <=', $date)
+            ->where('o.return_date >=', $date)
+            ->get()->getResultArray();
+
+        $map = [];
+        foreach ($rows as $row) {
+            $eid = (int) ($row['employee_id'] ?? 0);
+            if ($eid > 0) {
+                $map[$eid] = true;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Resolusi penerima satu jadwal + pengecualian opsional cuti/dinas luar.
+     *
+     * @return array{user_ids:list<int>,skipped:int}
+     */
+    private function resolveRecipients(array $schedule, string $today): array
+    {
+        $rows = $this->recipientRows($schedule);
+
+        $skipLeave  = ! empty($schedule['skip_leave']);
+        $skipTravel = ! empty($schedule['skip_travel']);
+        if (! $skipLeave && ! $skipTravel) {
+            $ids = array_map(static fn (array $r): int => $r['user_id'], $rows);
+            return ['user_ids' => array_values(array_unique($ids)), 'skipped' => 0];
+        }
+
+        $excluded = [];
+        if ($skipLeave) {
+            $excluded += $this->onLeaveEmployeeIds($today);
+        }
+        if ($skipTravel) {
+            $excluded += $this->onTravelEmployeeIds($today);
+        }
+
+        $ids     = [];
+        $skipped = 0;
+        foreach ($rows as $row) {
+            if ($row['employee_id'] > 0 && isset($excluded[$row['employee_id']])) {
+                $skipped++;
+                continue;
+            }
+            $ids[] = $row['user_id'];
+        }
+
+        return ['user_ids' => array_values(array_unique($ids)), 'skipped' => $skipped];
     }
 
     // ----------------------------------------------------------------- waktu
@@ -309,7 +438,21 @@ class ReminderService
             if (! isset($messages[$scheduleId])) continue;
             $actorId = $actorUserId ?? ((int) ($schedule['created_by'] ?? 0) > 0 ? (int) $schedule['created_by'] : null);
             if (! array_key_exists($scheduleId, $recipientCache)) {
-                $recipientCache[$scheduleId] = $this->recipientUserIds($schedule, $actorId);
+                $resolved = $this->resolveRecipients($schedule, $today);
+                $holiday  = ! empty($schedule['skip_holidays']) && $this->isHoliday($today);
+                if ($holiday) {
+                    // Seluruh penerima dilewati; slot tetap dicatat di log
+                    // dengan skip_reason='holiday' agar terlihat di riwayat.
+                    $resolved = [
+                        'user_ids' => [],
+                        'skipped'  => count($resolved['user_ids']) + (int) $resolved['skipped'],
+                    ];
+                }
+                $recipientCache[$scheduleId] = [
+                    'user_ids'    => $resolved['user_ids'],
+                    'skipped'     => (int) $resolved['skipped'],
+                    'skip_reason' => $holiday ? 'holiday' : null,
+                ];
             }
             foreach ($messages[$scheduleId] as $message) {
                 $messageId=(int)($message['id']??0);
@@ -337,7 +480,9 @@ class ReminderService
                       'url'=>$url,
                       'due_key'=>$dueKey,
                       'due_at'=>$due->format('Y-m-d H:i:s'),
-                      'recipient_user_ids'=>$recipientCache[$scheduleId],
+                      'recipient_user_ids'=>$recipientCache[$scheduleId]['user_ids'],
+                      'skipped_recipients'=>(int) $recipientCache[$scheduleId]['skipped'],
+                      'skip_reason'=>$recipientCache[$scheduleId]['skip_reason'],
                       // null = pembuat jadwal juga menerima (Notifier men-skip bila actor==penerima)
                       'actor_user_id'=>null,
                       'data'=>['schedule_id'=>(string)$scheduleId,'message_id'=>(string)$messageId,'sequence'=>(string)$sequence],
@@ -363,6 +508,8 @@ class ReminderService
           'sent_total'=>0,
           'failed_total'=>0,
           'skipped_push_total'=>0,
+          'skipped_slots'=>0,
+          'skipped_recipients'=>0,
           'schedules_audited'=>[],
         ];
         if ($dryRun) {
@@ -389,6 +536,8 @@ class ReminderService
               'recipient_count'=>0,
               'sent_count'=>0,
               'status'=>'skipped',
+              'skip_reason'=>$slot['skip_reason'] ?? null,
+              'skipped_count'=>(int) ($slot['skipped_recipients'] ?? 0),
               'created_at'=>$now,
               'updated_at'=>$now,
             ];
@@ -408,9 +557,12 @@ class ReminderService
                 continue;
             }
             $ids=[];
-            foreach ($slot['recipient_user_ids'] as $uid) {
-                $nid=Notifier::notifyUser($uid, self::TYPE_REMINDER,$slot['title'],$slot['body'],$slot['url'],$slot['actor_user_id'],$slot['data']);
-                if ($nid>0) $ids[]=$nid;
+            $slotSkipReason=$slot['skip_reason'] ?? null;
+            if ($slotSkipReason === null) {
+                foreach ($slot['recipient_user_ids'] as $uid) {
+                    $nid=Notifier::notifyUser($uid, self::TYPE_REMINDER,$slot['title'],$slot['body'],$slot['url'],$slot['actor_user_id'],$slot['data']);
+                    if ($nid>0) $ids[]=$nid;
+                }
             }
             $recipientCount=count($ids);
             $sentCount=0;$failedCount=0;$skippedCount=0;
@@ -426,12 +578,20 @@ class ReminderService
                     else $skippedCount++;
                 }
             }
-            if ($recipientCount===0) $status='skipped';
+            if ($slotSkipReason !== null) $status='skipped';
+            elseif ($recipientCount===0) $status='skipped';
             elseif ($sentCount===$recipientCount) $status='sent';
             elseif ($sentCount>0) $status='partial';
             elseif ($failedCount>0) $status='failed';
             else $status='skipped';
-            $update=['recipient_count'=>$recipientCount,'sent_count'=>$sentCount,'status'=>$status,'updated_at'=>$now];
+            $update=[
+                'recipient_count'=>$recipientCount,
+                'sent_count'=>$sentCount,
+                'status'=>$status,
+                'skip_reason'=>$slotSkipReason,
+                'skipped_count'=>(int) ($slot['skipped_recipients'] ?? 0),
+                'updated_at'=>$now,
+            ];
             $this->db->table('reminder_send_logs')
                 ->where('schedule_id',$slot['schedule_id'])
                 ->where('message_id',$slot['message_id'])
@@ -443,6 +603,8 @@ class ReminderService
             $summary['sent_total']+=$sentCount;
             $summary['failed_total']+=$failedCount;
             $summary['skipped_push_total']+=$skippedCount;
+            if ($slotSkipReason !== null) $summary['skipped_slots']++;
+            $summary['skipped_recipients']+=(int) ($slot['skipped_recipients'] ?? 0);
             if (! in_array($slot['schedule_id'], $audited, true)) $audited[]=$slot['schedule_id'];
         }
         foreach ($scheduleDispatchedCounts as $scheduleId => $slotCount) {

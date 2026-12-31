@@ -68,6 +68,8 @@ class ReminderDispatch extends BaseCommand
   CLI::write('Push sent       : '.$summary['sent_total']);
   CLI::write('Push failed     : '.$summary['failed_total']);
   CLI::write('Push skipped    : '.$summary['skipped_push_total']);
+  CLI::write('Slot dilewati   : '.($summary['skipped_slots'] ?? 0).' (libur)');
+  CLI::write('Penerima dilewati: '.($summary['skipped_recipients'] ?? 0).' (cuti/dinas luar)');
   CLI::write('Jadwal audit    : '.implode(',', array_map('strval',$summary['schedules_audited'])));
   return EXIT_SUCCESS;
  }

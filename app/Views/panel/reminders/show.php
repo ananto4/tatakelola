@@ -55,6 +55,27 @@ $modulePath = static function (string $code): string {
         </div>
         <div><strong>Dibuat:</strong><br><?= esc((string) ($schedule['created_at'] ?? '-')) ?></div>
         <div><strong>Diperbarui:</strong><br><?= esc((string) ($schedule['updated_at'] ?? '-')) ?></div>
+        <div><strong>Lewati saat:</strong><br>
+            <?php
+            $skipLabels = [];
+            if (! empty($schedule['skip_holidays'])) {
+                $skipLabels[] = 'Hari libur';
+            }
+            if (! empty($schedule['skip_leave'])) {
+                $skipLabels[] = 'Cuti';
+            }
+            if (! empty($schedule['skip_travel'])) {
+                $skipLabels[] = 'Dinas luar';
+            }
+            ?>
+            <?php if ($skipLabels === []): ?>
+                <span style="color: var(--text-muted);">Tidak ada (selalu kirim)</span>
+            <?php else: ?>
+                <?php foreach ($skipLabels as $skipLabel): ?>
+                    <span class="badge badge-warning"><?= esc($skipLabel) ?></span>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
     </div>
 
     <?php if ($schedule['repeat_type'] === 'weekly'): ?>
@@ -227,13 +248,14 @@ $modulePath = static function (string $code): string {
                 <th>Pesan</th>
                 <th>Penerima</th>
                 <th>Terkirim</th>
+                <th>Dilewati</th>
                 <th>Status</th>
             </tr>
         </thead>
         <tbody>
             <?php if ($logs === []): ?>
                 <tr>
-                    <td colspan="5" style="text-align: center; padding: 1.5rem; color: var(--text-muted);">Belum ada log kirim.</td>
+                    <td colspan="6" style="text-align: center; padding: 1.5rem; color: var(--text-muted);">Belum ada log kirim.</td>
                 </tr>
             <?php else: ?>
                 <?php foreach ($logs as $log): ?>
@@ -242,6 +264,7 @@ $modulePath = static function (string $code): string {
                         <td style="font-size: 0.85rem;"><?= esc((string) ($log['message_title'] ?? ('#' . (int) $log['message_id']))) ?></td>
                         <td><?= (int) $log['recipient_count'] ?></td>
                         <td><?= (int) $log['sent_count'] ?></td>
+                        <td><?= (int) ($log['skipped_count'] ?? 0) ?></td>
                         <td>
                             <?php
                             $status = (string) $log['status'];
@@ -251,8 +274,14 @@ $modulePath = static function (string $code): string {
                                 'failed'  => 'badge-danger',
                                 default   => 'badge-primary',
                             };
+                            $skipReason = (string) ($log['skip_reason'] ?? '');
                             ?>
                             <span class="badge <?= $badge ?>"><?= esc($status) ?></span>
+                            <?php if ($skipReason === 'holiday'): ?>
+                                <span class="badge badge-warning">Hari libur</span>
+                            <?php elseif ($skipReason !== ''): ?>
+                                <span class="badge badge-warning"><?= esc($skipReason) ?></span>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>

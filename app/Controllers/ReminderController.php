@@ -116,6 +116,9 @@ class ReminderController extends Controller
                 'month_days'    => $data['month_days'],
                 'specific_dates' => $data['specific_dates'],
                 'is_active'     => $data['is_active'],
+                'skip_holidays' => $data['skip_holidays'],
+                'skip_leave'    => $data['skip_leave'],
+                'skip_travel'   => $data['skip_travel'],
                 'created_by'    => $user > 0 ? $user : null,
                 'updated_by'    => $user > 0 ? $user : null,
                 'created_at'    => $now,
@@ -200,6 +203,9 @@ class ReminderController extends Controller
                 'month_days'     => $data['month_days'],
                 'specific_dates' => $data['specific_dates'],
                 'is_active'      => $data['is_active'],
+                'skip_holidays'  => $data['skip_holidays'],
+                'skip_leave'     => $data['skip_leave'],
+                'skip_travel'    => $data['skip_travel'],
                 'updated_by'     => $user > 0 ? $user : null,
                 'updated_at'     => date('Y-m-d H:i:s'),
             ]);
@@ -404,6 +410,10 @@ class ReminderController extends Controller
             'month_days'     => $monthDays === [] ? null : ($monthDays === null ? null : json_encode($monthDays)),
             'specific_dates' => $dateList === [] ? null : ($dateList === null ? null : json_encode($dateList)),
             'is_active'      => $post->getPost('is_active') ? 1 : 0,
+            // Opsi lewati pengiriman (opsional, default 0 = tetap kirim).
+            'skip_holidays'  => $post->getPost('skip_holidays') ? 1 : 0,
+            'skip_leave'     => $post->getPost('skip_leave') ? 1 : 0,
+            'skip_travel'    => $post->getPost('skip_travel') ? 1 : 0,
         ];
     }
 

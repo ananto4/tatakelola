@@ -1,7 +1,22 @@
 {
-    "build": 133,
-    "name": "1.0.132",
+    "build": 134,
+    "name": "1.0.133",
     "releases": [
+        {
+            "build": 134,
+            "name": "1.0.133",
+            "version": "2026-12-31",
+            "notes": "Pengingat: opsi lewati pengiriman saat hari libur, cuti, dan dinas luar (opsional per jadwal; log skip_reason/skipped_count, ringkasan CLI)",
+            "files": [
+                "app/Commands/ReminderDispatch.php",
+                "app/Controllers/ReminderController.php",
+                "app/Database/Migrations/2026-12-31-000096_AddReminderSkipOptions.php",
+                "app/Libraries/ReminderService.php",
+                "app/Views/panel/reminders/form.php",
+                "app/Views/panel/reminders/index.php",
+                "app/Views/panel/reminders/show.php"
+            ]
+        },
         {
             "build": 133,
             "name": "1.0.132",
@@ -2868,5 +2883,5 @@
             ]
         }
     ],
-    "version": "2026-12-29"
+    "version": "2026-12-31"
 }
